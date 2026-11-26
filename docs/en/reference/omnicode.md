@@ -1,5 +1,8 @@
 # `omnicode` Command
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 `omnicode` is the main command for Omnicode CLI, used to start an interactive session in the terminal. Running it without any arguments opens a new session in the current working directory; combined with different flags, you can resume a previous session, skip approvals, start in Plan mode, or load Skills from a custom directory.
 
 ```sh
@@ -662,3 +665,6 @@ omnicode auth refresh cline
 - [Configuration Files](../configuration/config-files.md) — Persistent configuration for `default_model`, permission mode, and other startup parameters
 - [Agent Skills](../customization/skills.md) — Skill file format for directories loaded via `--skills-dir`
 - [Agents and Sub-Agents](../customization/agents.md) — Built-in sub-agents, custom agent files, and main Agent selection via `--agent`
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

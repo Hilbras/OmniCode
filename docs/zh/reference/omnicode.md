@@ -1,5 +1,8 @@
 # omnicode 命令
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 `omnicode` 是 Omnicode CLI 的主命令，用于在终端中启动一次交互式会话。不带任何参数运行时，它会在当前工作目录下开启一个新会话；配合不同的 flag，可以续上历史会话、跳过审批、从 Plan 模式开始，或者指定自定义的 Skills 目录。
 
 ```sh
@@ -662,3 +665,6 @@ omnicode auth refresh cline
 - [配置文件](../configuration/config-files.md) — `default_model`、权限模式等启动参数的持久化配置
 - [Agent Skills](../customization/skills.md) — `--skills-dir` 加载的 Skill 文件格式
 - [Agent 与 subagent](../customization/agents.md) — 内置 subagent、自定义 Agent 文件与通过 `--agent` 选择 main agent
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

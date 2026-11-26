@@ -1,5 +1,8 @@
 # 开始使用
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 ## Omnicode CLI 是什么
 
 Omnicode CLI 是一个运行在终端中的 AI Agent，帮助你完成软件开发任务和日常的终端操作——阅读和修改代码、执行 Shell 命令、搜索文件、抓取网页，并在执行过程中根据反馈自主规划和调整下一步行动。
@@ -173,3 +176,6 @@ npm uninstall -g @hilbras/omnicode
 - [交互与输入](./interaction.md) — 输入框操作、审批流程、Plan 模式和 "Ask When Needed" 模式详解
 - [会话与上下文](./sessions.md) — 恢复会话、上下文压缩、导出会话
 - [常见使用案例](./use-cases.md) — 典型任务的 prompt 示例
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

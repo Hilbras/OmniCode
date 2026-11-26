@@ -1,5 +1,8 @@
 # Slash Commands
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Slash commands are built-in control commands provided by Omnicode CLI in the interactive TUI, covering account configuration, session management, mode switching, information queries, and more. Type `/` in the input box to trigger command completion — the candidate list filters in real time as you continue typing; command aliases are also matched.
 
 After typing the full command name, press `Enter` to execute. If the `/`-prefixed input does not match any built-in or Skill command, it is sent to the Agent as a regular message.
@@ -176,3 +179,6 @@ For installing and authoring Skills, see [Agent Skills](../customization/skills.
 
 - [Keyboard Shortcuts](./keyboard.md) — Quick reference for TUI keyboard operations
 - [Built-in Tools](./tools.md) — Complete reference for tools the Agent can call
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

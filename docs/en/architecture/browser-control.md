@@ -1,8 +1,11 @@
 # Browser control
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 > Ported from the pre-rename tree (`docs/architecture/browser-control.md`);
 > paths updated to this tree and every status claim re-verified on
-> 2026-11-19. Original author: Hilbras.
+> 2026-11-26. Original author: Hilbras.
 
 `packages/engine/src/features/computerUse/browser/` is the DOM-mode half
 of computer control. The plan it implements is explicit: **DOM mode whenever
@@ -125,7 +128,7 @@ it through `BrowserController`, and asserts the title, body text and
 accessibility tree that come back. It would catch a protocol regression that the
 fake socket cannot.
 
-## Current-tree status (2026-11-19)
+## Current status (2026-11-26)
 
 Still not wired into model-visible tools: no `browser.*` tools are registered —
 `computerUseTools.ts` ships the five coordinate-mode tools only. A tool needs a
@@ -133,3 +136,6 @@ session that lives across turns — launch once, reuse, and tear down when the
 agent stops — and that lifetime has to be owned somewhere.
 `features/computerUse` does not yet hold a session service, so a tool would
 launch a new browser per call.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

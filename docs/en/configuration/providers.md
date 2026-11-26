@@ -1,5 +1,8 @@
 # Providers and models
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI supports connecting to multiple LLM platforms simultaneously: one-click login via the Omnicode managed service, connecting Claude with an Anthropic API key, or connecting third-party inference services via the OpenAI-compatible protocol. Each provider corresponds to a specific API protocol; models are declared on top of providers with their own name, context length, and capabilities. This page explains how to configure each type of provider in `config.toml`.
 
 ## Supported provider types
@@ -238,3 +241,6 @@ The Omnicode managed service uses OAuth rather than static API keys. After runni
 - [Configuration files](./config-files.md) — full field reference for the `providers` and `models` tables
 - [Config overrides](./overrides.md) — credential resolution priority rules for providers
 - [Environment variables](./env-vars.md) — credential key names per provider type
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

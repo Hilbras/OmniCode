@@ -2,7 +2,7 @@
 
 > The Starting Point for Next-Gen Agents
 
-[![npm](https://img.shields.io/npm/v/@hilbras/omnicode)](https://www.npmjs.com/package/@hilbras/omnicode) [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)  [![Docs](https://img.shields.io/badge/docs-online-blue)](https://hilbras.github.io/omnicode/en/)
+[![npm](https://img.shields.io/npm/v/@hilbras/omnicode)](https://www.npmjs.com/package/@hilbras/omnicode) [![License](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)  [![Docs](https://img.shields.io/badge/docs-online-blue)](https://hilbras.github.io/omnicode/en/)
 
 > Omnicode is maintained by Hilbras. Source: [Hilbras/OmniCode](https://github.com/Hilbras/OmniCode).
 > Published as [`@hilbras/omnicode`](https://www.npmjs.com/package/@hilbras/omnicode).

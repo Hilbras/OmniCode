@@ -1,5 +1,8 @@
 # Plugin marketplace catalog — source, licence and security audit
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Status: audit complete, **nothing imported**. `plugins/` remains untracked; no third-party
 code ships in this repository. Every entry below is either first-party (tier `official`)
 or a curated third-party reference, and the two are kept separate: only
@@ -150,3 +153,6 @@ manifest, missing source directory) for three official ones.
    four curated entries default telemetry on, and two ship far-reaching capabilities
    (MCP with write access, cloud backend control). The install surface must say so before
    a plugin is enabled.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

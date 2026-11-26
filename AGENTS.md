@@ -280,7 +280,7 @@ constraints and decisions; do not narrate the diff.
 | New CLI/TUI screen | `apps/omnicode-cli/src/tui/components/` or `controllers/`; command in `commands/` |
 | New memory behavior | `packages/memory/`; read its `AGENTS.md` first |
 | New persistence | `packages/minidb/` |
-| New docs | `docs/` for plans and architecture; add bilingual mirrors only when they already exist |
+| New docs | `docs/en` + `docs/zh` for the manual; `FEATURES.md`/`ROADMAP.md` for status and direction; `docs/plans/` for dated records. See `docs/AGENTS.md`. |
 | New project skill | `.agents/skills/<name>/SKILL.md` (plus supporting files next to it). The engine discovers `.agents/skills` as a project skill root — see `packages/engine/src/features/skill/catalog/skillRoots.ts` and `packages/engine/test/features/skill/catalog/skillRoots.test.ts` |
 
 ## Adding a package
@@ -349,6 +349,7 @@ pnpm check:safety-ledger
 pnpm check:docs-claims
 pnpm check:agent-docs
 pnpm docs:check
+pnpm check:project
 pnpm check:generated
 pnpm check:tests
 pnpm check:command-paths

@@ -1,5 +1,8 @@
 # 常见使用案例
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 本页收录 Omnicode CLI 的典型使用场景和配套的 prompt 示例，可以直接复制使用或按需修改。
 
 ## 理解陌生项目
@@ -146,3 +149,6 @@ src/api 下所有公开函数里，凡是没有 docstring 的都补上文档注�
 - [Agent 与 subagent](../customization/agents.md) — 如何让 Agent 派发子任务并行处理
 - [Hooks](../customization/hooks.md) — 在任务完成等节点触发本地脚本
 - [内置工具](../reference/tools.md) — Agent 可调用的全部工具参考
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

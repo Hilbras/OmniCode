@@ -1,5 +1,8 @@
 # `omnicode acp` 子命令
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 `omnicode acp` 把 Omnicode CLI 切换到 **ACP (Agent Client Protocol)** 模式：在标准输入/输出上以 JSON-RPC 形式与 ACP 客户端（如 Zed、JetBrains AI Chat 等）对话，让 IDE 直接驱动 omnicode 的会话、prompt 与工具调用。
 
 ```sh
@@ -95,3 +98,6 @@ ACP 客户端在 `session/new` 或 `session/load` 中提供 `mcpServers` 时，A
 
 - [在 IDE 中使用](../guides/ides.md) — Zed / JetBrains 配置步骤和故障排查
 - [omnicode 命令参考](./omnicode.md) — 完整子命令列表
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

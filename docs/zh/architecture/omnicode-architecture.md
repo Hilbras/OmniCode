@@ -1,5 +1,8 @@
 # OmniCode 架构与工作流
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 状态：active  
 范围：仓库级架构，以及 `docs/plans/qwen-parity-improvement-plan.md` 中七个工作流的实现状态。  
 事实来源：本英文文档。中文镜像为 `docs/zh/architecture/omnicode-architecture.md`。两者不一致时，以英文文档为准并完成对齐。
@@ -106,3 +109,6 @@ pnpm --filter @hilbras/omnicode-memory exec vitest run test/evaluation.test.ts t
 ```
 
 迭代时运行窄命令，交接前运行 `pnpm preflight`。不要从本文档报告 CI 结果；只有 workflow 实际运行才能报告。
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

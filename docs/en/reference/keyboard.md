@@ -1,5 +1,8 @@
 # Keyboard Shortcuts
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI's TUI interactive mode supports a set of keyboard shortcuts. The shortcuts are organized into five groups by usage context: general input, mode switching, during streaming, tool output control, the approval panel, and popup navigation. Type `/help` in the TUI at any time to open the built-in shortcut reference.
 
 ## General Shortcuts
@@ -102,3 +105,6 @@ After opening the help panel with `/help`, use the following keys to navigate an
 
 - [Slash Commands](./slash-commands.md) — Quick reference for built-in TUI control commands
 - [`omnicode` Command](./omnicode.md) — Complete reference for startup flags and subcommands
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

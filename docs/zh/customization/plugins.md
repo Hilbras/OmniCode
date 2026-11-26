@@ -1,5 +1,8 @@
 # Plugins
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Plugins 把可复用的 Omnicode CLI 能力打包成可安装单元：可以添加 [Agent Skills](./skills.md)、自定义 [Agent](./agents.md)，可以指定会话启动时自动加载的 Skill、提供系统提示词指令，也可以声明 MCP servers 提供真实工具能力。适合把工作流共享给团队、连接外部服务，或从 [官方插件](#官方插件)安装扩展。
 
 ## 安装与管理
@@ -497,3 +500,6 @@ Plugin 的加载范围有限，安装和运行时的安全边界如下：
 - [自定义 Agent](./agents.md) — 了解 Agent 文件格式与目录作用域优先级
 - [MCP](./mcp.md) — 了解 plugin 中 MCP server 声明复用的 schema
 - [Hooks](./hooks.md) — 了解 plugin hooks 复用的全局 hook 机制
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

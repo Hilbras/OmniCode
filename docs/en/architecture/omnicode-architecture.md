@@ -1,5 +1,8 @@
 # OmniCode architecture and workstreams
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Status: active  
 Scope: repository-wide architecture plus the implementation status of the seven workstreams in `docs/plans/qwen-parity-improvement-plan.md`.  
 Source of truth: this English document. The Chinese mirror is `docs/zh/architecture/omnicode-architecture.md`. When the two diverge, reconcile them against this file.
@@ -106,3 +109,6 @@ pnpm --filter @hilbras/omnicode-memory exec vitest run test/evaluation.test.ts t
 ```
 
 Run the narrow command while iterating and `pnpm preflight` before handoff. Do not report CI results from this document; only a workflow run can report them.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

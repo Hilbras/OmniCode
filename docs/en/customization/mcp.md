@@ -1,5 +1,8 @@
 # Model Context Protocol
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) is an open protocol that lets models safely call tools exposed by external processes or services: reading GitHub issues, querying databases, or operating the local file system. Omnicode CLI acts as an MCP client to connect these external tools and exposes them to the Agent alongside built-in tools (`Read`, `Bash`, `Grep`, etc.) with no behavioral difference.
 
 MCP tool results can include text (`content`) and structured data (`structuredContent`). Omnicode CLI makes both available to the agent and omits the structured copy only when it can confirm that a text block already contains the same complete JSON value. Text summaries and media do not replace structured records.
@@ -260,3 +263,6 @@ These are protocol features a server may use, not requirements: a server that on
 
 - [Plugins](./plugins.md) — Declare MCP servers in a plugin manifest to package and distribute them together
 - [Configuration files](../configuration/config-files.md#permission) — Full field reference for permission rules
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

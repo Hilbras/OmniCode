@@ -1,5 +1,8 @@
 # Migrating from omnicode-cli
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 ::: info
 Omnicode CLI has gone through a major version upgrade — moving from Python/uv to Node.js, bringing a simpler install experience, faster startup, and a redesigned terminal UI. The legacy version will gradually be phased out, so we recommend upgrading as soon as possible.
 :::
@@ -38,3 +41,6 @@ Migration **never modifies or deletes** any of the old data under `~/.omnicode-l
 :::
 
 After migration, sessions imported from omnicode-cli are tagged with `[imported]` in the session picker so you can tell them apart from new ones.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

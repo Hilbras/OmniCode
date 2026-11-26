@@ -1,5 +1,8 @@
 # 从 omnicode-cli 迁移
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 ::: info
 Omnicode CLI 已完成重大版本升级，底层从 Python/uv 迁移至 Node.js，带来更简单的安装方式、更快的启动速度和全新的终端界面。旧版将逐渐停止维护，建议尽快升级至新版。
 :::
@@ -38,3 +41,6 @@ omnicode migrate
 :::
 
 迁移完成后，从 omnicode-cli 导入的会话会带上 `[imported]` 标记，方便你与新建的会话区分。
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

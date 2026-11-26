@@ -1,5 +1,8 @@
 # 认证与凭证
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 [平台与模型](./providers.md) 讲的是供应商使用哪一套协议，本页讲的是另一半：CLI 如何向那个端点证明你的身份，这份凭证明文存在磁盘的哪里，以及如何在不手动改 TOML 的前提下查看或替换它。
 
 有两个彼此独立的设置决定一次请求会带上什么。**凭证来源**说明密钥从哪里来——直接写在配置里、来自环境变量，还是通过 OAuth 登录获得；**认证方式**说明它以什么形式发出去——`Bearer` 请求头、你指定名称的请求头，或者干脆不发。同一个供应商可以单独改动其中一项，另一项不受影响。
@@ -104,3 +107,6 @@ omnicode auth logout <providerId>
 - [配置覆盖](./overrides.md)——完整的凭证优先级顺序，含项目级覆盖
 - [数据路径](./data-locations.md)——CLI 会写出的每一个文件，以及如何迁移它们
 - [omnicode 命令参考](../reference/omnicode.md)——完整的 `omnicode auth` 与 `omnicode provider`
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

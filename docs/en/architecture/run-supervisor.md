@@ -1,8 +1,11 @@
 # Supervising an autonomous run
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 > Ported from the pre-rename tree (`docs/architecture/run-supervisor.md`);
 > paths updated to this tree and every status claim re-verified on
-> 2026-11-19. Original author: Hilbras.
+> 2026-11-26. Original author: Hilbras.
 
 `packages/engine/src/features/computerUse/supervisor.ts` is the layer that
 decides whether a long autonomous run should take another action. It exists
@@ -99,7 +102,7 @@ needed would be the worst possible response.
 2026-10-06 09:14:25  FAIL  browser.click invalid_action: no such node
 ```
 
-## Current-tree status (2026-11-19)
+## Current status (2026-11-26)
 
 Wired. `computerUseFeature.ts` contributes `AgentRunSupervisor` as the
 `IAgentRunSupervisor` agent service, and the goal feature drives it in its
@@ -107,3 +110,6 @@ continuation path (`features/goal/goalService.ts` consults the supervisor's
 decision and checkpoints per goal id, `goalService.ts:597,612`). The layer above
 the turn this page said "does not exist yet" now exists and is owned by the
 goal feature; the computer-use tools feed it through `recordAction`.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

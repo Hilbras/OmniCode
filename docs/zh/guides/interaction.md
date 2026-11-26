@@ -1,5 +1,8 @@
 # 交互与输入
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 以交互式 TUI 运行，核心由输入框、对话视图和状态栏三部分组成。本页介绍输入方式、媒体粘贴、审批流程和模式切换。
 
 ## 输入框基本操作
@@ -146,3 +149,6 @@ Agent 正通过 `WaitFor` 等待后台任务时，按 `Enter`（或 `Ctrl-S`）�
 - [键盘快捷键](../reference/keyboard.md) — 全部快捷键的完整速查表
 - [斜杠命令](../reference/slash-commands.md) — 所有内置命令的说明与别名
 - [会话与上下文](./sessions.md) — 如何恢复会话、压缩上下文、导出对话
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

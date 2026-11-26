@@ -1,5 +1,8 @@
 # `omnicode acp` Subcommand
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 `omnicode acp` switches Omnicode CLI to **ACP (Agent Client Protocol)** mode: it communicates with an ACP client (such as Zed, JetBrains AI Chat, etc.) via JSON-RPC over stdin/stdout, letting the IDE directly drive omnicode's sessions, prompts, and tool calls.
 
 ```sh
@@ -95,3 +98,6 @@ When an ACP client provides `mcpServers` in `session/new` or `session/load`, the
 
 - [Using in IDEs](../guides/ides.md) — Zed / JetBrains configuration steps and troubleshooting
 - [`omnicode` Command Reference](./omnicode.md) — Complete subcommand list
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

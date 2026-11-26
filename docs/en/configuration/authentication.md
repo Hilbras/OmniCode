@@ -1,5 +1,8 @@
 # Authentication and credentials
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 [Providers and models](./providers.md) explains which protocol a provider speaks. This page covers the other half: how the CLI proves who you are to that endpoint, where the proof is kept on disk, and how to inspect or replace it without hand-editing TOML.
 
 Two independent settings decide what a request carries. The **credential source** says where the secret comes from — an inline value, an environment variable, or an OAuth login. The **auth scheme** says how it is put on the wire — a `Bearer` header, a header you name, or nothing at all. The same provider can change either without touching the other.
@@ -104,3 +107,6 @@ The command only applies to OAuth providers. For a static API key it reports tha
 - [Config overrides](./overrides.md) — the full credential priority order, including project-level overrides
 - [Data locations](./data-locations.md) — every file the CLI writes, and how to relocate it
 - [omnicode command reference](../reference/omnicode.md) — `omnicode auth` and `omnicode provider` in full
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

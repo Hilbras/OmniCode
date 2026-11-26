@@ -1,5 +1,8 @@
 # Plugins
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Plugins package reusable Omnicode CLI capabilities into installable units: they can add [Agent Skills](./skills.md), custom [agents](./agents.md), automatically load a specified Skill at session start, contribute system-prompt instructions, and declare MCP servers to provide real tool capabilities. They are ideal for sharing workflows with a team, connecting to external services, or installing extensions from the [official plugins](#official-plugins).
 
 ## Installation and Management
@@ -498,3 +501,6 @@ Plugins have a limited loading scope. The following operations do not occur duri
 - [Custom agents](./agents.md) — Agent file format and directory-scope precedence
 - [MCP](./mcp.md) — The schema that MCP server declarations in plugins reuse
 - [Hooks](./hooks.md) — The global hook mechanism that plugin hooks reuse
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

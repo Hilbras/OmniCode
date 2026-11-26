@@ -1,5 +1,8 @@
 # 配置文件
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 的长期偏好都写在 `~/.omnicode/` 下的 TOML 文件里：运行时设置放 `config.toml`，终端界面偏好放配套的 `tui.toml`。
 
 ## 配置文件位置
@@ -712,3 +715,6 @@ additional_dir = ["/absolute/path/to/shared"]
 - [平台与模型](./providers.md) — 各供应商类型（Omnicode、Claude、OpenAI、Gemini）的接入示例
 - [配置覆盖](./overrides.md) — CLI 选项、配置文件、环境变量的优先级规则
 - [环境变量](./env-vars.md) — `OMNICODE_HOME` 等运行时变量的完整列表
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

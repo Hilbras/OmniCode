@@ -1,5 +1,8 @@
 # Sessions and context
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI persists every conversation as a "session" — storing message history and metadata so you can close the terminal and pick up right where you left off. This page covers how to resume sessions, manage context, and export or fork sessions.
 
 ## Session storage
@@ -120,3 +123,6 @@ Exported files may contain code, command output, and file paths that are sensiti
 
 - [Data locations](../configuration/data-locations.md) — full directory layout for session files
 - [omnicode command reference](../reference/omnicode.md) — complete parameter reference for `--continue`, `--session`, `export`, and other commands
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

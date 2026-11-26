@@ -1,8 +1,11 @@
 # Computer control
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 > Ported from the pre-rename tree (`docs/architecture/computer-control.md`);
 > paths updated to this tree and every status claim re-verified on
-> 2026-11-19. Original author: Hilbras.
+> 2026-11-26. Original author: Hilbras.
 
 `packages/engine/src/features/computerUse/` adds the `ComputerController`
 seam: a platform-independent interface for seeing and operating a machine, with
@@ -156,7 +159,7 @@ One test detail worth keeping: the click tests assert that a rejected
 coordinate never reaches the backend (`expect(backend.calls).toHaveLength(0)`).
 Validation that runs but still dispatches would defeat the point.
 
-## Current-tree status (2026-11-19)
+## Current status (2026-11-26)
 
 Both items this page originally listed under "Not built here" now exist:
 
@@ -166,3 +169,6 @@ Both items this page originally listed under "Not built here" now exist:
 - **The supervisory loop above the turn** shipped as
   `runSupervisor.ts`, wired into the goal feature's continuation path — see
   [`run-supervisor.md`](./run-supervisor.md).
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

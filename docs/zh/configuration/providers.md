@@ -1,5 +1,8 @@
 # 平台与模型
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 支持同时接入多家模型供应商服务，模型在供应商之上声明自己的名称、上下文长度和能力。本页介绍如何在 `config.toml` 里配置各种供应商。
 
 ## 支持的供应商类型
@@ -238,3 +241,6 @@ Omnicode 托管服务使用 OAuth 而不是静态 API 密钥。执行 `/login` �
 - [配置文件](./config-files.md) — `providers` 和 `models` 表的完整字段参考
 - [配置覆盖](./overrides.md) — 供应商凭证的解析优先级规则
 - [环境变量](./env-vars.md) — 各供应商对应的凭证键名列表
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

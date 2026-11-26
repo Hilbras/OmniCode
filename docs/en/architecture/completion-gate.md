@@ -1,8 +1,11 @@
 # The completion gate
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 > Ported from the pre-rename tree (`docs/architecture/completion-gate.md`);
 > paths updated to this tree and every status claim re-verified on
-> 2026-11-19. Original author: Hilbras.
+> 2026-11-26. Original author: Hilbras.
 
 The completion gate decides whether a completion claim may be accepted. It is
 the answer to a question the autonomy plan asked and was deliberately not
@@ -65,7 +68,7 @@ A goal with no declared checks becomes a single criterion marked
 uniform — every goal has at least one criterion — while making "not
 checkable" an explicit, visible state rather than an implicit pass.
 
-## Current-tree status (2026-11-19)
+## Current status (2026-11-26)
 
 The gate shipped as
 `packages/engine/src/features/goal/verificationGate.ts` and is wired into
@@ -95,3 +98,6 @@ gate:
 
 The `fromUser` escape survives as the actor check: only `model` completions are
 gated; `user`, `runtime`, and `system` actors pass through.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

@@ -1,5 +1,8 @@
 # 从 V3 迁移到 V4
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI V4 引入了可组合的供应商架构。在 V3 中，供应商是一个单一的不透明单元：一个 API 协议、一种认证方式和一个模型列表。在 V4 中，供应商由三个独立的部分组合而成——API 适配器、认证策略和模型定义——这三者可以自由混合搭配。
 
 本页面说明现有的 V3 供应商配置如何在 V4 中继续工作、你可能会看到哪些变化，以及如何更新已弃用的设置。
@@ -99,3 +102,6 @@ V4 的发现是尽力而为的。如果发现失败，供应商仍然会被保�
 - [供应商与模型](../configuration/providers.md) — 配置 API 适配器和认证策略
 - [认证与凭证](../configuration/authentication.md) — 安全地管理凭证
 - [配置文件](../configuration/config-files.md) — `config.toml` 的完整参考
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

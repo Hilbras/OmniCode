@@ -1,57 +1,88 @@
-# Omnicode CLI
+# OmniCode manual
 
-The Starting Point for Next-Gen Agents.
+OmniCode is a local-first agent runtime for software work: an event-sourced
+engine, a terminal UI, a browser control surface, an editor protocol, an SDK,
+and read-only observability tools over the same durable sessions.
 
-Omnicode CLI is an AI coding agent that runs in your terminal. It reads and edits
-code, runs shell commands, searches files, fetches pages, and chooses the next
-step from the feedback it receives. It works out of the box with Omnicode models
-and can be configured for Anthropic, OpenAI, Google, and other compatible
-providers.
+This manual documents the current product. English is the source of truth; the
+Chinese mirror lives under [`docs/zh`](../zh/index.md). For the feature/status
+matrix see [`FEATURES.md`](../../FEATURES.md), and for sequencing see
+[`ROADMAP.md`](../../ROADMAP.md).
 
 ## Start here
 
-- [Getting started](guides/getting-started.md) — install, log in, first task.
-- [Sessions](guides/sessions.md) — resume, fork, archive, and inspect.
-- [Interaction](guides/interaction.md) — approvals, questions, steering.
-- [Memory](guides/memory.md) — what is remembered, trust, and control.
-- [IDEs and ACP](guides/ides.md) — drive Omnicode from an editor.
-- [Web and remote control](guides/web.md) — the daemon and the browser surface.
-- [Remote control](guides/remote-control.md) — pair a phone or another device.
-- [Migration](guides/migration.md) — import from another agent install.
+| Page | What it covers |
+|---|---|
+| [Getting started](guides/getting-started.md) | Install, authenticate, first task, headless mode, upgrades. |
+| [Sessions](guides/sessions.md) | Resume, fork, undo, export, apply, storage layout. |
+| [Interaction](guides/interaction.md) | Approvals, questions, steering, queues, plan mode, interruption. |
+| [Memory](guides/memory.md) | Trust, provenance, retrieval, saving, forgetting, legal hold. |
+| [Use cases](guides/use-cases.md) | Practical workflows for coding, review, investigation, and automation. |
+| [IDEs and ACP](guides/ides.md) | Drive OmniCode from an editor over the Agent Client Protocol. |
+| [Web and remote control](guides/web.md) | Run the daemon, open the web UI, expose it safely. |
+| [Remote control](guides/remote-control.md) | Pair another device through the relay. |
+| [Migration](guides/migration.md) | Import sessions, skills, and MCP servers from other agents. |
+| [Migration to V4 auth](guides/migration-v4.md) | Move older authentication configuration forward. |
 
 ## Configuration
 
-- [Providers and models](configuration/providers.md)
-- [Config files](configuration/config-files.md)
-- [Environment variables](configuration/env-vars.md)
-- [Authentication](configuration/authentication.md)
-- [Data locations](configuration/data-locations.md)
-- [Overrides](configuration/overrides.md)
+| Page | What it covers |
+|---|---|
+| [Providers and models](configuration/providers.md) | Protocol types, managed login, API keys, custom registries, endpoint rules. |
+| [Config files](configuration/config-files.md) | `config.toml`, project overrides, model and tool settings. |
+| [Environment variables](configuration/env-vars.md) | Runtime variables, homes, provider credentials, feature flags. |
+| [Authentication](configuration/authentication.md) | Managed OAuth, API keys, credential storage, status and logout. |
+| [Data locations](configuration/data-locations.md) | Home directory, sessions, memory, logs, indexes, caches. |
+| [Overrides](configuration/overrides.md) | Layer and precedence rules for project and environment config. |
 
 ## Reference
 
-- [Slash commands](reference/slash-commands.md)
-- [Keyboard shortcuts](reference/keyboard.md)
-- [Tools](reference/tools.md)
-- [Server API](reference/server-api.md)
-- [ACP](reference/omnicode-acp.md)
+| Page | What it covers |
+|---|---|
+| [CLI reference](reference/omnicode.md) | Commands, flags, exit behavior, web/ACP/import/export. |
+| [Slash commands](reference/slash-commands.md) | In-session commands and their availability. |
+| [Keyboard](reference/keyboard.md) | TUI shortcuts and editing keys. |
+| [Tools](reference/tools.md) | Built-in tools, approval defaults, parameters, platform limits. |
+| [Server API](reference/server-api.md) | Daemon routes and the generated wire contract. |
+| [ACP](reference/omnicode-acp.md) | Protocol methods, sessions, prompts, config, terminal bridge. |
 
 ## Customization
 
-- [Agents](customization/agents.md)
-- [Skills](customization/skills.md)
-- [Hooks](customization/hooks.md)
-- [MCP](customization/mcp.md)
-- [Plugins](customization/plugins.md)
-- [Themes](customization/themes.md)
+| Page | What it covers |
+|---|---|
+| [Agents](customization/agents.md) | Profiles, subagents, tool allowlists, custom agent files. |
+| [Skills](customization/skills.md) | Skill roots, precedence, formats, activation. |
+| [Hooks](customization/hooks.md) | Lifecycle events, gating, failure behavior. |
+| [MCP](customization/mcp.md) | Server config, transports, OAuth, grants, private networks. |
+| [Plugins](customization/plugins.md) | Marketplace manifests, sources, installation, safety. |
+| [Data sources](customization/datasource.md) | External data seams and provenance. |
+| [Themes](customization/themes.md) | Theme selection, tokens, and custom themes. |
 
-## Internals
+## Architecture
 
-- [Architecture](architecture/omnicode-architecture.md)
-- [Client surfaces](architecture/client-surfaces.md)
-- [Computer control](architecture/computer-control.md)
-- [Browser control](architecture/browser-control.md)
-- [Goal verification](architecture/goal-verification.md)
-- [The completion gate](architecture/completion-gate.md)
-- [Supervising an autonomous run](architecture/run-supervisor.md)
-- [Quality and testing](quality/e2e-test-plan.md)
+| Page | What it covers |
+|---|---|
+| [Architecture](architecture/omnicode-architecture.md) | Package layering, runtime seams, event sourcing, surfaces. |
+| [Client surfaces](architecture/client-surfaces.md) | CLI, web, inspector, visualizer, SDK, ACP boundaries. |
+| [Computer control](architecture/computer-control.md) | Screen/input tools, backends, permissions, platform limits. |
+| [Browser control](architecture/browser-control.md) | Browser references, screenshots, page interaction. |
+| [Goal verification](architecture/goal-verification.md) | Goal state, continuation, completion checking. |
+| [Completion gate](architecture/completion-gate.md) | Why “done” requires verification. |
+| [Run supervisor](architecture/run-supervisor.md) | Long-running autonomous work and recovery. |
+| [Mobile inventory](architecture/mobile-old-inventory.md) | Historical mobile design inventory; mobile is deferred. |
+| [Plugin marketplace audit](architecture/plugin-marketplace-audit.md) | Marketplace threat model and audit record. |
+
+## Quality
+
+| Page | What it covers |
+|---|---|
+| [E2E test plan](quality/e2e-test-plan.md) | End-to-end coverage and release checks. |
+| [Memory recall evaluation](quality/memory-recall-evaluation.md) | Retrieval budgets and evaluation baseline. |
+
+## Repository references
+
+- [Feature inventory](../../FEATURES.md)
+- [Roadmap](../../ROADMAP.md)
+- [Agent and contributor guide](../../AGENTS.md)
+- [Release process](../release.md)
+- [API wire contract](../../packages/API/docs/wire-contract.md)

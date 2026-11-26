@@ -1,5 +1,8 @@
 # Environment variables
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI uses environment variables to control a small number of runtime behaviors: relocating the data directory, turning off telemetry, and temporarily switching models without touching the config file.
 
 ::: warning Important: API keys are not configured here
@@ -255,3 +258,6 @@ export OMNICODE_SHELL_SNAPSHOT=1
 - [Config overrides](./overrides.md) — how environment variables, CLI options, and the config file interact by priority
 - [Data locations](./data-locations.md) — directory structure affected by `OMNICODE_HOME`
 - [Providers and models](./providers.md) — full connection examples per provider type
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

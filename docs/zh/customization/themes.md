@@ -1,5 +1,8 @@
 # 自定义主题
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 可以使用内置配色，也可以使用自定义 JSON 主题文件。自定义文件放在主题目录下，会和内置选项一起出现在 `/theme` 里。
 
 ## 内置颜色 token
@@ -114,3 +117,6 @@ Omnicode CLI 可以使用内置配色，也可以使用自定义 JSON 主题文�
 ## 下一步
 
 - [配置文件](../configuration/config-files.md#tuitoml) — `tui.toml` 的完整字段说明，包括 `theme` 配置项
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

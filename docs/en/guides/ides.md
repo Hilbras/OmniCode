@@ -1,5 +1,8 @@
 # Using Omnicode CLI in IDEs
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI supports integration into IDEs via the [Agent Client Protocol (ACP)](https://agentclientprotocol.com/), letting you use AI-assisted coding directly inside your editor.
 
 ## Prerequisites
@@ -94,3 +97,6 @@ Paseo's generic ACP adapter does not drive the login flow, so complete the termi
 
 - [omnicode acp reference](../reference/omnicode-acp.md) — ACP capability matrix and method coverage details
 - [omnicode command reference](../reference/omnicode.md) — full subcommand list
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

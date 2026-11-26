@@ -1,8 +1,11 @@
 # Goal verification
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 > Ported from the pre-rename tree (`docs/architecture/goal-verification.md`);
 > paths updated to this tree and every status claim re-verified on
-> 2026-11-19. Original author: Hilbras.
+> 2026-11-26. Original author: Hilbras.
 
 `packages/engine/src/features/computerUse/goalVerifier.ts` answers the
 question the computer-control plan puts plainly: **never trust the model's claim
@@ -125,7 +128,7 @@ One judgement call worth noting: `fact_at_most` **contradicts** as loudly as
 `fact_at_least`. Spending past a ceiling is as much a failure as falling short of
 a floor, and an earlier version only flagged the floor.
 
-## Current-tree status (2026-11-19)
+## Current status (2026-11-26)
 
 Wired. The completion gate at
 `packages/engine/src/features/goal/verificationGate.ts` runs inside
@@ -139,3 +142,6 @@ gated (a person saying "this is done" outranks the script). The richer
 criteria-based verification described above (`goalVerifier.ts` +
 `nodeCheckContext.ts`) remains available as the evidence-evaluation engine and
 is exercised by `goalVerifier.test.ts` / `nodeCheckContext.test.ts`.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

@@ -1,5 +1,8 @@
 # 端到端测试计划
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 状态：active  
 范围：`docs/plans/qwen-parity-improvement-plan.md` 中七个工作流的跨表面行为。本计划覆盖权限 auto 模式、记忆 dream consolidation、频道、工具、team/arena/budget 和沙箱。  
 事实来源：本英文文档。中文镜像为 `docs/zh/quality/e2e-test-plan.md`。两者不一致时以英文文档为准完成对齐。
@@ -193,3 +196,6 @@ pnpm --filter @hilbras/omnicode-kaos exec vitest run test/sandbox
 - 阻塞用例报告为阻塞并注明缺失模块。
 - 仅凭阅读代码不得把计划用例变成通过。
 - 跳过或未匹配的 suite 报告为未运行，绝不报告为绿色。
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

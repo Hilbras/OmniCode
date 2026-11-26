@@ -1,5 +1,8 @@
 # End-to-end test plan
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Status: active  
 Scope: cross-surface behavior for the seven workstreams in `docs/plans/qwen-parity-improvement-plan.md`. This plan covers permission auto mode, memory dream consolidation, channels, tooling, teams/arena/budgets, and sandboxing.  
 Source of truth: this English document. The Chinese mirror is `docs/zh/quality/e2e-test-plan.md`. Reconcile divergences against this file.
@@ -193,3 +196,6 @@ Planned cases:
 - Report a blocked case as blocked and name the missing module.
 - Do not convert a planned case into a pass based on code reading alone.
 - Report a skipped or unmatched suite as not run, never as green.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

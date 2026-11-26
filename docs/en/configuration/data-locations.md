@@ -1,5 +1,8 @@
 # Data locations
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI stores the config file, session history, login credentials, diagnostic logs, and other runtime data under `~/.omnicode/`. This page helps you understand where each type of data lives, what it is for, and how to clean up or relocate it when needed.
 
 ## Data root directory
@@ -124,3 +127,6 @@ Deleting the data root directory (`~/.omnicode/` or the path set by `OMNICODE_HO
 
 - [Configuration files](./config-files.md) — full reference for `config.toml` fields
 - [Environment variables](./env-vars.md) — detailed usage of `OMNICODE_HOME` and related path variables
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

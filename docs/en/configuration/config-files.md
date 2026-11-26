@@ -1,5 +1,8 @@
 # Configuration files
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI writes all long-term preferences into TOML (plain-text configuration) files under `~/.omnicode/`: runtime settings live in `config.toml`, and terminal-UI preferences live in a companion `tui.toml`.
 
 ## Config file location
@@ -722,3 +725,6 @@ This matches the rule for project-level MCP servers: the workspace trust prompt 
 - [Providers and models](./providers.md) — connection examples for each provider type (Omnicode, Claude, OpenAI, Gemini)
 - [Config overrides](./overrides.md) — priority rules for CLI options, config file, and environment variables
 - [Environment variables](./env-vars.md) — complete list of runtime variables like `OMNICODE_HOME`
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

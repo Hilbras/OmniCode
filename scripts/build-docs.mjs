@@ -24,6 +24,8 @@ const CHECK_ONLY = process.argv.includes('--check');
 // purpose: `docs/plans/**` and every `AGENTS.md` are agent-facing working notes, not docs.
 const INCLUDE = [
   'README.md',
+  'FEATURES.md',
+  'ROADMAP.md',
   'CONTRIBUTING.md',
   'docs/en',
   'docs/zh',

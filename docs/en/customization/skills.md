@@ -1,5 +1,8 @@
 # Agent Skills
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Agent Skills are a lightweight mechanism for extending model capabilities in Omnicode CLI. A Skill is a Markdown document with YAML frontmatter that describes a specialized area of knowledge or a workflow: a project's code style guidelines, a PR review process, or a commit message format.
 
 Compared to pasting the same instructions into a prompt every time, Skills offer the advantage of keeping content in a file, enabling reuse across projects and teams, allowing instant loading via a slash command, and letting the model invoke them automatically when needed.
@@ -149,3 +152,6 @@ Save this as `$OMNICODE_HOME/skills/review-pr/SKILL.md` (or `~/.omnicode/skills/
 
 - [Plugins](./plugins.md) — Package Skills into installable units to share with your team
 - [Agents and sub-agents](./agents.md) — How Skills influence sub-agent behavior
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

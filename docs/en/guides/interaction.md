@@ -1,5 +1,8 @@
 # Interaction and input
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode CLI runs as an interactive TUI (terminal user interface) built around three components: the input box, the conversation view, and the status bar. This page covers how to enter text, paste media, navigate the approval flow, and switch between modes.
 
 ## Input box basics
@@ -146,3 +149,6 @@ Editor priority: `/editor` config → `$VISUAL` environment variable → `$EDITO
 - [Keyboard shortcuts](../reference/keyboard.md) — full quick-reference table of all shortcuts
 - [Slash commands](../reference/slash-commands.md) — all built-in commands with descriptions and aliases
 - [Sessions and context](./sessions.md) — how to resume sessions, compress context, and export conversations
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

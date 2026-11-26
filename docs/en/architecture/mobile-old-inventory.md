@@ -1,5 +1,8 @@
 # `apps/omnicode-mobile.old` — inventory, preserved assets and terminal migration
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Status: preserved in place. **Deletion is prohibited** until the terminal capability is
 migrated into `apps/omnicode-mobile` and verified, or an explicit decision abandons it.
 Only reproducible build output has been removed (details below). Nothing in the source
@@ -85,3 +88,6 @@ Deletion stays prohibited. If the terminal port is later abandoned by explicit d
 the safe order is: keep `lib/src/ws/*` and `lib/src/terminal/*` as documentation, then
 remove the directory. Nothing in the repository references it and no guard or test
 depends on it.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

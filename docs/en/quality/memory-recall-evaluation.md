@@ -1,5 +1,8 @@
 # Memory recall evaluation baseline
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Status: active  
 Scope: how to run the memory recall evaluation, what it measures, and the baseline recorded for this tree.  
 Source of truth: this English document. The Chinese mirror is `docs/zh/quality/memory-recall-evaluation.md`.
@@ -70,3 +73,6 @@ The floors are regression guards. When a change lowers a metric below its floor,
 ## When to update this baseline
 
 Update the measured table when the corpus, scoring cutoffs, relevance gate, or ranking weights change. Record the date, the command used, and whether the measurement came from the test harness or a different environment. Never copy a number from an unrelated run.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

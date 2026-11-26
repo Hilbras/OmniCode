@@ -1,5 +1,8 @@
 # 在 IDE 中使用
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 支持通过 [Agent Client Protocol (ACP)](https://agentclientprotocol.com/) 集成到 IDE 中，让你在编辑器内直接使用 AI 辅助编程。
 
 ## 前置准备
@@ -94,3 +97,6 @@ Paseo 的通用 ACP 适配层不会帮你走登录流程，所以请先完成终
 
 - [omnicode acp 参考](../reference/omnicode-acp.md) — ACP 能力矩阵和方法覆盖详情
 - [omnicode 命令参考](../reference/omnicode.md) — 完整子命令列表
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

@@ -1,5 +1,8 @@
 # 在网页中使用
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode Web 是 Omnicode CLI 内置的浏览器图形界面：在终端运行 `omnicode web`，就能在浏览器里新建会话、对话、处理审批、查看文件改动——界面更易读，会话和数据仍全部保存在你的本机。
 
 ![Omnicode Web 界面](../../media/omnicode-web-ui.jpg)
@@ -107,3 +110,6 @@ Web 支持的斜杠命令见上文 [常用斜杠命令](#常用斜杠命令)，�
 - [服务 API](../reference/server-api.md) — 面向脚本与第三方集成的 REST / WebSocket 接口（实验性）
 - [omnicode 命令](../reference/omnicode.md#omnicode-web) — `omnicode web` 的全部命令行选项
 - [远程控制](./remote-control.md) — 从公网任意设备远程查看和接管本机会话
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

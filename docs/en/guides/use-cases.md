@@ -1,5 +1,8 @@
 # Common use cases
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 This page collects typical Omnicode CLI scenarios along with ready-to-use prompt examples — copy them as-is or adapt them to your needs.
 
 ## Understanding an unfamiliar project
@@ -146,3 +149,6 @@ When you need a record or a retrospective, use `omnicode export <sessionId>` to 
 - [Agents and sub-agents](../customization/agents.md) — how to have the agent dispatch sub-tasks for parallel execution
 - [Hooks](../customization/hooks.md) — trigger local scripts at task-completion and other lifecycle points
 - [Built-in tools](../reference/tools.md) — full reference of all tools the agent can call
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

@@ -1,5 +1,8 @@
 # 数据路径
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 把配置文件、会话历史、登录凭据、诊断日志等运行时数据集中存放在 `~/.omnicode/` 下。本页帮你搞清楚每类数据在哪里、用来做什么，以及需要时怎么清理或搬迁。
 
 ## 数据根目录
@@ -124,3 +127,6 @@ $OMNICODE_HOME  （默认 ~/.omnicode）
 
 - [配置文件](./config-files.md) — `config.toml` 各字段的完整说明
 - [环境变量](./env-vars.md) — `OMNICODE_HOME` 等路径变量的详细用法
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

@@ -1,5 +1,8 @@
 # Memory
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Memory lets Omnicode carry facts, preferences, and unfinished work from one session to the next, so a new session starts from what the project already knows instead of from nothing. It is experimental and on by default; the next section shows how to turn it off.
 
 ## What memory keeps
@@ -91,3 +94,6 @@ The store lives in `$OMNICODE_HOME/memory/` by default; set `dir` in the `[memor
 - It does not embed or vectorize anything. Retrieval is lexical, with light stemming and a small synonym table for coding terms.
 - It does not let the agent approve its own memories, change its own trust, or widen its own scopes.
 - It does not summarise with a model. The review queue applies deterministic rules only.
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

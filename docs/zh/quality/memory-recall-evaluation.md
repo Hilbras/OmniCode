@@ -1,5 +1,8 @@
 # 记忆召回评估基线
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 状态：active  
 范围：如何运行记忆召回评估、它测量什么，以及本树记录的基线。  
 事实来源：本英文文档。中文镜像为 `docs/zh/quality/memory-recall-evaluation.md`。
@@ -70,3 +73,6 @@ pnpm --filter @hilbras/omnicode-memory exec vitest run test/scale.test.ts
 ## 何时更新基线
 
 语料、评分 cutoff、相关性门控或排序权重变化时更新测量表。记录日期、所用命令，以及测量来自测试 harness 还是其他环境。不要复制无关运行的数字。
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

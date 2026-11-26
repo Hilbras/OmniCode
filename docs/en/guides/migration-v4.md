@@ -1,5 +1,8 @@
 # Migrating from V3 to V4
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode V4 introduces a composable provider architecture. In V3, a provider was a single opaque unit: one API protocol, one authentication method, and one model list. In V4, a provider is composed from three independent parts — an API adapter, an auth strategy, and a model definition — which can be mixed and matched freely.
 
 This page explains how existing V3 provider configurations keep working in V4, what changes you may see, and how to update deprecated settings.
@@ -99,3 +102,6 @@ Custom headers now live under `providers.<id>.api.defaultHeaders` rather than th
 - [Providers](../configuration/providers.md) — configure API adapters and auth strategies
 - [Authentication](../configuration/authentication.md) — manage credentials securely
 - [Configuration files](../configuration/config-files.md) — full reference for `config.toml`
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

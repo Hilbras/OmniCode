@@ -1,5 +1,8 @@
 # 会话与上下文
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 Omnicode CLI 把每次对话持久化为一个「会话」，保留消息历史和元数据，可以随时关闭终端后再回来继续。本页介绍如何恢复会话、管理上下文，以及导出和派生会话。
 
 ## 会话存储
@@ -120,3 +123,6 @@ omnicode export <sessionId> -o ~/Desktop/my-session.zip
 
 - [数据路径](../configuration/data-locations.md) — 会话文件的完整目录结构说明
 - [omnicode 命令](../reference/omnicode.md) — `--continue`、`--session`、`export` 等命令的完整参数参考
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

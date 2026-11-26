@@ -1,5 +1,8 @@
 # Using Omnicode in the browser
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Omnicode Web is the browser-based graphical interface built into Omnicode CLI: run `omnicode web` in a terminal, and you can start sessions, chat, handle approvals, and review file changes in a browser — a friendlier interface, while sessions and data still live entirely on your machine.
 
 ![Omnicode Web UI](../../media/omnicode-web-ui.jpg)
@@ -105,3 +108,6 @@ Make sure you started with `--host` (bare is fine), and use the LAN URL from the
 - [Server API](../reference/server-api.md) — REST / WebSocket APIs for scripts and third-party integrations (experimental)
 - [omnicode command](../reference/omnicode.md#omnicode-web) — all `omnicode web` command-line options
 - [Remote Control](./remote-control.md) — remotely view and take over local sessions from any device over the public internet
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)

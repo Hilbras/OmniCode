@@ -1,5 +1,8 @@
 # Model Context Protocol
 
+> **状态：** 当前 · **最后审阅：** 2026-11-26 · **读者：** OmniCode 用户、运维与贡献者  
+> 英文文档是事实来源。请从[手册索引](../index.md)开始；另见[功能清单](../../../FEATURES.md)与[路线图](../../../ROADMAP.md)。
+
 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/) 是一个开放协议，让模型可以安全地调用外部进程或服务暴露的工具：读取 GitHub issues、查询数据库、操作本地文件系统。Omnicode CLI 作为 MCP client 接入这些外部工具，把它们与内置工具一起暴露给 Agent 使用，行为上没有差异。
 
 MCP 工具结果可以包含文本（`content`）和结构化数据（`structuredContent`）。Omnicode CLI 会将两者提供给 Agent，只有能够确认某个文本块已包含同一份完整 JSON 值时，才省略重复的结构化内容。文本摘要和媒体不会替代结构化记录。
@@ -260,3 +263,6 @@ pattern = "mcp__filesystem__write_file"
 
 - [Plugins](./plugins.md) — 在 plugin manifest 中声明 MCP server，一键打包和分发
 - [配置文件](../configuration/config-files.md#permission) — 权限规则的完整字段参考
+---
+
+**相关：**[手册索引](../index.md) · [功能清单](../../../FEATURES.md) · [路线图](../../../ROADMAP.md) · [仓库](https://github.com/Hilbras/OmniCode)

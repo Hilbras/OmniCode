@@ -1,5 +1,8 @@
 # Remote Control
 
+> **Status:** current · **Last reviewed:** 2026-11-26 · **Audience:** OmniCode users, operators, and contributors  
+> English is the canonical source. Start at the [manual index](../index.md); see also the [feature inventory](../../../FEATURES.md) and [roadmap](../../../ROADMAP.md).
+
 Start Omnicode CLI with remote control enabled by running `omnicode rc` in a terminal — it generates a link that can remotely control this machine. Scan the QR code with your phone to open the link, or visit it directly on another device. After opening the link, log in with the same Omnicode account as in your local Omnicode CLI to check on task progress, handle approvals, continue conversations, or start new sessions. Tasks always run on your machine — the web page is just a remote window.
 
 ## Getting started
@@ -145,3 +148,6 @@ Check in this order:
 ## Next steps
 
 - [Using Omnicode in the browser](../guides/web.md) — Remote Control opens the same web interface; learn what the interface itself can do
+---
+
+**Related:** [Manual index](../index.md) · [Features](../../../FEATURES.md) · [Roadmap](../../../ROADMAP.md) · [Repository](https://github.com/Hilbras/OmniCode)
