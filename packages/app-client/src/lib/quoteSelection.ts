@@ -5,6 +5,7 @@
 // quote block handed to the composer draft or the side chat, plus the submit
 // rewrite that folds a quote PILL back into that same wire form.
 import { encodeQuoteSourceHeader, parseQuoteLinks } from '@hilbras/app-composer/text';
+import { expandPastedTextLinks } from '@hilbras/app-composer/model';
 
 /** The bubble's three exits. */
 export type SelectionActionKind = 'comment' | 'quote' | 'sidechat';
@@ -339,4 +340,10 @@ export function rewriteQuoteLinks(text: string): string {
   }
   out += text.slice(cursor);
   return out;
+}
+
+/** The composer's inline-link submit rewrite: quote pills expand to their wire
+ *  blockquote form, then pasted-text pills expand to their full text. */
+export function rewriteInlineLinksForSubmit(text: string): string {
+  return expandPastedTextLinks(rewriteQuoteLinks(text));
 }

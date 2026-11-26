@@ -5,7 +5,7 @@
 
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { AppTask } from '@hilbras/app-core/api';
-import type { AgentMember, ChatTurn, TurnFileChange } from '@hilbras/app-core/client';
+import type { AgentMember, ChatTurn, ToolStatus, TurnFileChange } from '@hilbras/app-core/client';
 import type { TranscriptChannel } from '@hilbras/app-core/transcript';
 import { toAgentMember } from '@hilbras/app-core/client';
 import { auxiliaryTranscriptToTurns } from '@hilbras/app-core/client';
@@ -140,7 +140,7 @@ export function useDetailPanel({
   function agentToolMetadata(agentId: string): {
     name?: string;
     subagentType?: string;
-    status?: 'running' | 'ok' | 'error';
+    status?: ToolStatus;
     outputLines?: string[];
   } {
     const tool = client.turns.value

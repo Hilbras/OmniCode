@@ -139,16 +139,9 @@ function codePointLength(value) {
 }
 
 function hasValidUnicodeScalarValues(value) {
-  let index = 0;
-  while (index < value.length) {
-    const first = value.codePointAt(index++);
-    if (first >= 0xd800 && first <= 0xdbff) {
-      if (index >= value.length) return false;
-      const second = value.codePointAt(index++);
-      if (second < 0xdc00 || second > 0xdfff) return false;
-    } else if (first >= 0xdc00 && first <= 0xdfff) {
-      return false;
-    }
+  for (const character of value) {
+    const codePoint = character.codePointAt(0);
+    if (codePoint >= 0xd800 && codePoint <= 0xdfff) return false;
   }
   return true;
 }

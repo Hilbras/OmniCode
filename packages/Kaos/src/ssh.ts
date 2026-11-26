@@ -441,12 +441,10 @@ export class SSHKaos implements Kaos {
   private _cwd: string;
   private readonly _envLayers: readonly Record<string, string>[];
 
-  // Stub: real wiring (probing the remote host via `uname` / `$SHELL` over the
-  // SSH transport) is deferred.
-  get osEnv(): Environment {
-    throw new KaosError(
-      'SSHKaos.osEnv is not yet wired — remote environment probing is not implemented.',
-    );
+  // SSHKaos does not probe the remote OS/shell environment. The contract
+  // models that explicitly as `undefined` instead of a throwing getter.
+  get osEnv(): Environment | undefined {
+    return undefined;
   }
 
   private constructor(

@@ -15,8 +15,8 @@ import { useI18n } from 'vue-i18n';
 import { Badge, Icon } from '@hilbras/app-ui';
 import { formatDuration, parseWaitForResult, type WaitForResult } from '@hilbras/app-core/lib';
 import type { ToolCall } from '@hilbras/app-core/client/types';
-import { toolLabel } from '@hilbras/app-components';
-import { parseArgRecord, str } from '@hilbras/app-components';
+import { toolLabel } from '../../lib/toolMeta';
+import { parseArgRecord, str } from './toolArgs';
 import ToolDisclosure from './ToolDisclosure.vue';
 import OutputPanel from './OutputPanel.vue';
 

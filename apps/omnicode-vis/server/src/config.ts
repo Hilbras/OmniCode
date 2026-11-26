@@ -48,6 +48,52 @@ export function hostForUrl(host: string): string {
   return host;
 }
 
+export function normalizeBindHost(host: string): string {
+  const trimmed = host.trim().toLowerCase();
+  const unbracketed = trimmed.startsWith('[') && trimmed.endsWith(']')
+    ? trimmed.slice(1, -1)
+    : trimmed;
+  try {
+    return new URL(`http://${hostForUrl(unbracketed)}`).hostname;
+  } catch {
+    return unbracketed;
+  }
+}
+
+export function allowedHostAuthority(host: string, port: number): string {
+  return `${hostForUrl(normalizeBindHost(host))}:${port}`;
+}
+
+export function hostAuthorityMatches(header: string, host: string, port: number): boolean {
+  if (header.length === 0 || /[\s/@?#,]/.test(header)) return false;
+  try {
+    const parsed = new URL(`http://${header}`);
+    return parsed.host === allowedHostAuthority(host, port);
+  } catch {
+    return false;
+  }
+}
+
+export function allowedUiOrigins(host: string, port: number): ReadonlySet<string> {
+  const origins = new Set<string>([`http://${allowedHostAuthority(host, port)}`]);
+  if (isLoopbackHost(host)) {
+    for (const loopback of ['127.0.0.1', 'localhost', '[::1]']) {
+      origins.add(`http://${loopback}:${port}`);
+    }
+  }
+  return origins;
+}
+
+export function originMatches(header: string, host: string, port: number): boolean {
+  if (header.length === 0 || /[\s,]/.test(header)) return false;
+  try {
+    const parsed = new URL(header);
+    return allowedUiOrigins(host, port).has(parsed.origin) && parsed.origin === header;
+  } catch {
+    return false;
+  }
+}
+
 export function resolveVisAuthToken(host: string = resolveHost()): string | undefined {
   const raw = process.env['VIS_AUTH_TOKEN'];
   const token = raw?.trim();

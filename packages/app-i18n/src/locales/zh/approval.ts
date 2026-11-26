@@ -10,6 +10,7 @@ export default {
     todo: '更新 todo?',
     plan_review: '按这份 plan 开始实现?',
     generic: '批准操作?',
+    browser: '浏览器操作',
   },
   subagentBadge: '子 agent · {name}',
   danger: '危险: {detail}',
@@ -28,4 +29,20 @@ export default {
   rejectAndExit: '拒绝并退出',
   expandPlan: '放大',
   collapsePlan: '还原',
+  browserDetails: '操作参数',
+  allowOp: '允许 Kimi Code {verb} {name}',
+  opVerb: {
+    read: '读取',
+    grep: '搜索',
+    glob: '查找',
+    edit: '编辑',
+    write: '写入',
+    delete: '删除',
+  },
+  field: {
+    op: '操作：{value}',
+    tool: '工具：{value}',
+    base: '路径：{value}',
+    cwd: '工作目录：{value}',
+  },
 } as const;

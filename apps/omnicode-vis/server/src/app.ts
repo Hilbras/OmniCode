@@ -4,7 +4,14 @@ import { join, resolve, sep } from 'node:path';
 
 import { Hono } from 'hono';
 
-import { OMNICODE_HOME } from './config';
+import {
+  hostAuthorityMatches,
+  normalizeBindHost,
+  OMNICODE_HOME,
+  originMatches,
+  resolveHost,
+  resolvePort,
+} from './config';
 import { serveWebAsset, type WebAsset } from './lib/web-asset';
 import { blobsRoute } from './routes/blobs';
 import { contextRoute } from './routes/context';
@@ -59,6 +66,10 @@ function mimeFor(path: string): string {
 export interface CreateAppOptions {
   readonly authToken?: string;
   readonly homeDir?: string;
+  /** Actual socket bind host and port used for the request authority allowlist.
+   * A port getter lets an auto-picked socket publish its assigned port. */
+  readonly bindHost?: string;
+  readonly bindPort?: number | (() => number);
   /** When provided, serve this single-file SPA from memory and skip the
    *  filesystem `public/` lookup. */
   readonly webAsset?: WebAsset;
@@ -79,6 +90,21 @@ function tokenMatches(actual: string, expected: string): boolean {
 /** Build a Hono app mounting /api/* routes, plus SPA static fallback. */
 export async function createApp(options: CreateAppOptions = {}): Promise<Hono> {
   const app = new Hono();
+  const bindHost = normalizeBindHost(options.bindHost ?? resolveHost());
+  const bindPort = options.bindPort ?? resolvePort();
+  const currentBindPort = (): number => typeof bindPort === 'function' ? bindPort() : bindPort;
+
+  app.use('*', async (c, next) => {
+    const host = c.req.header('host');
+    if (host === undefined || !hostAuthorityMatches(host, bindHost, currentBindPort())) {
+      return c.json({ error: 'host forbidden', code: 'FORBIDDEN' }, 403);
+    }
+    const origin = c.req.header('origin');
+    if (origin !== undefined && !originMatches(origin, bindHost, currentBindPort())) {
+      return c.json({ error: 'origin forbidden', code: 'FORBIDDEN' }, 403);
+    }
+    await next();
+  });
 
   // /api/* handlers.
   const api = new Hono();

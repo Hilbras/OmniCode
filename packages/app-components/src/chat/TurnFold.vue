@@ -36,8 +36,8 @@ import ThinkingBlock from './ThinkingBlock.vue';
 import ActivityRun from './ActivityRun.vue';
 import ToolCall from './ToolCall.vue';
 import NotificationCard from './NotificationCard.vue';
-import { formatDuration, renderBlockKey, turnWorkMs } from '@hilbras/app-components';
-import type { AssistantRenderBlock } from '@hilbras/app-components';
+import { formatDuration, renderBlockKey, turnWorkMs } from '../chatTurnRendering';
+import type { AssistantRenderBlock } from '../chatTurnRendering';
 import type { FilePreviewRequest, OpenMediaRequest } from '@hilbras/app-core/client/types';
 
 const props = withDefaults(

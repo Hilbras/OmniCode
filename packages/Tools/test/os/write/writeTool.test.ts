@@ -29,6 +29,7 @@ interface HarnessOptions {
   readonly existingDirs?: readonly string[];
   readonly parentIsFile?: boolean;
   readonly mkdirFails?: boolean;
+  readonly secureWrite?: 'unsupported';
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -58,6 +59,15 @@ function harness(options: HarnessOptions = {}) {
     appendText: async (path: string, data: string) => {
       records.push({ kind: 'append', path, data });
     },
+    ...(options.secureWrite === 'unsupported'
+      ? {
+          secureWriteText: async () => ({
+            status: 'unsupported' as const,
+            capability: 'secure-write' as const,
+            reason: 'test backend',
+          }),
+        }
+      : {}),
   } as unknown as IHostFileSystem;
 
   const tr = makeTestRuntime({ workDir: '/workspace', fs });
@@ -130,6 +140,17 @@ describe('WriteTool', () => {
 
     expect(result.isError).toBe(true);
     expect(output(result)).toContain('EACCES');
+    expect(records).toEqual([]);
+  });
+
+  it('reports a typed unsupported secure-write result instead of falling back', async () => {
+    const { tr, tool, records } = harness({ secureWrite: 'unsupported' });
+
+    const result = await runWrite(tool, { path: 'a.txt', content: 'hello' }, tr);
+
+    expect(result.isError).toBe(true);
+    expect(output(result)).toContain('"secure-write"');
+    expect(output(result)).toContain('test backend');
     expect(records).toEqual([]);
   });
 });

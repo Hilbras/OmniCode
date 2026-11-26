@@ -105,7 +105,7 @@ describe('useComposerDraft attachment sidecar', () => {
       JSON.stringify([
         fileEntry(),
         { attId: 'x' }, // missing key/name/kind
-        { attId: 'y', key: 'k', name: 'n', kind: 'image' }, // bad kind
+        { attId: 'y', key: 'k', name: 'n', kind: 'bogus' }, // bad kind
         'not-an-object',
       ]),
     );

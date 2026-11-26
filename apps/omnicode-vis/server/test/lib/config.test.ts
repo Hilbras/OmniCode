@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { hostForUrl } from '../../src/config';
+import {
+  allowedHostAuthority,
+  allowedUiOrigins,
+  hostAuthorityMatches,
+  hostForUrl,
+  originMatches,
+} from '../../src/config';
 
 describe('hostForUrl', () => {
   it('brackets a bare IPv6 literal for use in a URL', () => {

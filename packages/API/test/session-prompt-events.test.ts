@@ -727,10 +727,12 @@ describe('Session.prompt events', () => {
       expect(sourceTypes).toContain('agent.switched');
       expect(sourceLines.some((line) => line.includes('retracted'))).toBe(true);
 
-      const retractedTypes = forkedLines
-        .filter((line) => line.includes('retracted'))
-        .map((line) => (JSON.parse(line) as { type: string }).type);
-      expect(retractedTypes).toEqual([]);
+      // The fork carries no undo records at all. Do not scan raw lines for the
+      // word "retracted": profile.bind embeds the full system prompt, whose
+      // skill descriptions can contain that word for unrelated reasons.
+      expect(sourceTypes).toContain('context.undo');
+      expect(sourceTypes).toContain('context.undone');
+      expect(types.filter((type) => type.startsWith('context.undo'))).toEqual([]);
     } finally {
       await harness.close();
     }

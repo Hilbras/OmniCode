@@ -49,6 +49,65 @@ export async function assertMcpHostnameAllowed(
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
+const DEFAULT_OAUTH_MAX_REDIRECTS = 5;
+
+export interface McpOAuthFetchGuardOptions extends McpEndpointOptions {
+  readonly lookupAll?: McpLookupAll;
+  readonly maxRedirects?: number;
+}
+
+function fetchRequestUrl(input: Parameters<typeof fetch>[0]): URL {
+  if (input instanceof URL) return input;
+  if (typeof input === 'string') return new URL(input);
+  return new URL(input.url);
+}
+
+export function createMcpOAuthFetchGuard(
+  options: McpOAuthFetchGuardOptions = {},
+  fetchFn: typeof fetch | undefined = undefined,
+): typeof fetch {
+  const base = fetchFn ?? ((input, init) => globalThis.fetch(input, init));
+  const lookupAll = options.lookupAll ?? defaultLookupAll;
+  const maxRedirects = options.maxRedirects ?? DEFAULT_OAUTH_MAX_REDIRECTS;
+
+  return (async (input, init) => {
+    let currentUrl = fetchRequestUrl(input);
+    let currentInput: Parameters<typeof fetch>[0] = input;
+    for (let followed = 0; ; followed += 1) {
+      assertMcpEndpointAllowed(currentUrl.href, options);
+      await assertMcpHostnameAllowed(currentUrl, options, lookupAll);
+      const response = await base(currentInput, { ...init, redirect: 'manual' });
+      if (!REDIRECT_STATUSES.has(response.status)) return response;
+      const location = response.headers.get('location');
+      if (location === null) return response;
+      await response.body?.cancel().catch(() => undefined);
+      let target: URL;
+      try {
+        target = new URL(location, currentUrl);
+      } catch {
+        throw new Error2(
+          ErrorCodes.CONFIG_INVALID,
+          'The MCP OAuth endpoint returned a redirect to an invalid URL.',
+        );
+      }
+      if (target.origin !== currentUrl.origin) {
+        throw new Error2(
+          ErrorCodes.CONFIG_INVALID,
+          `The MCP OAuth endpoint redirected to a different origin ("${target.origin}"); refusing to follow.`,
+        );
+      }
+      if (followed >= maxRedirects) {
+        throw new Error2(
+          ErrorCodes.CONFIG_INVALID,
+          'The MCP OAuth endpoint redirected too many times.',
+        );
+      }
+      currentUrl = target;
+      currentInput = target;
+    }
+  }) as typeof fetch;
+}
+
 export function createMcpRedirectGuardFetch(
   baseUrl: URL,
   fetchFn: typeof fetch | undefined,

@@ -79,4 +79,5 @@ export default {
   fork: 'Fork',
   export: 'Export',
   moreActions: 'More actions',
+  delete: 'Delete',
 } as const;

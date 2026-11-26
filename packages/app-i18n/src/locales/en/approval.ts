@@ -10,6 +10,7 @@ export default {
     todo: 'Update todo?',
     plan_review: 'Ready to build with this plan?',
     generic: 'Approve action?',
+    browser: 'Browser action',
   },
   subagentBadge: 'sub agent · {name}',
   danger: 'Danger: {detail}',
@@ -28,4 +29,20 @@ export default {
   rejectAndExit: 'Reject and Exit',
   expandPlan: 'Expand',
   collapsePlan: 'Collapse',
+  browserDetails: 'Action parameters',
+  allowOp: 'Allow Kimi Code to {verb} {name}',
+  opVerb: {
+    read: 'read',
+    grep: 'search',
+    glob: 'find',
+    edit: 'edit',
+    write: 'write',
+    delete: 'delete',
+  },
+  field: {
+    op: 'Operation: {value}',
+    tool: 'Tool: {value}',
+    base: 'Base: {value}',
+    cwd: 'Working directory: {value}',
+  },
 } as const;

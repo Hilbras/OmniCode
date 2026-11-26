@@ -4,7 +4,7 @@
 // building for the add (POST) and edit (PUT) paths, and the managed-OAuth
 // provider check.
 
-import type { AddProviderInput, AddProviderModelInput, AppProvider, UpdateProviderInput } from '../api/types';
+import type { AddProviderInput, AddProviderModelInput, AppCatalogModel, AppProvider, UpdateProviderInput } from '../api/types';
 
 /** Wire protocols the daemon accepts for a provider (agent-core config schema). */
 export const PROVIDER_TYPES = [
@@ -44,6 +44,22 @@ export function emptyModelRow(): ModelRow {
     maxContextSize: '',
     displayName: '',
     capabilities: ['tool_use', 'thinking'],
+    supportEfforts: [],
+    adaptiveThinking: true,
+  };
+}
+
+/**
+ * One catalog model as a pre-filled editable row (the add-provider form's
+ * "import model" action). A non-positive context size leaves the field empty so
+ * validation demands a real value instead of importing a bogus 0.
+ */
+export function catalogModelToRow(model: AppCatalogModel): ModelRow {
+  return {
+    model: model.id,
+    maxContextSize: model.maxContextSize > 0 ? String(model.maxContextSize) : '',
+    displayName: model.name ?? '',
+    capabilities: [...(model.capabilities ?? ['tool_use', 'thinking'])],
     supportEfforts: [],
     adaptiveThinking: true,
   };

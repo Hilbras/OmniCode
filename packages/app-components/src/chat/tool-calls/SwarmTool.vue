@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n';
 import type { FilePreviewRequest, OpenMediaRequest, ToolCall } from '@hilbras/app-core/client/types';
 import type { AppSubagentPhase } from '@hilbras/app-core/api';
 import { ModelDisplayKey, ResolveSwarmMembersKey, SubagentEffortKey } from '@hilbras/app-client/contracts';
-import { toolLabel } from '@hilbras/app-components';
+import { toolLabel } from '../../lib/toolMeta';
 import { parseSwarmResult } from '@hilbras/app-core/lib';
 import { buildSwarmCardRows, type SwarmCardRow } from '@hilbras/app-core/client';
 import { Icon, StatusDot, Tooltip } from '@hilbras/app-ui';

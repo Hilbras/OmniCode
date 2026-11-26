@@ -1,32 +1,22 @@
 // packages/app-client/src/composables/useInputHistory.ts
 // Shell-style ↑/↓ recall of previously sent messages, scoped per session.
-//
-// `ArrowUp` on an EMPTY draft steps back through older entries sent in the
-// current session; `ArrowDown` walks forward again and ultimately restores
-// the draft the user had before they started browsing. A draft with ANY
-// content (whitespace included) keeps the arrows for plain caret movement —
-// recall never hijacks them. And once browsing, the arrows walk history
-// freely even though the recalled text now fills the composer: "empty"
-// alone can't carry the walk, the browsing cursor (historyIndex) does.
-// Any manual edit drops out of browsing mode (see `resetBrowsing`, called
-// from the composer's input handler).
-//
-// The history is persisted to localStorage as a `Record<sessionId, string[]>`.
-// A draft session (no id yet — the empty-session composer before its first
-// message is sent) does NOT record history: that first message is submitted
-// before the session exists, so it is intentionally dropped rather than
-// attributed to the wrong session.
-//
-// The composer keeps the keydown orchestration (which also juggles the slash
-// and mention menus); this composable owns only the history map, the browsing
-// cursor, and the caret/selection work needed to apply a recalled entry.
+// Recall restores the composer DOCUMENT (text + attachment pills) when the
+// entry was captured with a snapshot; plain text entries keep the text-era
+// behavior. The history is persisted per session and bounded by both entry
+// count and bytes.
 
 import { computed, nextTick, ref, watch, type Ref } from 'vue';
 import { STORAGE_KEYS, safeGetJson, safeSetJson } from '@hilbras/app-core/lib';
+import {
+  composerSnapshotDocument,
+  docToText,
+  parseComposerSnapshot,
+  type ComposerDocumentSnapshot,
+} from '@hilbras/app-composer/model';
 import type { TextFieldLike } from '@hilbras/app-composer/editor';
 
-/** Cap each session's persisted history so storage can't grow without bound. */
 const MAX_HISTORY = 100;
+const MAX_HISTORY_BYTES = 1024 * 1024;
 
 export interface InputHistoryDeps {
   /** The live composer text — recalled entries overwrite it. */
@@ -35,19 +25,48 @@ export interface InputHistoryDeps {
   editorRef: Ref<TextFieldLike | null>;
   /** Active session id — scopes the recalled history (getter for reactivity). */
   sessionId: () => string | undefined;
+  /** True while the composer holds attachment pills/chips. */
+  hasAttachments?: () => boolean;
+  /** The live document snapshot, captured as the pre-browse draft. */
+  getSnapshot?: () => ComposerDocumentSnapshot | undefined;
+  /** Apply a recalled entry to the editor document (pills included). */
+  onRecall?: (text: string, snapshot: ComposerDocumentSnapshot | undefined, sessionId: string | undefined) => void;
 }
 
-/**
- * Read the persisted history map, migrating the legacy global `string[]` format
- * (pre per-session) into the current session on first sight. Migration is
- * one-shot: once a sessioned map is written, the array branch never runs again.
- */
-function loadMap(sessionId: string | undefined): Record<string, string[]> {
+type InputHistoryEntry = string | { text: string; snapshot: ComposerDocumentSnapshot };
+
+function parseEntry(value: unknown): InputHistoryEntry | null {
+  if (typeof value === 'string') return value.length > 0 ? value : null;
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as { text?: unknown; snapshot?: unknown };
+  if (typeof record.text !== 'string') return null;
+  const snapshot = parseComposerSnapshot(record.snapshot);
+  return snapshot === null ? (record.text.length > 0 ? record.text : null) : { text: record.text, snapshot };
+}
+
+function boundedHistory(map: Record<string, InputHistoryEntry[]>): Record<string, InputHistoryEntry[]> {
+  let remaining = MAX_HISTORY_BYTES - 4;
+  const result: Record<string, InputHistoryEntry[]> = {};
+  for (const [sid, entries] of Object.entries(map).reverse()) {
+    const cost = JSON.stringify(sid).length * 2 + 8;
+    if (cost > remaining) continue;
+    let budget = remaining - cost;
+    const kept: InputHistoryEntry[] = [];
+    for (const entry of entries.slice(-MAX_HISTORY).reverse()) {
+      const bytes = JSON.stringify(entry).length * 2 + 2;
+      if (bytes > budget) continue;
+      kept.unshift(entry);
+      budget -= bytes;
+    }
+    if (kept.length > 0) { result[sid] = kept; remaining = budget; }
+  }
+  return Object.fromEntries(Object.entries(result).reverse());
+}
+
+function loadMap(sessionId: string | undefined): Record<string, InputHistoryEntry[]> {
   const raw = safeGetJson<unknown>(STORAGE_KEYS.inputHistory);
   if (Array.isArray(raw)) {
     const list = raw.filter((s): s is string => typeof s === 'string' && s.length > 0);
-    // No session yet (empty-session composer): leave the legacy value in place
-    // so a later docked mount — which has a session id — can migrate it.
     if (!sessionId || list.length === 0) return {};
     const capped = list.length > MAX_HISTORY ? list.slice(-MAX_HISTORY) : list;
     const map = { [sessionId]: capped };
@@ -55,54 +74,70 @@ function loadMap(sessionId: string | undefined): Record<string, string[]> {
     return map;
   }
   if (raw && typeof raw === 'object') {
-    return raw as Record<string, string[]>;
+    return Object.fromEntries(Object.entries(raw).flatMap(([sid, entries]) => Array.isArray(entries)
+      ? [[sid, entries.flatMap((entry: unknown) => parseEntry(entry) ?? []).slice(-MAX_HISTORY)]]
+      : []));
   }
   return {};
+}
+
+export function forgetInputHistory(sid: string): void {
+  const map = loadMap(sid);
+  if (!(sid in map)) return;
+  const { [sid]: _dropped, ...rest } = map;
+  safeSetJson(STORAGE_KEYS.inputHistory, rest);
 }
 
 export function useInputHistory(deps: InputHistoryDeps) {
   const { text, editorRef, sessionId } = deps;
 
-  const historyMap = ref<Record<string, string[]>>(loadMap(sessionId()));
+  const historyMap = ref<Record<string, InputHistoryEntry[]>>(boundedHistory(loadMap(sessionId())));
   const currentList = computed(() => historyMap.value[sessionId() ?? ''] ?? []);
-  // -1 = browsing nothing (live draft). Otherwise an index into currentList.
   let historyIndex = -1;
-  let draftBeforeHistory = '';
+  let draftBeforeHistory: InputHistoryEntry = '';
+  let browsingSessionId: string | undefined;
+  let recallRevision = 0;
 
-  function push(entry: string): void {
+  function push(entry: string, snapshot?: ComposerDocumentSnapshot): void {
     const sid = sessionId();
-    historyIndex = -1;
-    // Draft sessions have no id yet — drop the entry (see file header).
+    resetBrowsing();
     if (!sid) return;
     const trimmed = entry.trim();
-    if (!trimmed) return;
-    const list = historyMap.value[sid] ?? [];
-    // Skip consecutive duplicates so repeated sends don't pad the history.
-    if (list.at(-1) === trimmed) return;
-    const next = [...list, trimmed];
+    if (!trimmed && (snapshot?.attachmentOrder.length ?? 0) === 0) return;
+    const compact = snapshot === undefined ? undefined : { ...snapshot, attachments: snapshot.attachments.map((item) => {
+      const { previewUrl: _preview, thumbnailUrl: _thumbnail, ...rest } = item;
+      return rest;
+    }) };
+    const parsed = compact === undefined ? null : parseComposerSnapshot(compact);
+    const stored: InputHistoryEntry = parsed === null ? trimmed : { text: trimmed, snapshot: parsed };
+    const persisted = loadMap(sid);
+    const list = persisted[sid] ?? historyMap.value[sid] ?? [];
+    if (JSON.stringify(list.at(-1)) === JSON.stringify(stored)) return;
+    const next = [...list, stored];
     const capped = next.length > MAX_HISTORY ? next.slice(-MAX_HISTORY) : next;
-    historyMap.value = { ...historyMap.value, [sid]: capped };
+    const { [sid]: _previous, ...others } = persisted;
+    historyMap.value = boundedHistory({ ...others, [sid]: capped });
     safeSetJson(STORAGE_KEYS.inputHistory, historyMap.value);
   }
 
-  // The draft counts as "empty" only at zero characters — whitespace and
-  // newlines are content and keep the arrows for caret movement. (Pills need
-  // no special case: mention/attachment/quote atoms serialize into `text`,
-  // so a pill-only draft is non-empty too.)
   function isEmpty(): boolean {
-    return text.value.length === 0;
+    return text.value.length === 0 && deps.hasAttachments?.() !== true;
   }
 
-  /** The ArrowUp gate, single-sourced for both composer mirrors: history
-   *  exists AND (the draft is empty OR a walk is already in progress — the
-   *  recalled text fills the composer, so "empty" alone can't carry it). */
   function canRecallOlder(): boolean {
     return currentList.value.length > 0 && (historyIndex !== -1 || isEmpty());
   }
 
-  function applyHistoryText(value: string): void {
+  function applyHistoryText(entry: InputHistoryEntry, ownerSessionId = sessionId()): void {
+    const snapshot = typeof entry === 'string' ? undefined : parseComposerSnapshot(entry.snapshot) ?? undefined;
+    const value = snapshot === undefined ? (typeof entry === 'string' ? entry : entry.text) : docToText(composerSnapshotDocument(snapshot));
+    const revision = ++recallRevision;
+    const sid = sessionId();
     text.value = value;
+    if (browsingSessionId !== ownerSessionId) return;
+    deps.onRecall?.(value, snapshot, ownerSessionId);
     void nextTick(() => {
+      if (revision !== recallRevision || sid !== sessionId() || ownerSessionId !== sid) return;
       const el = editorRef.value;
       if (!el) return;
       const pos = value.length;
@@ -114,12 +149,16 @@ export function useInputHistory(deps: InputHistoryDeps) {
     const list = currentList.value;
     if (list.length === 0) return;
     if (historyIndex === -1) {
-      draftBeforeHistory = text.value;
+      if (deps.hasAttachments?.() === true) return;
+      const snapshot = deps.getSnapshot?.();
+      const parsed = snapshot === undefined ? null : parseComposerSnapshot(snapshot);
+      draftBeforeHistory = parsed === null ? text.value : { text: text.value, snapshot: parsed };
+      browsingSessionId = sessionId();
       historyIndex = list.length - 1;
     } else if (historyIndex > 0) {
       historyIndex -= 1;
     } else {
-      return; // already at the oldest entry
+      return;
     }
     applyHistoryText(list[historyIndex]!);
   }
@@ -127,17 +166,23 @@ export function useInputHistory(deps: InputHistoryDeps) {
   function recallNewer(): void {
     if (historyIndex === -1) return;
     const list = currentList.value;
-    if (historyIndex < list.length - 1) {
+    if (browsingSessionId === sessionId() && historyIndex < list.length - 1) {
       historyIndex += 1;
       applyHistoryText(list[historyIndex]!);
     } else {
-      historyIndex = -1;
-      applyHistoryText(draftBeforeHistory);
+      restoreDraft();
     }
+  }
+
+  function restoreDraft(ownerSessionId = sessionId()): void {
+    if (historyIndex === -1) return;
+    historyIndex = -1;
+    applyHistoryText(draftBeforeHistory, ownerSessionId);
   }
 
   function resetBrowsing(): void {
     historyIndex = -1;
+    recallRevision += 1;
   }
 
   function isBrowsing(): boolean {
@@ -148,13 +193,6 @@ export function useInputHistory(deps: InputHistoryDeps) {
     return currentList.value.length > 0;
   }
 
-  // Switching sessions: drop the browsing cursor so a recall in the new session
-  // starts from its own latest entry, not wherever the previous session left off.
-  // But FIRST walk home: the pre-browse draft (draftBeforeHistory) only lives
-  // here — a bare cursor drop would strand it, and the outgoing session would
-  // persist the RECALLED text as its draft. (The composer's draft persistence
-  // saves the outgoing session's text on the same trigger; restoring here keeps
-  // it correct regardless of watcher order.)
   watch(sessionId, () => {
     if (historyIndex !== -1) {
       historyIndex = -1;
@@ -167,6 +205,7 @@ export function useInputHistory(deps: InputHistoryDeps) {
     canRecallOlder,
     recallOlder,
     recallNewer,
+    restoreDraft,
     resetBrowsing,
     isBrowsing,
     hasHistory,

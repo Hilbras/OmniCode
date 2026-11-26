@@ -85,7 +85,14 @@ pnpm --filter @hilbras/omnicode-server test:bench
 - New domain service projection: `src/services/<domain>/`; keep it read-only over
   core state.
 - Non-loopback binds require TLS termination or `--insecure-no-tls`; remote
-  shutdown and terminals are loopback-only unless explicitly allowed.
+  shutdown and terminals are loopback-only unless explicitly allowed. REST
+  terminal routes are not registered off-loopback without
+  `--allow-remote-terminals`; WebSocket `terminal_*` control is refused for
+  non-loopback peers (`40302`) under the same opt-in.
+- Terminal frames carry `terminal_id` and use one `seq` domain per terminal
+  (output and exit share it). `terminal_attach` acks report `replayed`,
+  `oldest_seq`, `current_seq`, and an optional `gap` when evicted output makes
+  the replay incomplete; unknown ids map to `40414`, not `40001`.
 - Port `0` picks a free port; otherwise the server retries upward up to
   `PORT_RETRY_LIMIT`. Do not hardcode 58627 in tests.
 - `apiSurface.snapshot.test.ts` fails on any route addition/removal. Update it

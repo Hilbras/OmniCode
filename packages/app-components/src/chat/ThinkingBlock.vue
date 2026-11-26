@@ -11,7 +11,7 @@
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@hilbras/app-ui';
-import { formatDuration } from '@hilbras/app-components';
+import { formatDuration } from '../chatTurnRendering';
 import { PinScrollKey, track } from '@hilbras/app-client/contracts';
 
 const props = withDefaults(

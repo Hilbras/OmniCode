@@ -12,4 +12,12 @@ export default {
   empty: '还没有终端，点击新建一个',
   processExited: '[进程已退出]',
   processExitedWithCode: '[进程已退出，退出码 {code}]',
+  closeRunningTitle: '关闭正在运行的终端？',
+  closeRunningMessage: '以下标签页中仍有程序运行，关闭会终止这些程序：',
+  closeRunningConfirm: '终止程序并关闭',
+  closeUnknown: '无法确认进程状态',
+  dropToOpen: '松开以移到底部终端面板',
+  moveToRightPanel: '移到右侧面板',
+  moveToBottomPanel: '移到底部面板',
+  outputTruncated: '[后台较早的输出已截断，以下为最新输出]',
 } as const;

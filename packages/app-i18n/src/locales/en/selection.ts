@@ -6,4 +6,6 @@ export default {
   confirm: 'Add',
   copyQuote: 'Copy quote',
   sideChatOpenFailed: 'Failed to open the side chat — try again',
+  copyComment: 'Copy comment',
+  quoteLabel: 'Quote',
 } as const;

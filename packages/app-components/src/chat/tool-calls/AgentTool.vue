@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon, StatusDot } from '@hilbras/app-ui';
 import type { ToolCall } from '@hilbras/app-core/client/types';
 import { ResolveAgentModelKey, ResolveAgentTaskIdKey, ResolveAgentTaskStateKey } from '@hilbras/app-client/contracts';
-import { toolLabel } from '@hilbras/app-components';
+import { toolLabel } from '../../lib/toolMeta';
 import OutputPanel from './OutputPanel.vue';
 
 const { t } = useI18n();

@@ -6,6 +6,10 @@
 
 import type { DiffViewLine } from './types';
 
+/** Cap on the raw text a turn-diff view will hold before falling back to the
+ *  per-file preview (both sides together). */
+export const MAX_TURN_DIFF_CHARS = 1024 * 1024;
+
 /**
  * Maximum LCS matrix size (`(oldLines + 1) * (newLines + 1)`) we are willing to
  * allocate. Beyond this the diff would be too expensive to compute client-side

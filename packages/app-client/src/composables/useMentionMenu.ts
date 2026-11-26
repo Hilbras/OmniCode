@@ -1,12 +1,39 @@
 // packages/app-client/src/composables/useMentionMenu.ts
-import { computed, nextTick, ref, watch, type Ref } from 'vue';
+import { computed, getCurrentScope, nextTick, onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { FileItem } from '@hilbras/app-core/client';
 import type { AppSkill } from '@hilbras/app-core/api';
+import { skillIdentity } from '@hilbras/app-core/lib';
+import type { AttachmentEntry } from '@hilbras/app-composer/features/attachment';
+import { sessionMentionPath } from '@hilbras/app-composer/model';
 import type { TextFieldLike } from '@hilbras/app-composer/editor';
+import type { SessionMentionCandidate } from '../lib/sessionReferences';
 
-/** One row of the mention menu: a file/folder from the daemon search, or a
- *  skill from the session's skill list. */
+/** One row of the mention menu: a file/folder from the daemon search, a skill
+ *  from the session's skill list, a composer attachment, a browser capture, or
+ *  a session (the latter only inside the session submenu). */
+export interface AttachmentMentionCandidate {
+  entry: AttachmentEntry;
+  label: string;
+}
+
+export interface BrowserMentionCandidate {
+  captureId: string;
+  label: string;
+  title: string;
+  url: string;
+  thumbnail?: string;
+}
+
 export type MentionItem =
+  | { kind: 'browser'; browser: BrowserMentionCandidate }
+  | {
+      kind: 'attachment';
+      attachment: AttachmentMentionCandidate;
+      /** Matched-character positions into the attachment LABEL. */
+      labelMatchPositions?: number[];
+      /** Matched-character positions into the underlying attachment NAME. */
+      nameMatchPositions?: number[];
+    }
   | { kind: 'file' | 'folder'; file: FileItem }
   | {
       kind: 'skill';
@@ -16,12 +43,42 @@ export type MentionItem =
        *  exact/prefix/substring hits; scattered positions for a subsequence
        *  hit (e.g. 'larkim' → 'lark-im'). */
       matchPositions?: number[];
+    }
+  | { kind: 'session-group' }
+  | {
+      kind: 'session';
+      session: SessionMentionCandidate;
+      /** Matched-character positions into the session TITLE. */
+      matchPositions?: number[];
     };
 
 /** The payload handed to the editor for pill insertion. */
 export type MentionEntry =
+  | { kind: 'browser'; captureId: string; name: string }
+  | {
+      kind: 'attachment';
+      attId: string;
+      name: string;
+      attachmentKind: AttachmentEntry['kind'];
+    }
   | { kind: 'file' | 'folder'; path: string; name: string }
-  | { kind: 'skill'; name: string };
+  | { kind: 'skill'; name: string; path: string }
+  | { kind: 'session'; name: string; path: string };
+
+export interface FileSearchOptions {
+  signal?: AbortSignal;
+  root?: string;
+}
+
+export type FileSearch = (
+  query: string,
+  options?: FileSearchOptions,
+) => Promise<FileItem[]>;
+
+export type SessionSearch = (
+  query: string,
+  options: { signal: AbortSignal },
+) => Promise<SessionMentionCandidate[]>;
 
 export interface MentionMenuDeps {
   /** The live composer text — the @token is read from it and rewritten on select. */
@@ -29,17 +86,29 @@ export interface MentionMenuDeps {
   /** The editing surface, used to read the caret and place it after insertion. */
   editorRef: Ref<TextFieldLike | null>;
   /** File search for the @-query (getter; undefined disables file rows). */
-  searchFiles: () => ((q: string) => Promise<FileItem[]>) | undefined;
+  searchFiles: () => FileSearch | undefined;
   /** Session skills for the @-query (getter; undefined/omitted disables
    *  skill rows — the web textarea doesn't offer skills). */
   skills?: () => AppSkill[];
+  /** Composer attachments that can be @-mentioned. */
+  attachments?: () => AttachmentMentionCandidate[];
+  /** Browser captures that can be @-mentioned. */
+  browsers?: () => BrowserMentionCandidate[];
+  /** Session candidates for the @-query (getter; undefined disables the
+   *  session group/submenu). */
+  sessions?: () => SessionMentionCandidate[];
+  /** Remote session search (daemon-side; omitted keeps the session submenu
+   *  limited to the locally loaded candidates). */
+  searchSessions?: SessionSearch;
   /**
    * Pill-capable insertion (the desktop ProseMirror editor). When provided,
-   * selection of BOTH kinds goes through it; when absent, selection falls
+   * selection of every pill kind goes through it; when absent, selection falls
    * back to replacing the @token with the plain path text (legacy textarea
-   * behavior; skill items are never offered then anyway).
+   * behavior; non-file kinds are never offered then anyway).
    */
   insertMention?: (entry: MentionEntry, range: { start: number; end: number }) => void;
+  /** Typeahead completion for plain file/folder/skill names (Tab). */
+  completeMention?: (text: string, range: { start: number; end: number }) => void;
 }
 
 interface MentionToken {
@@ -140,6 +209,94 @@ function fileKind(file: FileItem): 'file' | 'folder' {
   return file.kind === 'directory' || file.path.endsWith('/') ? 'folder' : 'file';
 }
 
+/** Contiguous match positions for a value/token pair, in the value's original
+ *  UTF-16 coordinates. Undefined when the token does not occur (the row still
+ *  matches through another field). */
+function contiguousMatchPositions(value: string, token: string): number[] | undefined {
+  if (token.length === 0) return undefined;
+  const index = value.toLowerCase().indexOf(token.toLowerCase());
+  if (index === -1) return undefined;
+  return Array.from({ length: token.length }, (_, offset) => index + offset);
+}
+
+function compactSearchValue(value: string): string {
+  return value.toLowerCase().replace(/[\s_-]+/g, '');
+}
+
+/** Attachment match strength: exact > prefix > substring on either the display
+ *  label or the underlying file name, then a separator-insensitive compact
+ *  match (so 'screen shot' finds 'screenshot.png'). 0 when nothing matches. */
+function attachmentMatchTier(candidate: AttachmentMentionCandidate, token: string): number {
+  if (token.length === 0) return 1;
+  const query = token.toLowerCase();
+  const compactQuery = compactSearchValue(token);
+  let tier = 0;
+  for (const value of [candidate.label, candidate.entry.name]) {
+    const lower = value.toLowerCase();
+    if (lower === query) tier = Math.max(tier, 5);
+    else if (lower.startsWith(query)) tier = Math.max(tier, 4);
+    else if (lower.includes(query)) tier = Math.max(tier, 3);
+    else if (compactQuery.length > 0 && compactSearchValue(value).includes(compactQuery)) {
+      tier = Math.max(tier, 2);
+    }
+  }
+  return tier;
+}
+
+function rankAttachments(
+  attachments: readonly AttachmentMentionCandidate[],
+  token: string,
+): MentionItem[] {
+  return attachments
+    .map((attachment, index) => ({
+      attachment,
+      index,
+      tier: attachmentMatchTier(attachment, token),
+    }))
+    .filter(({ tier }) => tier > 0)
+    .sort((left, right) => right.tier - left.tier || left.index - right.index)
+    .map(({ attachment }) => ({
+      kind: 'attachment' as const,
+      attachment,
+      labelMatchPositions: contiguousMatchPositions(attachment.label, token),
+      nameMatchPositions: contiguousMatchPositions(attachment.entry.name, token),
+    }));
+}
+
+const SESSION_MENU_LIMIT = 50;
+const SESSION_SEARCH_DELAY_MS = 150;
+
+function sessionMatchTier(session: SessionMentionCandidate, query: string): number {
+  const title = session.title.toLowerCase();
+  if (session.id.toLowerCase() === query) return 5;
+  if (title.startsWith(query)) return 4;
+  if (title.includes(query)) return 3;
+  if (session.lastPrompt?.toLowerCase().includes(query) === true) return 2;
+  return session.workspaceName?.toLowerCase().includes(query) === true ? 1 : 0;
+}
+
+function mergeSessions(
+  loaded: readonly SessionMentionCandidate[],
+  found: readonly SessionMentionCandidate[],
+): SessionMentionCandidate[] {
+  const loadedIds = new Set(loaded.map((session) => session.id));
+  return [...loaded, ...found.filter((session) => !loadedIds.has(session.id))];
+}
+
+function rankSessions(sessions: readonly SessionMentionCandidate[], token: string): MentionItem[] {
+  const query = token.toLowerCase();
+  return sessions
+    .map((session, index) => ({ session, index, tier: sessionMatchTier(session, query) }))
+    .filter(({ tier }) => tier > 0)
+    .toSorted((left, right) => right.tier - left.tier || left.index - right.index)
+    .slice(0, SESSION_MENU_LIMIT)
+    .map(({ session }) => ({
+      kind: 'session' as const,
+      session,
+      matchPositions: contiguousMatchPositions(session.title, token),
+    }));
+}
+
 /**
  * `@` mention menu: token detection, immediate file search (fs:suggest is
  * rg-backed and cheap) + instant local skill filter, keyboard navigation
@@ -150,7 +307,26 @@ function fileKind(file: FileItem): 'file' | 'folder' {
  * owns the menu's open/items/active/loading state and the search/insert logic.
  */
 export function useMentionMenu(deps: MentionMenuDeps) {
-  const { text, editorRef, searchFiles, skills, insertMention } = deps;
+  const {
+    text,
+    editorRef,
+    searchFiles,
+    skills,
+    attachments,
+    browsers,
+    sessions,
+    searchSessions,
+    insertMention,
+    completeMention,
+  } = deps;
+
+  // The attachment/browser/session rows are only wired by the rich composer;
+  // the plain-textarea caller keeps the original file/skill ranking intact.
+  const extendedSources =
+    attachments !== undefined ||
+    browsers !== undefined ||
+    sessions !== undefined ||
+    searchSessions !== undefined;
 
   const open = ref(false);
   const fileItems = ref<FileItem[]>([]);
@@ -158,6 +334,8 @@ export function useMentionMenu(deps: MentionMenuDeps) {
    *  the rows' strong/weak band in the merged ranking. Tracked at apply time
    *  so stale rows keep the band of the query that produced them. */
   const fileQuery = ref('');
+  /** The live token, used by the local attachment/browser/session rankings. */
+  const query = ref('');
   /** The file rows on screen belong to an OLDER query (a search for the live
    *  token is still pending): the menu keeps them visible but dimmed instead
    *  of flashing an empty "searching" state on every keystroke. Cleared when
@@ -166,14 +344,32 @@ export function useMentionMenu(deps: MentionMenuDeps) {
   const skillItems = ref<Array<{ skill: AppSkill; tier: 1 | 2 | 3 | 4; positions: number[] }>>([]);
   const active = ref(0);
   const loading = ref(false);
+  /** Local rows only join the menu after a live @token enabled them. */
+  const localItemsEnabled = ref(false);
+  const sessionMenuOpen = ref(false);
+  const foundSessions = ref<SessionMentionCandidate[]>([]);
+  const sessionSearching = ref(false);
+  const attachmentItems = computed<MentionItem[]>(() =>
+    localItemsEnabled.value ? rankAttachments(attachments?.() ?? [], query.value) : [],
+  );
+  const sessionItems = computed<MentionItem[]>(() =>
+    localItemsEnabled.value ? rankSessions(mergeSessions(sessions?.() ?? [], foundSessions.value), query.value) : [],
+  );
+  const menuLoading = computed(() => (sessionMenuOpen.value ? sessionSearching.value : loading.value));
 
   /** Flat MERGED row list handed to the menu (and to flat-index keyboard
    *  nav) — no sections. Bands, top to bottom: exact skill > prefix skill >
    *  strong file hits (substring-or-better on the basename; path-mode '/'
    *  queries) > substring skill > subsequence skill (≥3-char tokens) > weak
    *  file hits (subsequence only). Within a band, files keep the daemon's
-   *  rank and skills keep the list's order. */
+   *  rank and skills keep the list's order.
+   *
+   *  When the extended sources are wired (the rich composer), rows are grouped
+   *  by kind instead — all skills before files when a skill owns the top band,
+   *  attachments folded into the file group, media/browser rows first, and the
+   *  session group last (or first on a bare @), matching the menu sections. */
   const items = computed<MentionItem[]>(() => {
+    if (sessionMenuOpen.value) return sessionItems.value;
     const q = fileQuery.value;
     const strongFiles: MentionItem[] = [];
     const weakFiles: MentionItem[] = [];
@@ -192,7 +388,41 @@ export function useMentionMenu(deps: MentionMenuDeps) {
       else if (tier === 2) substringSkills.push(item);
       else subsequenceSkills.push(item);
     }
-    return [...exactSkills, ...prefixSkills, ...strongFiles, ...substringSkills, ...subsequenceSkills, ...weakFiles];
+    const rankedLocalItems = [
+      ...exactSkills,
+      ...prefixSkills,
+      ...strongFiles,
+      ...substringSkills,
+      ...subsequenceSkills,
+      ...weakFiles,
+    ];
+    const mediaAttachments = attachmentItems.value.filter(
+      (item) => item.kind === 'attachment' &&
+        (item.attachment.entry.kind === 'image' || item.attachment.entry.kind === 'video'),
+    );
+    const attachedFiles = attachmentItems.value.filter(
+      (item) => item.kind === 'attachment' &&
+        item.attachment.entry.kind !== 'image' && item.attachment.entry.kind !== 'video',
+    );
+    const files = [...attachedFiles, ...strongFiles, ...weakFiles];
+    const skillResults = [
+      ...exactSkills,
+      ...prefixSkills,
+      ...substringSkills,
+      ...subsequenceSkills,
+    ];
+    const groupedLocalItems = extendedSources
+      ? (attachedFiles.length === 0 && rankedLocalItems[0]?.kind === 'skill'
+        ? [...skillResults, ...files]
+        : [...files, ...skillResults])
+      : rankedLocalItems;
+    const browserItems: MentionItem[] = localItemsEnabled.value
+      ? (browsers?.() ?? []).filter((browser) => [browser.label, browser.title, browser.url].some((value) => value.toLowerCase().includes(query.value.toLowerCase()))).map((browser) => ({ kind: 'browser', browser }))
+      : [];
+    const sessionGroup: MentionItem[] = sessionItems.value.length > 0 ? [{ kind: 'session-group' }] : [];
+    return query.value === ''
+      ? [...mediaAttachments, ...browserItems, ...sessionGroup, ...groupedLocalItems]
+      : [...mediaAttachments, ...browserItems, ...groupedLocalItems, ...sessionGroup];
   });
 
   // Monotonic sequence for file searches: only the newest request may apply
@@ -232,7 +462,7 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     start++;
     start = Math.max(start, lowerBound);
     const tokenPart = val.slice(start, pos);
-    // Both half-width '@' and full-width '＠' (U+FF20, what Chinese IMEs
+    // Both half-width '@' and full-width '@' (U+FF20, what Chinese IMEs
     // produce) trigger the menu; slice(1) drops either one (both are a
     // single UTF-16 unit).
     if (!tokenPart.startsWith('@') && !tokenPart.startsWith('＠')) return null;
@@ -241,9 +471,13 @@ export function useMentionMenu(deps: MentionMenuDeps) {
   }
 
   /** Identity of a menu row that survives a candidate refresh: kind plus the
-   *  skill name or the file path. */
+   *  stable id of the underlying entity. */
   function itemKey(item: MentionItem): string {
-    return item.kind === 'skill' ? `skill:${item.skill.name}` : `${item.kind}:${item.file.path}`;
+    if (item.kind === 'browser') return `browser:${item.browser.captureId}`;
+    if (item.kind === 'attachment') return `attachment:${item.attachment.entry.attId}`;
+    if (item.kind === 'session-group') return 'session-group';
+    if (item.kind === 'session') return `session:${item.session.id}`;
+    return item.kind === 'skill' ? `skill:${skillIdentity(item.skill)}` : `${item.kind}:${item.file.path}`;
   }
 
   // Distinguishes a highlight the USER placed (arrow keys / hover) from the
@@ -311,7 +545,7 @@ export function useMentionMenu(deps: MentionMenuDeps) {
    *  fires immediately — fs:suggest is rg-backed and cheap on the local
    *  daemon, so there is no debounce to pace it; superseded in-flight
    *  requests are discarded by the guards instead. */
-  async function runSearch(search: (q: string) => Promise<FileItem[]>, token: string): Promise<void> {
+  async function runSearch(search: FileSearch, token: string): Promise<void> {
     const seq = ++searchSeq;
     const t0 = performance.now();
     loading.value = true;
@@ -335,6 +569,56 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     }
   }
 
+  let sessionSearchToken: string | null = null;
+  let sessionSearchTimer: ReturnType<typeof setTimeout> | undefined;
+  let sessionSearchAbort: AbortController | null = null;
+
+  function stopSessionSearch(): void {
+    clearTimeout(sessionSearchTimer);
+    sessionSearchTimer = undefined;
+    sessionSearchAbort?.abort();
+    sessionSearchAbort = null;
+    sessionSearching.value = false;
+  }
+
+  function resetSessionSearch(): void {
+    stopSessionSearch();
+    sessionSearchToken = null;
+    foundSessions.value = [];
+  }
+
+  function scheduleSessionSearch(token: string): void {
+    if (token === sessionSearchToken) return;
+    stopSessionSearch();
+    sessionSearchToken = token;
+    if (searchSessions === undefined || token === '') {
+      foundSessions.value = [];
+      return;
+    }
+    sessionSearching.value = true;
+    sessionSearchTimer = setTimeout(() => void runSessionSearch(searchSessions, token), SESSION_SEARCH_DELAY_MS);
+  }
+
+  async function runSessionSearch(search: SessionSearch, token: string): Promise<void> {
+    sessionSearchTimer = undefined;
+    const controller = new AbortController();
+    sessionSearchAbort = controller;
+    let found: SessionMentionCandidate[];
+    try {
+      found = await search(token, { signal: controller.signal });
+    } catch {
+      found = [];
+    }
+    if (sessionSearchAbort !== controller) return;
+    sessionSearchAbort = null;
+    sessionSearching.value = false;
+    const current = items.value[active.value];
+    const key = current ? itemKey(current) : null;
+    foundSessions.value = found;
+    restoreActive(key);
+    if (!dismissed && items.value.length > 0) open.value = true;
+  }
+
   function update(): void {
     const mt = getMentionToken();
     const search = searchFiles();
@@ -347,12 +631,26 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     // No @token under the caret — stay closed.
     if (!mt) {
       lastToken = null;
+      localItemsEnabled.value = false;
+      sessionMenuOpen.value = false;
+      query.value = '';
       open.value = false;
       loading.value = false;
       fileStale.value = false;
+      resetSessionSearch();
       return;
     }
     const token = mt.token;
+    localItemsEnabled.value = true;
+    query.value = token;
+    scheduleSessionSearch(token);
+    // Inside the session submenu the token only re-filters the session rows;
+    // file/skill candidates must not replace them until the submenu closes.
+    if (sessionMenuOpen.value) {
+      setActive(0);
+      open.value = true;
+      return;
+    }
     // The query changed: the old file candidates no longer match, but
     // clearing them flashes an empty "searching" state on every keystroke —
     // keep them on screen, marked STALE (dimmed), until the new results
@@ -371,9 +669,10 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     setActive(0);
     if (!search) {
       fileItems.value = [];
+      fileQuery.value = token.toLowerCase();
       loading.value = false;
       fileStale.value = false;
-      open.value = skillItems.value.length > 0;
+      open.value = items.value.length > 0;
       return;
     }
     if (token.length === 0) {
@@ -382,11 +681,11 @@ export function useMentionMenu(deps: MentionMenuDeps) {
       void runSearch(search, token);
       return;
     }
-    // With local skill hits the menu opens immediately; the file candidates
-    // fill in as soon as the search lands (the list stays visible while
-    // searching — superseded in-flight requests are discarded by the
+    // With local skill/attachment hits the menu opens immediately; the file
+    // candidates fill in as soon as the search lands (the list stays visible
+    // while searching — superseded in-flight requests are discarded by the
     // searchSeq/stillCurrent guards).
-    if (skillItems.value.length > 0) open.value = true;
+    if (attachmentItems.value.length > 0 || skillItems.value.length > 0) open.value = true;
     void runSearch(search, token);
   }
 
@@ -419,8 +718,55 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     },
   );
 
-  function toEntry(item: MentionItem): MentionEntry {
-    if (item.kind === 'skill') return { kind: 'skill', name: item.skill.name };
+  // Attachments and browser captures are reactive lists that can arrive while
+  // a @token is live; refresh their rows (and the merged ranking) in place.
+  watch(
+    () => [attachments?.(), browsers?.()],
+    () => {
+      if (dismissed) return;
+      const mt = getMentionToken();
+      if (!mt) return;
+      const current = items.value[active.value];
+      const key = current ? itemKey(current) : null;
+      query.value = mt.token;
+      restoreActive(key);
+      open.value = sessionMenuOpen.value || items.value.length > 0 || loading.value;
+    },
+  );
+
+  function openSessionMenu(): void {
+    sessionMenuOpen.value = true;
+    searchSeq += 1;
+    loading.value = false;
+    fileStale.value = false;
+    userNavigated = false;
+    setActive(0);
+    open.value = true;
+  }
+
+  function leaveSessionMenu(): void {
+    if (!sessionMenuOpen.value) return;
+    sessionMenuOpen.value = false;
+    update();
+  }
+
+  function toEntry(item: Exclude<MentionItem, { kind: 'session-group' }>): MentionEntry {
+    if (item.kind === 'browser') return { kind: 'browser', captureId: item.browser.captureId, name: item.browser.label };
+    if (item.kind === 'session') {
+      const path = sessionMentionPath({ workspaceId: item.session.workspaceId, sessionId: item.session.id });
+      return { kind: 'session', name: item.session.title, path };
+    }
+    if (item.kind === 'attachment') {
+      return {
+        kind: 'attachment',
+        attId: item.attachment.entry.attId,
+        name: item.attachment.label,
+        attachmentKind: item.attachment.entry.kind,
+      };
+    }
+    if (item.kind === 'skill') {
+      return { kind: 'skill', name: item.skill.name, path: item.skill.path };
+    }
     const path = item.file.path;
     return { kind: fileKind(item.file), path, name: item.file.name || path.split('/').filter(Boolean).pop() || path };
   }
@@ -440,18 +786,29 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     loading.value = false;
     fileStale.value = false;
     fileItems.value = [];
+    fileQuery.value = '';
+    query.value = '';
+    localItemsEnabled.value = false;
+    sessionMenuOpen.value = false;
+    skillItems.value = [];
     lastToken = null;
     searchSeq += 1;
+    resetSessionSearch();
   }
 
   function select(item: MentionItem): void {
     const mt = getMentionToken();
     if (!mt) return;
+    if (item.kind === 'session-group') {
+      openSessionMenu();
+      return;
+    }
     // A stale file row belongs to an OLDER query — kept visible (dimmed) for
     // orientation only, never selectable: an Enter/Tab/click out of muscle
     // memory would otherwise insert a path unrelated to the live token.
-    // Skills re-filter locally on every keystroke, so they are never stale.
-    if (item.kind !== 'skill' && fileStale.value) return;
+    // Skills, attachments and browser/session rows re-filter locally on every
+    // keystroke, so they are never stale.
+    if ((item.kind === 'file' || item.kind === 'folder') && fileStale.value) return;
     // Route through close() so the in-flight search is invalidated too: with
     // the token about to be replaced by a pill, its late response must not
     // reopen the menu (its stillCurrent guard never passes again anyway, but
@@ -461,9 +818,9 @@ export function useMentionMenu(deps: MentionMenuDeps) {
       insertMention(toEntry(item), { start: mt.start, end: mt.end });
       return;
     }
-    // Legacy plain-text path (web textarea — no pill editor, and skills are
-    // never offered there). Replace the @query token with the file path.
-    if (item.kind === 'skill') return;
+    // Legacy plain-text path (web textarea — no pill editor, and non-file
+    // kinds are never offered there). Replace the @query token with the path.
+    if (item.kind !== 'file' && item.kind !== 'folder') return;
     const val = text.value;
     text.value = val.slice(0, mt.start) + item.file.path + val.slice(mt.end);
     void nextTick(() => {
@@ -475,5 +832,74 @@ export function useMentionMenu(deps: MentionMenuDeps) {
     });
   }
 
-  return { open, items, fileItems, fileStale, skillItems, active, loading, update, close, select, navigate, getToken: getMentionToken };
+  function alreadyCompleted(item: Extract<MentionItem, { kind: 'skill' | 'file' | 'folder' }>, tokenQuery: string): boolean {
+    if (item.kind === 'skill') return item.skill.name === tokenQuery;
+    const path = item.file.path.replace(/\/+$/, '');
+    const query = tokenQuery.replace(/\/+$/, '');
+    if (path !== query) return false;
+    if (fileKind(item.file) === 'folder') return tokenQuery.endsWith('/');
+    return true;
+  }
+
+  /** Typeahead completion (Tab): rewrite the @token with the plain skill name
+   *  or file/folder path without turning it into a pill. Rows whose names
+   *  contain characters that cannot survive as plain text fall back to pill
+   *  insertion; non-text kinds always select. */
+  function complete(item: MentionItem): void {
+    const mt = getMentionToken();
+    if (!mt) return;
+    if ((item.kind === 'file' || item.kind === 'folder') && fileStale.value) return;
+    if (item.kind === 'attachment' || item.kind === 'browser' || item.kind === 'session-group' || item.kind === 'session') {
+      select(item);
+      return;
+    }
+    const completion = item.kind === 'skill'
+      ? item.skill.name
+      : item.file.path.replace(/\/+$/, '') + (fileKind(item.file) === 'folder' ? '/' : '');
+    if (/[\s[\]\\]/u.test(completion)) {
+      select(item);
+      return;
+    }
+    if (alreadyCompleted(item, mt.token)) return;
+    const range = { start: mt.start + 1, end: mt.end };
+    if (completeMention) {
+      completeMention(completion, range);
+      return;
+    }
+    const val = text.value;
+    text.value = val.slice(0, range.start) + completion + val.slice(range.end);
+    void nextTick(() => {
+      const el = editorRef.value;
+      if (el) {
+        const newPos = range.start + completion.length;
+        el.setSelectionRange(newPos, newPos);
+        el.focus();
+      }
+      update();
+    });
+  }
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      stopSessionSearch();
+    });
+  }
+
+  return {
+    open,
+    items,
+    fileItems,
+    fileStale,
+    skillItems,
+    active,
+    loading: menuLoading,
+    sessionMenuOpen,
+    update,
+    close,
+    select,
+    complete,
+    navigate,
+    leaveSessionMenu,
+    getToken: getMentionToken,
+  };
 }

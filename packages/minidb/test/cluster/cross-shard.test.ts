@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { MiniDb } from '../../src/index.js';
 import { ClusterDb, shardDirName } from '../../src/cluster/index.js';
+import { Coordinator } from '../../src/cluster/coordinator.js';
+import type { Router } from '../../src/cluster/router.js';
 import { tmpDir, rmrf } from '../e2e/helpers/tmp.js';
 import { keyOnShard, keysByShard } from './helpers.js';
 
@@ -29,6 +31,36 @@ test("crossShard 'none' rejects multi-shard writes but allows single-shard ones"
   } finally {
     await rmrf(dir);
   }
+});
+
+test("coordinator '2pc' rejects multi-shard writes even when constructed directly", async () => {
+  const router = { shardFor: (key: string) => (key.startsWith('right') ? 1 : 0) } as unknown as Router;
+  const db = { batch: async () => {} } as unknown as MiniDb<number>;
+  const runOnShard = async <T>(
+    _shardId: number,
+    fn: (db: MiniDb<number>) => T | Promise<T>,
+  ): Promise<T> => fn(db);
+  const coordinator = new Coordinator<number>(router, runOnShard, '2pc');
+
+  await assert.rejects(
+    () => coordinator.mset([['left', 1], ['right', 2]]),
+    /crossShard mode '2pc' is reserved but not implemented yet/,
+  );
+  await assert.rejects(
+    () =>
+      coordinator.batch([
+        { op: 'set', key: 'left', value: 1 },
+        { op: 'set', key: 'right', value: 2 },
+      ]),
+    /crossShard mode '2pc' is reserved but not implemented yet/,
+  );
+  await assert.rejects(
+    () => coordinator.mdel(['left', 'right']),
+    /crossShard mode '2pc' is reserved but not implemented yet/,
+  );
+
+  // The guard is cross-shard only: a single-shard group still executes.
+  await coordinator.mset([['left', 1], ['left-2', 2]]);
 });
 
 test('secondary index: create, findEq/findRange merged across shards, maintained on new writes, drop', async () => {

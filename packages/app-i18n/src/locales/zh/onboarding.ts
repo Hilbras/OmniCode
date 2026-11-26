@@ -24,5 +24,11 @@ export default {
     loggedInHint: '模型服务已就绪，可以开始使用',
     finish: '完成',
     skip: '跳过，稍后再说',
+    kimiTitle: '登录 Kimi 账号',
+    kimiHint: '使用 Kimi 会员权益，开箱即用',
+    kimiCnTitle: 'Kimi Code',
+    kimiCnHint: '使用 kimi.com 账号登录',
+    kimiOverseasTitle: 'Kimi Code',
+    kimiOverseasHint: '使用 kimi.ai 账号登录',
   },
 };

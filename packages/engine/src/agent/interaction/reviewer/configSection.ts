@@ -9,7 +9,7 @@ import {
 } from '#/app/config/config';
 import { registerConfigSection } from '#/app/config/configSectionContributions';
 
-import { DEFAULT_MAX_REVIEWS, DEFAULT_REVIEWER_TIMEOUT_MS } from './reviewerLane';
+import { DEFAULT_REVIEWER_TIMEOUT_MS } from './reviewerLane';
 import { DEFAULT_REVIEWER_PROMPT_CHARS } from './reviewerPrompt';
 import { MAX_REVIEWER_SAMPLES } from './reviewerSampling';
 

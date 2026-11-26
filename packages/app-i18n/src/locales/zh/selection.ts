@@ -6,4 +6,6 @@ export default {
   confirm: '确定',
   copyQuote: '复制引用',
   sideChatOpenFailed: '打开侧聊失败，请重试',
+  copyComment: '复制评论',
+  quoteLabel: '引用',
 } as const;

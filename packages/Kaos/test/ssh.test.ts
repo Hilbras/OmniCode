@@ -314,6 +314,11 @@ describe.skipIf(process.platform === 'win32' || !SSH_SMOKE)('SSHKaos smoke', () 
 // argument-validation guards that run before any network I/O. We invoke the
 // methods through the prototype so no real instance is constructed.
 describe('SSHKaos argument validation', () => {
+  it('reports osEnv as explicitly unavailable instead of throwing', () => {
+    const instance = Object.create(SSHKaos.prototype) as SSHKaos;
+    expect(instance.osEnv).toBeUndefined();
+  });
+
   it('exec() throws with the correct class name when args is empty', () => {
     const fakeThis = {} as SSHKaos;
     expect(() => SSHKaos.prototype.exec.call(fakeThis)).toThrow(KaosValueError);

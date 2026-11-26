@@ -23,4 +23,5 @@ export default {
   archivedBack: '返回',
   viewFlat: '平铺',
   viewGrouped: '按工作区',
+  towerModeSub: 'Tower 模式',
 } as const;

@@ -18,6 +18,7 @@
 //     math is the same as `string` indexing into the serialized text.
 import { parse, postprocess, preprocess } from 'micromark';
 import { truncateGraphemes } from './mentionPill';
+import type { AttachmentKind } from './model/wireCodec';
 
 // ---------------------------------------------------------------------------
 // Mentions
@@ -253,7 +254,9 @@ export function serializeMention(attrs: MentionAttrs): string {
  *  construction. */
 export const ATTACHMENT_LINK_BASE = 'omnicode-composer://attachments/';
 
-export type AttachmentKind = 'file' | 'folder';
+/** One AttachmentAttrs/BLOB kind, shared with the model wire codec so a
+ *  file/folder pill and an image/video attachment use the same union. */
+export type { AttachmentKind } from './model/wireCodec';
 
 export interface AttachmentAttrs {
   /** Registry identity (see newAttId in attachmentRegistry.ts). Serialized

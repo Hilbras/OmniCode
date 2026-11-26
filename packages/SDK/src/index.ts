@@ -1,3 +1,11 @@
+export {
+  activateOmnicodeBuiltIns,
+  assertOmnicodeBuiltInsActivated,
+  OMNICODE_BUILT_IN_PACKAGES,
+  resetOmnicodeBuiltInsForTest,
+  type OmnicodeBuiltInActivation,
+  type OmnicodeBuiltInPackage,
+} from '#/built-ins';
 export { OmnicodeHarness } from '#/omnicode-harness';
 export type { OmnicodeHarnessRuntimeOptions } from '#/omnicode-harness';
 export { Session } from '#/session';

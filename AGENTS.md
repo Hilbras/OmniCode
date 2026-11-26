@@ -174,7 +174,10 @@ tables in `packages/client-contract/src/contract/`; its readable index
 `packages/API/docs/wire-contract.md` comes from `gen:api-reference`. The CLI's
 embedded web asset `apps/omnicode-cli/src/generated/vis-web-asset.ts` comes from
 `pnpm --filter @hilbras/omnicode gen:vis-asset` (also the `prebuild` step), which runs
-the vis web single-file build and encodes the result.
+the vis web single-file build and encodes the result. The daemon-served chat UI is
+separate: the same `prebuild` builds `apps/omnicode-web` via
+`apps/omnicode-cli/scripts/build-web-asset.mjs` and copies `apps/omnicode-web/dist` to
+`apps/omnicode-cli/dist-web`, which `omnicode web` serves.
 
 Do not hand-edit generated files. A state/manifest generator that prints
 “stale” is a failure, not a warning to ignore; `pnpm check:guards` runs every
@@ -240,7 +243,7 @@ constraints and decisions; do not narrate the diff.
 | `apps/omnicode-inspect` | Read-only inspector over the loopback `/api/v1/debug` service channels: services, DI graph, events, transcript, search, model catalog. |
 | `apps/omnicode-vis/server` | Hono visualisation daemon. |
 | `apps/omnicode-vis/web` | React 19 + Vite visualisation app. |
-| `apps/web` | Vue 3 + Vite web chat app (ported from the kimi-code Electron renderer); talks to the local daemon over REST/WS. |
+| `apps/omnicode-web` | Vue 3 + Vite web shell over the shared `packages/app-*` packages; the full renderer port remains owned by `docs/plans/web-app-and-electron-plan.md`. |
 | `packages/base` | DI container, scopes, fibers, collections, logging. |
 | `packages/auth` | Authentication primitives. |
 | `packages/Kaos` | Execution environment: filesystem, processes, SSH, sandbox seams. |

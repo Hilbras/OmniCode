@@ -16,6 +16,16 @@ import type { ChatTurn } from '@hilbras/app-core/client/types';
 import { joinDraftSegments } from '../lib/quoteSelection';
 import type { ExtendedState } from './types';
 
+export interface SideChatTarget {
+  agentId: string;
+  seq: number;
+}
+
+export interface SideChatOpenResult {
+  target: SideChatTarget | null;
+  sent: boolean;
+}
+
 export interface UseSideChatDeps {
   api: OmnicodeWebApi;
   pushOperationFailure: (

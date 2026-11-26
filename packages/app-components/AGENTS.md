@@ -61,18 +61,39 @@ Non-goals:
 
 ## Validation
 
-`test/openInTarget.test.ts` (7 tests) is wired into the root Vitest graph through
-this package's `vitest.config.ts` (project `app-components`, `environment: 'node'`):
+`test/openInTarget.test.ts` (7 tests), `test/turn-diff-worker.test.ts`, and
+`test/activity-run.test.ts` are wired into the root Vitest graph through this
+package's `vitest.config.ts` (project `app-components`, `environment: 'node'`):
 
 ```bash
 pnpm --filter @hilbras/app-components test
 ```
 
-That suite installs a fake `localStorage` for the duration of each test, because
-the node environment has none — keep that pattern for storage-touching logic
-rather than reaching for a DOM environment. Component behavior is otherwise
-covered by the consuming app's tests; add a focused test when extracting new pure
-logic into `src/lib/` or `support.ts`.
+`openInTarget.test.ts` installs a fake `localStorage` for the duration of each
+test, because the node environment has none — keep that pattern for
+storage-touching logic rather than reaching for a DOM environment. Component
+behavior is otherwise covered by the consuming app's tests; add a focused test
+when extracting new pure logic into `src/lib/`, `support.ts`, or an interaction
+composable under `src/composables/`.
+
+### Coverage (P7.1)
+
+`vitest.config.ts` names the worker fixture in `test.coverage.include`.
+`src/chat/turnDiff.worker.ts` is plain TS, and
+`test/turn-diff-worker.test.ts` imports it and drives the registered
+`self.onmessage` bridge directly, so it is executable coverage.
+
+The Vue SFC is a **documented gap**, not a silent exclusion:
+
+- the workspace installs `@vitest/coverage-v8`, so TS coverage runs;
+- this package has no Vue SFC transform plugin (`@vitejs/plugin-vue`) and no DOM
+  test tooling (`jsdom`/`happy-dom`/`@vue/test-utils`), so the SFC's
+  template/script cannot be instrumented or mounted here.
+
+Adding those dependencies is a package/lockfile change outside this package's
+constraints. The SFC's interaction logic is extracted into
+`src/composables/useFoldedIdlePreview.ts` and covered at that level by
+`test/activity-run.test.ts`.
 
 Type-check is wired and green:
 

@@ -7,4 +7,6 @@ export default {
   minimize: '最小化',
   expand: '展开',
   hint: '↑↓ 选择 · Enter 确认',
+  otherLabel: '其他',
+  otherPlaceholder: '说说你的想法…',
 } as const;

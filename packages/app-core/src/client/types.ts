@@ -1,6 +1,7 @@
 // packages/app-core/src/client/types.ts
 
 import type { AppTask, SessionPlan } from '../api/types';
+import type { ConversationRequestDebug } from '../conversation/types';
 
 /** File content loaded for preview (text or base64-encoded binary). */
 export interface FileData {
@@ -51,6 +52,8 @@ export interface Session {
   workspaceName?: string;
   /** True when the session is pinned to the top pinned section. */
   pinned?: boolean;
+  /** Remote host the session lives on (undefined for the local daemon). */
+  hostId?: string;
   /** True when the session is archived ("done" in the status view). Only
       projected on lists that can contain done sessions (the status view's
       已完成 tab, the workspace home's recent list). */
@@ -83,8 +86,12 @@ export interface WorkspaceView {
   name: string;
   /** Absolute path to the project root. */
   root: string;
+  /** Remote host the workspace lives on (undefined for the local daemon). */
+  hostId?: string;
   /** Home-shortened path for dim display, e.g. `~/code/omnicode-app`. */
   shortPath: string;
+  /** Additional workspace roots grafted onto this one (multi-root projects). */
+  additionalDirs?: string[];
   /** Number of sessions in this workspace. */
   sessionCount: number;
 }
@@ -113,7 +120,7 @@ export interface WorkspaceGroup {
 /** Sidebar session-list scope: only the active workspace, or all workspaces. */
 export type WorkspaceScope = 'current' | 'all';
 
-export type ToolStatus = 'ok' | 'running' | 'error';
+export type ToolStatus = 'ok' | 'running' | 'error' | 'cancelled';
 
 export interface ToolCall {
   id: string;
@@ -124,6 +131,11 @@ export interface ToolCall {
   agentId?: string;
   timing?: string; // e.g. '12ms'
   output?: string[]; // shown line by line when expanded
+  /** Raw tool-result text before line splitting — cards that parse structured
+      output (select tools, browser receipts) read it verbatim. */
+  resultText?: string;
+  /** ISO stamp when the tool call started (notify-user and timing surfaces). */
+  startedAt?: string;
   media?: ToolMedia;
   defaultExpanded?: boolean;
   /** Absolute path of the plan file (ExitPlanMode only) — rendered as a
@@ -137,6 +149,7 @@ export interface ToolMedia {
   kind: 'image' | 'video' | 'audio';
   url: string;
   path?: string;
+  name?: string;
   mimeType?: string;
   bytes?: number;
   dimensions?: string;
@@ -184,6 +197,10 @@ export interface AgentMember {
   text?: string;
   suspendedReason?: string;
   swarmIndex?: number;
+  /** Detail-panel output state: true while the task-output stream is being
+   *  attached; `outputUnavailable` when the daemon has no stream for the task. */
+  outputLoading?: boolean;
+  outputUnavailable?: boolean;
 }
 
 /**
@@ -224,7 +241,7 @@ export type ApprovalBlock =
     }
   | { kind: 'generic'; summary: string };
 
-export type TurnRole = 'user' | 'assistant' | 'compaction' | 'cron';
+export type TurnRole = 'user' | 'assistant' | 'compaction' | 'cron' | 'goal';
 
 export interface FilePreviewRequest {
   path: string;
@@ -233,6 +250,9 @@ export interface FilePreviewRequest {
    *  daemon read — used for files the daemon can't serve (e.g. plan files
    *  living outside the workspace root). */
   content?: string;
+  /** The path was resolved heuristically (a bare mention), not from a real
+   *  workspace path — the preview labels it as assumed. */
+  assumed?: boolean;
 }
 
 /** Metadata carried by a cron fire — shared by a standalone cron turn and by a
@@ -271,6 +291,8 @@ export interface TaskNotification {
   outputPreview?: { text: string; bytes?: number; totalBytes?: number; truncated?: boolean };
   /** The verbatim XML block, shown in the raw-payload disclosure. */
   raw: string;
+  /** Structured answer of an AskUserQuestion card folded into a notification. */
+  questionAnswer?: { answers: Record<string, string | true>; note?: string };
   /** Server `created_at` of the carrying message. */
   createdAt?: string;
 }
@@ -283,7 +305,15 @@ export interface TaskNotification {
  * streams in the right-side detail panel, sourced from the task rather than a
  * dedicated block. */
 export type TurnBlock =
-  | { kind: 'text'; text: string }
+  | {
+      kind: 'text';
+      text: string;
+      /** True while the segment is still streaming (live turns only). */
+      streaming?: true;
+      /** The segment is the turn's final answer — later segments are notes. */
+      final?: true;
+      debug?: readonly ConversationRequestDebug[];
+    }
   | {
       kind: 'thinking';
       thinking: string;
@@ -291,14 +321,20 @@ export type TurnBlock =
           (ISO) and how long it streamed (ms). Absent for history. */
       startedAt?: string;
       durationMs?: number;
+      /** True while the segment is still streaming (live turns only). */
+      streaming?: true;
+      debug?: readonly ConversationRequestDebug[];
     }
-  | { kind: 'tool'; tool: ToolCall }
+  | { kind: 'tool'; tool: ToolCall; streaming?: true; debug?: readonly ConversationRequestDebug[] }
   | { kind: 'notification'; notification: TaskNotification };
 
 /** One attachment on a user turn: an uploaded file, image or video. Images
     and pasted media carry no name; the chip falls back to a generic label.
     `url` is browser-loadable (a data URL, or the authed file URL). */
 export interface TurnAttachment {
+  /** Client-side chip identity carried across submit/queue/restore so a
+      composer attachment and its rendered chip stay correlated. */
+  clientId?: string;
   kind: 'image' | 'video' | 'file';
   url: string;
   fileId?: string;
@@ -320,6 +356,9 @@ export interface TurnAttachment {
       round-tripped through the chip draft so a restored attachment keeps
       its payload position across remounts. */
   seq?: number;
+  /** 1-based media position among the turn's image/video attachments — the
+      media rail's numbering. File attachments carry no ordinal. */
+  mediaOrdinal?: number;
 }
 
 export interface ChatTurn {
@@ -327,6 +366,9 @@ export interface ChatTurn {
   role: TurnRole;
   no: number; // terminal line number
   text: string;
+  /** Session this turn belongs to — set by projections that render several
+      sessions side by side (panel tabs, side chat). */
+  sessionId?: string;
   /** All thinking segments joined — aggregate convenience field; rendering
       uses the ordered `blocks` (a turn can have MULTIPLE thinking blocks). */
   thinking?: string;
@@ -362,9 +404,29 @@ export interface ChatTurn {
   endedAt?: string;
   /** Client-side measured duration from turn.started to turn.ended (ms). */
   durationMs?: number;
+  /** True when the prompt was injected into an active turn instead of opening
+      one; `steerPhase` tracks its delivery stage. */
+  steered?: boolean;
+  steerPhase?: 'sending' | 'accepted' | 'injected';
+  /** Daemon prompt ids this user turn carries (steer batches carry several). */
+  promptIds?: string[];
+  /** Client-side metadata attached to the submit (composer snapshot etc.),
+      round-tripped verbatim for pending turns. */
+  clientMetadata?: readonly Readonly<Record<string, unknown>>[];
+  /** Daemon turn id whose undo action removes this turn. */
+  undoTurnId?: string;
+  /** Daemon turn_number of the first/last turn folded into this ChatTurn —
+      used to fork the session at this row. */
+  daemonTurnId?: number;
+  forkTurnIndex?: number;
+  /** Daemon-reported state of the folded turn (footer tag). */
+  daemonTurnState?: 'running' | 'completed' | 'cancelled' | 'failed';
   /** Skill activation metadata: when a user turn was triggered by a slash
       command (/skill), this holds the skill name and args for display. */
-  skillActivation?: { name: string; args?: string };
+  skillActivation?: { name: string; path?: string; args?: string };
+  /** Skills that were active for the message without being the leading slash
+      command (bundled activations the server recorded). */
+  skillActivations?: { name: string; path?: string; args?: string }[];
   /** Plugin command metadata: when a user turn was triggered by a plugin slash
       command (/plugin:command), this holds the command identity and args. */
   pluginCommand?: { pluginId: string; commandName: string; args?: string };
@@ -517,3 +579,8 @@ export interface TurnFileChange {
       segments joined in call order; null when underivable (Write / incomplete). */
   diff: DiffViewLine[] | null;
 }
+
+/** One row of the mixed pinned sidebar list: a workspace group or a session. */
+export type PinnedEntry =
+  | { key: string; kind: 'workspace'; group: WorkspaceGroup }
+  | { key: string; kind: 'session'; session: Session };

@@ -48,6 +48,11 @@ exception, not a pattern for live features.
 - Validate every path component from a URL or `state.json` (`isSafeAgentId`,
   session-id regex, `publicDir + sep` prefix checks). Data can be hand-edited.
 - Non-loopback binds require `VIS_AUTH_TOKEN`; do not add a bypass.
+- Every request must match the bind-derived Host authority. Loopback binds
+  accept exact `http://127.0.0.1:<port>`, `http://localhost:<port>`, and
+  `http://[::1]:<port>` Origins; other binds accept only their exact bound
+  Origin. Origin-less clients are allowed after the Host check so local CLI
+  tools keep working; non-loopback clients still require bearer auth.
 
 ## 4. Contract and schema rules
 

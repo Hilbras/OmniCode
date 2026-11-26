@@ -66,6 +66,69 @@ describe('DaemonOmnicodeWebApi.setConfig secondaryModel', () => {
   });
 });
 
+describe('DaemonOmnicodeWebApi config autoSessionTitle', () => {
+  it('maps the wire auto_session_title on GET', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(envelope({ providers: {}, auto_session_title: false })),
+    );
+
+    const config = await makeApi().getConfig();
+
+    expect(config.autoSessionTitle).toBe(false);
+  });
+
+  it('leaves autoSessionTitle undefined when the server omits it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(envelope({ providers: {} })));
+
+    const config = await makeApi().getConfig();
+
+    expect(config.autoSessionTitle).toBeUndefined();
+  });
+
+  it('POSTs auto_session_title on setConfig and maps the echo', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(envelope({ providers: {}, auto_session_title: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const config = await makeApi().setConfig({ autoSessionTitle: true });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://test.local/api/v1/config');
+    expect(JSON.parse(init.body as string)).toEqual({ auto_session_title: true });
+    expect(config.autoSessionTitle).toBe(true);
+  });
+});
+
+describe('DaemonOmnicodeWebApi.getMeta homeDir', () => {
+  const wireMeta = {
+    server_version: '1.0.0',
+    server_id: 'srv_t',
+    started_at: '2026-01-01T00:00:00Z',
+    capabilities: {},
+  };
+
+  it('maps home_dir when the server reports it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(envelope({ ...wireMeta, home_dir: '/home/dev' })),
+    );
+
+    const meta = await makeApi().getMeta();
+
+    expect(meta.homeDir).toBe('/home/dev');
+  });
+
+  it("defaults homeDir to '' when the server omits it", async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(envelope(wireMeta)));
+
+    const meta = await makeApi().getMeta();
+
+    expect(meta.homeDir).toBe('');
+  });
+});
+
 describe('DaemonOmnicodeWebApi.getMeta experimental_flags', () => {
   const wireMeta = {
     server_version: '1.0.0',

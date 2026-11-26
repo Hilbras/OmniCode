@@ -77,7 +77,7 @@ export function resolveBaseUrl(url: string): string {
   return trimmed;
 }
 
-interface ConnectionValue {
+export interface ConnectionValue {
   readonly config: ConnectionConfig;
   readonly baseUrl: string;
   readonly klient: InspectClient;
@@ -85,7 +85,8 @@ interface ConnectionValue {
   readonly disconnect: () => void;
 }
 
-const ConnectionContext = createContext<ConnectionValue | null>(null);
+/** Exported so component tests can supply a stub connection. */
+export const ConnectionContext = createContext<ConnectionValue | null>(null);
 
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<ConnectionConfig | null>(() => {

@@ -60,7 +60,8 @@
     "provenance": true
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.consumer.config.ts",
+    "test:consumer": "vitest run --config vitest.consumer.config.ts",
     "build": "tsdown",
     "build:dts": "node scripts/build-dts.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",

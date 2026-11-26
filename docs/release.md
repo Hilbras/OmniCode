@@ -11,14 +11,16 @@ Scope: versioning policy for the workspace; release flow and tooling for
 and stays in the workspace; their versions exist so `workspace:^` ranges between
 packages stay coherent when the CLI is published.
 
-The published CLI embeds a **vendored web bundle** at
-`apps/omnicode-cli/dist-web` (746 files, ~37 MB). It is built in the separate
-`code-app` repository (`apps/web`) and synced into this checkout; it cannot be
-regenerated here. `apps/omnicode-cli/scripts/check-web-assets.mjs` verifies the
-bundle is present before packaging, and `pnpm check:cli-artifact` verifies the
-bundled CLI starts and reports its version. When the bundle changes, re-run the
-`code-app` sync (`OMNICODE_REPO=<this checkout> pnpm run sync:web`) and commit
-`dist-web` together with the source change that produced it.
+The published CLI ships a **web bundle** at `apps/omnicode-cli/dist-web`,
+built from `apps/omnicode-web`. It is a normal build output, not a committed
+artifact: `pnpm build:cli` runs the CLI `prebuild`, which builds
+`apps/omnicode-web` and copies `apps/omnicode-web/dist` into `dist-web` via
+`apps/omnicode-cli/scripts/build-web-asset.mjs`. The daemon mounts that directory
+at `/` when `omnicode web` starts, and `pnpm check:cli-artifact` smoke-tests that
+the packaged CLI starts and serves its web surface. The current app is a minimal
+Vue shell over `packages/app-*`; the full renderer port is tracked by
+`docs/plans/web-app-and-electron-plan.md`. No server-side compatibility routes
+are needed.
 
 Two of them nevertheless declare a packed publish surface:
 `@hilbras/omnicode-sdk` and `@hilbras/omnicode-tui` set

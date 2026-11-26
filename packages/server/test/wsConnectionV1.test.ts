@@ -1,6 +1,13 @@
 import type { WebSocket } from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  Error2,
+  ErrorCodes,
+  ISessionManager,
+  ISessionTerminalService,
+} from '@hilbras/omnicode-core';
+
 import type { IConnectionRegistry } from '../src/transport/ws/connectionRegistry';
 import type { SessionEventBroadcaster } from '../src/transport/ws/v1/sessionEventBroadcaster';
 import {
@@ -8,6 +15,7 @@ import {
   WsConnectionV1,
   coalesceFrames,
 } from '../src/transport/ws/v1/wsConnectionV1';
+import { ErrorCode } from '../src/protocol/error-codes';
 
 class FakeSocket {
   readonly OPEN = 1;
@@ -79,6 +87,7 @@ function makeRegistry(): IConnectionRegistry {
 function makeConn(socket: FakeSocket, opts: Partial<WsConnectionV1Options> = {}): WsConnectionV1 {
   return new WsConnectionV1({
     socket: socket as unknown as WebSocket,
+    core: {} as WsConnectionV1Options['core'],
     broadcaster: makeBroadcaster(),
     connectionRegistry: makeRegistry(),
     remoteAddress: null,
@@ -898,5 +907,325 @@ describe('WsConnectionV1 global target registration', () => {
     );
     await vi.waitFor(() => expect(diOptIns).toEqual([conn]));
     conn.close();
+  });
+});
+
+describe('WsConnectionV1 terminal controls', () => {
+  class FakeTerminalService {
+    readonly attachCalls: Array<{ terminalId: string; sinkId: string; sinceSeq?: number }> = [];
+    readonly writes: Array<{ terminalId: string; data: string }> = [];
+    readonly sinks = new Map<string, Set<string>>();
+    attachError: unknown;
+
+    attach(
+      terminalId: string,
+      sink: { id: string },
+      options?: { sinceSeq?: number },
+    ): Promise<{ replayed: number; oldest_seq: number; current_seq: number }> {
+      if (this.attachError !== undefined) return Promise.reject(this.attachError);
+      this.attachCalls.push({
+        terminalId,
+        sinkId: sink.id,
+        sinceSeq: options?.sinceSeq,
+      });
+      let set = this.sinks.get(terminalId);
+      if (set === undefined) {
+        set = new Set();
+        this.sinks.set(terminalId, set);
+      }
+      set.add(sink.id);
+      return Promise.resolve({ replayed: 0, oldest_seq: 0, current_seq: 0 });
+    }
+
+    detach(terminalId: string, sinkId: string): void {
+      this.sinks.get(terminalId)?.delete(sinkId);
+    }
+
+    detachAllForSink(sinkId: string): void {
+      for (const set of this.sinks.values()) set.delete(sinkId);
+    }
+
+    write(terminalId: string, data: string): Promise<void> {
+      this.writes.push({ terminalId, data });
+      return Promise.resolve();
+    }
+
+    resize(): Promise<void> {
+      return Promise.resolve();
+    }
+
+    close(): Promise<{ closed: true }> {
+      return Promise.resolve({ closed: true });
+    }
+  }
+
+  function makeSessionHandle(service: FakeTerminalService): unknown {
+    return {
+      id: 's1',
+      kind: 'session',
+      accessor: {
+        get: (id: unknown) => (id === ISessionTerminalService ? service : undefined),
+      },
+      dispose: () => {},
+    };
+  }
+
+  function makeTerminalConn(
+    socket: FakeSocket,
+    options: {
+      service: FakeTerminalService;
+      resume?: () => Promise<unknown>;
+      live?: () => unknown;
+      remoteAddress?: string | null;
+      terminalPolicy?: 'loopback' | 'any';
+      terminalsEnabled?: boolean;
+    },
+  ): WsConnectionV1 {
+    const handle = makeSessionHandle(options.service);
+    let live: unknown = handle;
+    const manager = {
+      resume: () => (options.resume === undefined ? Promise.resolve(live) : options.resume()),
+      get: () => (options.live === undefined ? live : options.live()),
+    };
+    const core = {
+      accessor: {
+        get: (id: unknown) => (id === ISessionManager ? manager : undefined),
+      },
+    };
+    const conn = makeConn(socket, {
+      core: core as unknown as WsConnectionV1Options['core'],
+      remoteAddress:
+        options.remoteAddress === undefined ? '127.0.0.1' : options.remoteAddress,
+      ...(options.terminalPolicy === undefined ? {} : { terminalPolicy: options.terminalPolicy }),
+      ...(options.terminalsEnabled === undefined
+        ? {}
+        : { terminalsEnabled: options.terminalsEnabled }),
+    });
+    void live;
+    return conn;
+  }
+
+  function terminalFrame(type: string, id: string, payload: Record<string, unknown>): string {
+    return JSON.stringify({ type, id, payload });
+  }
+
+  async function ackFor(socket: FakeSocket, id: string): Promise<Record<string, unknown>> {
+    await vi.waitFor(() => {
+      expect(
+        socket.frames().some((frame) => (frame as { id?: string }).id === id),
+      ).toBe(true);
+    });
+    const frame = socket
+      .frames()
+      .find((candidate) => (candidate as { id?: string }).id === id) as Record<string, unknown>;
+    return frame;
+  }
+
+  function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  it('rejects terminal control from a non-loopback connection by default', async () => {
+    const socket = new FakeSocket();
+    const service = new FakeTerminalService();
+    let resumeCalls = 0;
+    const conn = makeTerminalConn(socket, {
+      service,
+      remoteAddress: '203.0.113.7',
+      resume: async () => {
+        resumeCalls += 1;
+        return makeSessionHandle(service);
+      },
+    });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_attach', 'attach-remote', {
+        session_id: 's1',
+        terminal_id: 't1',
+      }),
+    );
+
+    const ack = await ackFor(socket, 'attach-remote');
+    expect(ack['code']).toBe(ErrorCode.TERMINAL_REMOTE_FORBIDDEN);
+    expect(resumeCalls).toBe(0);
+    expect(service.attachCalls).toHaveLength(0);
+    conn.close();
+  });
+
+  it('allows terminal control from a non-loopback connection only with explicit opt-in', async () => {
+    const socket = new FakeSocket();
+    const service = new FakeTerminalService();
+    const conn = makeTerminalConn(socket, {
+      service,
+      remoteAddress: '203.0.113.7',
+      terminalPolicy: 'any',
+    });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_attach', 'attach-optin', {
+        session_id: 's1',
+        terminal_id: 't1',
+      }),
+    );
+
+    const ack = await ackFor(socket, 'attach-optin');
+    expect(ack['code']).toBe(0);
+    expect(service.attachCalls).toHaveLength(1);
+    conn.close();
+  });
+
+  it('keeps terminal control for loopback connections by default', async () => {
+    const socket = new FakeSocket();
+    const service = new FakeTerminalService();
+    const conn = makeTerminalConn(socket, { service, remoteAddress: '127.0.0.1' });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_attach', 'attach-loopback', {
+        session_id: 's1',
+        terminal_id: 't1',
+      }),
+    );
+
+    const ack = await ackFor(socket, 'attach-loopback');
+    expect(ack['code']).toBe(0);
+    expect(service.attachCalls).toHaveLength(1);
+    conn.close();
+  });
+
+  it('does not leak an attach sink when the socket closes during a deferred attach', async () => {
+    const socket = new FakeSocket();
+    const service = new FakeTerminalService();
+    const gate = deferred<void>();
+    let resumeCalls = 0;
+    const conn = makeTerminalConn(socket, {
+      service,
+      resume: async () => {
+        resumeCalls += 1;
+        await gate.promise;
+        return makeSessionHandle(service);
+      },
+    });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_attach', 'attach-race', {
+        session_id: 's1',
+        terminal_id: 't1',
+      }),
+    );
+    await vi.waitFor(() => expect(resumeCalls).toBe(1));
+
+    socket.emit('close');
+    gate.resolve();
+    await vi.waitFor(() => expect(service.attachCalls).toHaveLength(1));
+    await vi.waitFor(() =>
+      expect([...(service.sinks.get('t1') ?? new Set<string>())]).toHaveLength(0),
+    );
+    expect(
+      (conn as unknown as { attachedTerminalCount?: number }).attachedTerminalCount,
+    ).toBe(0);
+    expect(socket.frames().some((frame) => (frame as { id?: string }).id === 'attach-race')).toBe(
+      false,
+    );
+  });
+
+  it('maps terminal.not_found to the dedicated terminal error code', async () => {
+    const socket = new FakeSocket();
+    const service = new FakeTerminalService();
+    service.attachError = new Error2(
+      ErrorCodes.TERMINAL_NOT_FOUND,
+      'terminal t1 does not exist in session s1',
+    );
+    const conn = makeTerminalConn(socket, { service });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_attach', 'attach-missing', {
+        session_id: 's1',
+        terminal_id: 't1',
+      }),
+    );
+
+    const ack = await ackFor(socket, 'attach-missing');
+    expect(ack['code']).toBe(ErrorCode.TERMINAL_NOT_FOUND);
+    expect(ack['code']).not.toBe(ErrorCode.VALIDATION_FAILED);
+    conn.close();
+  });
+
+  it('resolves a terminal service once per session identity and invalidates after resume', async () => {
+    const socket = new FakeSocket();
+    const firstService = new FakeTerminalService();
+    const secondService = new FakeTerminalService();
+    let live = makeSessionHandle(firstService);
+    const conn = makeTerminalConn(socket, {
+      service: firstService,
+      live: () => live,
+      resume: async () => live,
+    });
+
+    socket.emit(
+      'message',
+      terminalFrame('terminal_input', 'input-1', {
+        session_id: 's1',
+        terminal_id: 't1',
+        data: 'a',
+      }),
+    );
+    expect((await ackFor(socket, 'input-1'))['code']).toBe(0);
+    socket.emit(
+      'message',
+      terminalFrame('terminal_input', 'input-2', {
+        session_id: 's1',
+        terminal_id: 't1',
+        data: 'b',
+      }),
+    );
+    expect((await ackFor(socket, 'input-2'))['code']).toBe(0);
+
+    const instrumented = conn as unknown as {
+      terminalServiceResolutions?: number;
+      cachedTerminalSessionCount?: number;
+    };
+    expect(instrumented.terminalServiceResolutions).toBe(1);
+    expect(firstService.writes).toHaveLength(2);
+    expect(secondService.writes).toHaveLength(0);
+
+    live = makeSessionHandle(secondService);
+    socket.emit(
+      'message',
+      terminalFrame('terminal_input', 'input-3', {
+        session_id: 's1',
+        terminal_id: 't1',
+        data: 'c',
+      }),
+    );
+    expect((await ackFor(socket, 'input-3'))['code']).toBe(0);
+    expect(instrumented.terminalServiceResolutions).toBe(2);
+    expect(secondService.writes).toEqual([{ terminalId: 't1', data: 'c' }]);
+
+    live = undefined;
+    socket.emit(
+      'message',
+      terminalFrame('terminal_input', 'input-after-dispose', {
+        session_id: 's1',
+        terminal_id: 't1',
+        data: 'd',
+      }),
+    );
+    expect((await ackFor(socket, 'input-after-dispose'))['code']).toBe(
+      ErrorCode.SESSION_NOT_FOUND,
+    );
+    expect(instrumented.terminalServiceResolutions).toBe(2);
+    expect(secondService.writes).toEqual([{ terminalId: 't1', data: 'c' }]);
+
+    socket.emit('close');
+    await vi.waitFor(() => expect(instrumented.cachedTerminalSessionCount).toBe(0));
   });
 });

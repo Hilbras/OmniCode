@@ -729,7 +729,10 @@ describe('useWorkspaceState — addWorkspaceByPath', () => {
     const ok = await workspace.addWorkspaceByPath('  /abs/path  ');
 
     expect(ok).toBe(true);
-    expect(apiMock.addWorkspace).toHaveBeenCalledWith({ root: '/abs/path' });
+    expect(apiMock.addWorkspace).toHaveBeenCalledWith({
+      root: '/abs/path',
+      idempotencyKey: expect.any(String),
+    });
     expect(state.workspaces).toContainEqual(registered);
     expect(state.activeWorkspaceId).toBe('wd_abc');
     expect(deps.pushOperationFailure).not.toHaveBeenCalled();

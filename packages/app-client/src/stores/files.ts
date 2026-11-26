@@ -10,16 +10,54 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { isDaemonApiError } from '@hilbras/app-core/api';
-import type { AppSession } from '@hilbras/app-core/api';
-import { logWarn } from '@hilbras/app-core/lib';
+import type { AppSession, FsEntry, ReadRequestOptions } from '@hilbras/app-core/api';
+import { logWarn, pathRelativeTo, resolveLocalPath } from '@hilbras/app-core/lib';
 import { parseDiff, type DiffViewLine } from '@hilbras/app-core/client';
 import { buildFullDiffTexts, type DiffFullTexts } from '@hilbras/app-core/client';
+import type { FileItem, FilePreviewRequest } from '@hilbras/app-core/client';
 import { getOmnicodeWebApi } from '../client/deps';
 import type { GitStatusEntry } from '../client/types';
+import { track } from '../contracts';
 import { sessionsStore } from './sessions';
 import { clientPinia } from './pinia';
 
 const FS_PATH_NOT_FOUND_CODE = 40409;
+const FILE_SEARCH_LIMIT = 20;
+
+/** Workspace root a file-tree listing reads from when the caller is not a
+ *  session (a draft/registered workspace has no session fs: siblings). */
+export interface FileTreeWorkspaceScope {
+  workspaceId?: string;
+  root: string;
+}
+
+/** Per-key file-tree state: children by store path, in-flight flag, expanded
+ *  flag, and the last listing failure. Paths are workspace-relative, the same
+ *  shape the session fs:list returns. */
+export interface FileTreeSessionState {
+  children: Record<string, FsEntry[]>;
+  loading: Record<string, boolean>;
+  expanded: Record<string, boolean>;
+  failed: Record<string, boolean>;
+}
+
+function emptyFileTreeSessionState(): FileTreeSessionState {
+  return {
+    children: Object.create(null) as Record<string, FsEntry[]>,
+    loading: Object.create(null) as Record<string, boolean>,
+    expanded: Object.create(null) as Record<string, boolean>,
+    failed: Object.create(null) as Record<string, boolean>,
+  };
+}
+
+export interface FileSearchOptions {
+  signal?: AbortSignal;
+  /** Absolute root to search; the daemon's fs:suggest takes bare roots, so
+   *  this works without a registered workspace. */
+  root?: string;
+}
+
+export type FileSearch = (query: string, options?: FileSearchOptions) => Promise<FileItem[]>;
 
 /** Narrow the fs:git_status PR payload to the session-pool shape. The daemon
  *  normalizes `state` to open/closed/merged (anything else fails its parse and
@@ -34,7 +72,9 @@ function toSessionPullRequest(
 }
 
 function samePullRequest(a: AppSession['pullRequest'], b: AppSession['pullRequest']): boolean {
-  if (a == null || b == null) return a == null && b == null;
+  const aMissing = a === null || a === undefined;
+  const bMissing = b === null || b === undefined;
+  if (aMissing || bMissing) return aMissing && bMissing;
   return a.number === b.number && a.state === b.state && a.url === b.url;
 }
 
@@ -155,10 +195,12 @@ export const useFilesStore = defineStore('omnicode.files', () => {
   }
 
   /** Load git status for a session — defensive, never throws */
-  async function loadGitStatus(sessionId: string): Promise<void> {
+  async function loadGitStatus(sessionId: string, options?: ReadRequestOptions): Promise<void> {
+    if (options?.signal?.aborted) return;
     try {
       const api = getOmnicodeWebApi();
       const result = await api.getGitStatus(sessionId);
+      if (options?.signal?.aborted) return;
       // Per-key write (not a record replacement) — the applyRecordDiff
       // discipline for record slices (spec §5).
       gitStatusBySession.value[sessionId] = result;
@@ -181,6 +223,218 @@ export const useFilesStore = defineStore('omnicode.files', () => {
     delete gitStatusBySession.value[sid];
   }
 
+  // File tree: per-key listing state (a session id, or `workspace:<cwd>` when
+  // no session exists yet). The tree reads lazily per directory; refresh keeps
+  // the expanded set and re-reads it.
+  const fileTreeBySession = ref<Record<string, FileTreeSessionState>>({});
+  const fileTreeSeqs = new Map<string, number>();
+  const fileTreeRootByWorkspace = ref<Record<string, string>>({});
+
+  function fileTreeState(treeKey: string): FileTreeSessionState {
+    let state = fileTreeBySession.value[treeKey];
+    if (state === undefined) {
+      state = emptyFileTreeSessionState();
+      fileTreeBySession.value[treeKey] = state;
+    }
+    return state;
+  }
+
+  /** The remembered root for a workspace when it is still one of `roots`,
+   *  else the first root, else the working directory. */
+  function resolveFileTreeRoot(
+    workspaceId: string | null,
+    roots: readonly string[],
+    cwd: string,
+  ): string {
+    const remembered = workspaceId === null ? undefined : fileTreeRootByWorkspace.value[workspaceId];
+    return remembered !== undefined && roots.includes(remembered) ? remembered : (roots[0] ?? cwd);
+  }
+
+  function selectFileTreeRoot(
+    workspaceId: string | null,
+    roots: readonly string[],
+    root: string,
+    cwd: string,
+  ): void {
+    if (workspaceId === null || root === resolveFileTreeRoot(workspaceId, roots, cwd)) return;
+    if (!roots.includes(root)) return;
+    fileTreeRootByWorkspace.value = { ...fileTreeRootByWorkspace.value, [workspaceId]: root };
+    track('file_tree_root_switched', {});
+  }
+
+  /** List one directory for the tree. A session reads through its fs:list
+   *  (relative paths); a session-less workspace reads through the daemon's
+   *  folder browser and maps the absolute entries back to root-relative
+   *  store paths. */
+  async function listFileTreeEntries(
+    treeKey: string,
+    path: string,
+    workspace: FileTreeWorkspaceScope | undefined,
+  ): Promise<FsEntry[]> {
+    const api = getOmnicodeWebApi();
+    if (workspace === undefined) {
+      const result = await api.listDirectory(treeKey, { path });
+      return result.items;
+    }
+    const result = await api.browseFs(resolveLocalPath(workspace.root, path));
+    if (result.path === '') throw new Error('workspace browse failed');
+    return result.entries.map((entry) => ({
+      path: pathRelativeTo(entry.path, workspace.root) ?? entry.path,
+      name: entry.name,
+      kind: entry.isDir ? 'directory' : 'file',
+      modifiedAt: '',
+    }));
+  }
+
+  async function loadFileTreeChildren(
+    treeKey: string,
+    path: string,
+    workspace?: FileTreeWorkspaceScope,
+  ): Promise<void> {
+    const state = fileTreeState(treeKey);
+    if (state.loading[path] === true) return;
+    const seqKey = `${treeKey}:${path}`;
+    const seq = (fileTreeSeqs.get(seqKey) ?? 0) + 1;
+    fileTreeSeqs.set(seqKey, seq);
+    state.loading[path] = true;
+    state.failed[path] = false;
+    try {
+      const items = await listFileTreeEntries(treeKey, path, workspace);
+      const current = fileTreeBySession.value[treeKey];
+      if (fileTreeSeqs.get(seqKey) !== seq || current === undefined) return;
+      current.children[path] = items;
+    } catch (err) {
+      const current = fileTreeBySession.value[treeKey];
+      if (fileTreeSeqs.get(seqKey) !== seq || current === undefined) return;
+      logWarn('[omnicode] loadFileTreeChildren failed for', path, err);
+      current.failed[path] = true;
+    } finally {
+      const current = fileTreeBySession.value[treeKey];
+      if (fileTreeSeqs.get(seqKey) === seq && current !== undefined) {
+        current.loading[path] = false;
+      }
+    }
+  }
+
+  async function toggleFileTreeDir(
+    treeKey: string,
+    path: string,
+    workspace?: FileTreeWorkspaceScope,
+  ): Promise<void> {
+    const state = fileTreeState(treeKey);
+    if (state.expanded[path] === true) {
+      delete state.expanded[path];
+      return;
+    }
+    state.expanded[path] = true;
+    if (state.children[path] === undefined) {
+      await loadFileTreeChildren(treeKey, path, workspace);
+    }
+  }
+
+  /** Re-read the root and every expanded directory; drop cached children of
+   *  collapsed directories so a later open sees fresh entries. */
+  async function refreshFileTree(
+    treeKey: string,
+    workspace?: FileTreeWorkspaceScope,
+  ): Promise<void> {
+    const state = fileTreeBySession.value[treeKey];
+    const paths = new Set<string>(['.']);
+    if (state !== undefined) {
+      for (const [path, on] of Object.entries(state.expanded)) {
+        if (on) paths.add(path);
+      }
+      for (const path of Object.keys(state.children)) {
+        if (!paths.has(path)) delete state.children[path];
+      }
+    }
+    await Promise.all(
+      [...paths].map((path) => loadFileTreeChildren(treeKey, path, workspace)),
+    );
+  }
+
+  // The file the FilesPanel last previewed per tree key, so reopening a
+  // session restores the panel instead of dropping back to the empty state.
+  const filePreviewTargetBySession = ref<Record<string, FilePreviewRequest | null>>({});
+
+  function clearSessionFileTree(treeKey: string): void {
+    delete fileTreeBySession.value[treeKey];
+    for (const key of fileTreeSeqs.keys()) {
+      if (key.startsWith(`${treeKey}:`)) fileTreeSeqs.delete(key);
+    }
+    delete filePreviewTargetBySession.value[treeKey];
+  }
+
+  function filePreviewTargetOf(treeKey: string): FilePreviewRequest | null {
+    return filePreviewTargetBySession.value[treeKey] ?? null;
+  }
+
+  function setFilePreviewTarget(treeKey: string, target: FilePreviewRequest | null): void {
+    filePreviewTargetBySession.value[treeKey] = target;
+  }
+
+  // Sticky capability flag: a daemon predating fs:suggest answers with a bare
+  // 404 — fall back to fs:search and stop probing.
+  let suggestUnavailable = false;
+
+  /** Search files for the tree's search box. `root` searches that bare root
+   *  (no session/workspace registration required); otherwise the active
+   *  session's workspace (or its cwd, which the daemon accepts as a root) is
+   *  searched through fs:suggest with an fs:search fallback. */
+  const searchFiles: FileSearch = async (query, options) => {
+    if (options?.signal?.aborted) return [];
+    const session = sessionsStore().sessions.find(
+      (s) => s.id === sessionsStore().activeSessionId,
+    );
+    const root = options?.root;
+    const ref = root ?? (session === undefined ? undefined : (session.workspaceId ?? session.cwd));
+    if (ref === undefined) return [];
+    try {
+      const api = getOmnicodeWebApi();
+      if (root !== undefined) {
+        const result = await api.suggestFilesAtRoots(
+          [root],
+          { query, limit: FILE_SEARCH_LIMIT },
+          { signal: options?.signal },
+        );
+        return result.items.map((item) => ({
+          path: item.path,
+          name: item.name,
+          kind: item.kind,
+          matchPositions: item.matchPositions,
+        }));
+      }
+      if (!suggestUnavailable) {
+        try {
+          const result = await api.suggestFiles(ref, { query, limit: FILE_SEARCH_LIMIT });
+          return result.items.map((item) => ({
+            path: item.path,
+            name: item.name,
+            kind: item.kind,
+            matchPositions: item.matchPositions,
+          }));
+        } catch (err) {
+          if (!isDaemonApiError(err) || err.code !== 404) throw err;
+          suggestUnavailable = true;
+        }
+      }
+      const result = await api.searchFiles(ref, { query, limit: FILE_SEARCH_LIMIT });
+      return result.items.map((item) => ({
+        path: item.path,
+        name: item.name,
+        kind: item.kind,
+        matchPositions: item.matchPositions,
+      }));
+    } catch {
+      return [];
+    }
+  };
+
+  /** Re-probe fs:suggest after a daemon restart (the probe is sticky). */
+  function resetFilesSearch(): void {
+    suggestUnavailable = false;
+  }
+
   return {
     selectedDiffPath,
     fileDiffLines,
@@ -188,11 +442,23 @@ export const useFilesStore = defineStore('omnicode.files', () => {
     fileDiffTexts,
     fileDiffEmptyFile,
     gitStatusBySession,
+    fileTreeBySession,
+    fileTreeRootByWorkspace,
     readFileContent,
     loadFileDiff,
     clearFileDiff,
     loadGitStatus,
     clearSessionGitStatus,
+    resolveFileTreeRoot,
+    selectFileTreeRoot,
+    loadFileTreeChildren,
+    toggleFileTreeDir,
+    refreshFileTree,
+    clearSessionFileTree,
+    filePreviewTargetOf,
+    setFilePreviewTarget,
+    searchFiles,
+    resetFilesSearch,
   };
 });
 

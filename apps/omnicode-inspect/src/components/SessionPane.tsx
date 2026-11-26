@@ -80,7 +80,7 @@ export function SessionPane({ sessionId, ready }: { sessionId: string | null; re
             </div>
             {tab === 'services' ? (
               <>
-                <InteractionsCard sessionId={sessionId} />
+                <InteractionsCard key={sessionId} sessionId={sessionId} />
                 <ScopePanels scope="session" proxyFor={proxyFor} />
               </>
             ) : (

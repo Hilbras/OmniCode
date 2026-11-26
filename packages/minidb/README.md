@@ -498,7 +498,10 @@ await db.close();
   next opener, exactly like single MiniDb.
 
 `crossShard: '2pc'` is reserved for a future two-phase commit and is rejected
-today. Performance numbers across process/shard counts: run
+today. The rejection exists at both boundaries: `ClusterDb.open` refuses the
+mode before opening shards, and `Coordinator` re-checks it for direct/internal
+construction so a caller that bypasses `open` still cannot run a multi-shard
+write. Performance numbers across process/shard counts: run
 `pnpm bench:cluster` (see `bench/cluster.ts`).
 
 For a **rebuildable cache**, use `openOrRebuild`: a corrupt cache is discarded

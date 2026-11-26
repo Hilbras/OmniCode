@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button, Icon, IconButton, PanelHeader, Tooltip } from '@hilbras/app-ui';
-import type { TurnFileChange } from '@hilbras/app-components';
+import type { TurnFileChange } from '../chatTurnRendering';
 import HighlightedCode from '../HighlightedCode.vue';
 import { pathRelativeTo } from '@hilbras/app-core/lib';
 

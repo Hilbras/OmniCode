@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button, Card, Icon } from '@hilbras/app-ui';
-import type { TurnFileChange } from '@hilbras/app-components';
+import type { TurnFileChange } from '../chatTurnRendering';
 import type { FilePreviewRequest } from '@hilbras/app-core/client/types';
 import { basename } from '@hilbras/app-core/lib';
 import { pathRelativeTo } from '@hilbras/app-core/lib';

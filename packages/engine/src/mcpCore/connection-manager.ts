@@ -551,7 +551,9 @@ export class McpConnectionManager implements McpConnectionView {
     if (!isRemoteMcpConfig(config)) return undefined;
     if (config.bearerTokenEnvVar !== undefined) return undefined;
     if (!(await oauthService.hasTokens(name, config.url))) return undefined;
-    return oauthService.getProvider(name, config.url);
+    return oauthService.getProvider(name, config.url, {
+      allowPrivateNetwork: config.allowPrivateNetwork,
+    });
   }
 
   private shouldMarkNeedsAuth(entry: InternalEntry, error: unknown): boolean {

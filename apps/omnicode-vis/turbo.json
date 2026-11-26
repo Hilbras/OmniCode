@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "@hilbras/omnicode-vis-server#build",
+        "@hilbras/omnicode-vis-web#build"
+      ],
+      "outputs": ["server/dist/**", "web/dist/**"]
+    }
+  }
+}

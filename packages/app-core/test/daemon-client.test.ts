@@ -9,9 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DaemonOmnicodeWebApi } from '../src/api/daemon/client';
 import { createAgentProjector } from '../src/api/daemon/agentEventProjector';
-import { DaemonApiError, DaemonNetworkError, isDaemonTimeoutError } from '../src/api/errors';
+import { DaemonApiError, DaemonNetworkError, isDaemonTimeoutError, isUnsupportedCapabilityError } from '../src/api/errors';
 import type { RestRequestInfo, Translator } from '../src/contracts';
 import type { AppEvent, OmnicodeEventConnection } from '../src/api/types';
+import type { ConversationTurnsPage as ApiConversationTurnsPage } from '../src/api';
+import type { ConversationTurnsPage as ConversationTurnsPageModel } from '../src/conversation';
 
 const t: Translator = (key) => key;
 const tracedRequests: RestRequestInfo[] = [];
@@ -669,5 +671,389 @@ describe('DaemonOmnicodeWebApi session media', () => {
     expect(JSON.parse(init.body)).toMatchObject({
       content: [{ type: 'image', source: { kind: 'session_media', file_id: 'f_abc' } }],
     });
+  });
+});
+
+describe('DaemonOmnicodeWebApi unsupported capabilities', () => {
+  it('reports which UI capabilities the daemon does not host', () => {
+    expect(createApi().uiCapabilities()).toEqual({
+      sessionTakeover: false,
+      sessionRating: false,
+      remoteHosts: false,
+    });
+  });
+
+  it('rejects takeover, rating, and remote-host operations with a typed result', async () => {
+    const api = createApi();
+    const unsupported: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+      ['sessionTakeover', () => api.takeoverSessionLock('sess-1')],
+      ['sessionRating', () => api.evaluateSessionRating('sess-1', 'turn-1')],
+      ['sessionRating', () => api.reportSessionRating('sess-1', { op: 'shown', appearanceId: 'a1' })],
+      ['remoteHosts', () => api.connectHost('host-1')],
+      ['remoteHosts', () => api.testHost({ host: 'host-1' })],
+      ['remoteHosts', () => api.putHost({ host: 'host-1' })],
+      ['remoteHosts', () => api.deleteHost('host-1')],
+      ['remoteHosts', () => api.copyProvidersToHost('host-1')],
+    ];
+
+    for (const [capability, run] of unsupported) {
+      const error = await run().then(
+        () => null,
+        (thrown: unknown) => thrown,
+      );
+      expect(isUnsupportedCapabilityError(error)).toBe(true);
+      expect(error).toMatchObject({ code: 'UNSUPPORTED_CAPABILITY', capability });
+    }
+  });
+
+  it('rejects the context-summary card with an explicit no-route error', async () => {
+    const error = await createApi()
+      .getSessionContextSummary('sess-1')
+      .then(
+        () => null,
+        (thrown: unknown) => thrown,
+      );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain('getSessionContextSummary is not supported by this daemon');
+  });
+
+  it('still answers the read-only host lists with an empty local registry', async () => {
+    const api = createApi();
+    await expect(api.listHosts()).resolves.toEqual([]);
+    await expect(api.listHostSshConfig()).resolves.toEqual({
+      configPath: '',
+      exists: false,
+      hosts: [],
+    });
+  });
+});
+
+describe('DaemonOmnicodeWebApi contract completion', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    tracedRequests.length = 0;
+  });
+
+  afterEach(() => {
+    tracedRequests.length = 0;
+    vi.unstubAllGlobals();
+  });
+
+  it('maps getMeta home_dir and defaults it to empty on older servers', async () => {
+    const base = {
+      server_version: '1',
+      server_id: 'srv',
+      started_at: '2026-01-01T00:00:00Z',
+      capabilities: {},
+    };
+    vi.mocked(fetch).mockResolvedValueOnce(envelope({ ...base, home_dir: '/home/dev' }));
+    await expect(createApi().getMeta()).resolves.toMatchObject({ homeDir: '/home/dev' });
+
+    vi.mocked(fetch).mockResolvedValueOnce(envelope(base));
+    await expect(createApi().getMeta()).resolves.toMatchObject({ homeDir: '' });
+  });
+
+  it('maps getAuth models_ready onto both ready and modelsReady', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      envelope({ models_ready: true, providers_count: 2, managed_provider: null }),
+    );
+
+    const auth = await createApi().getAuth();
+
+    expect(auth).toEqual({
+      ready: true,
+      modelsReady: true,
+      providersCount: 2,
+      defaultModel: null,
+      managedProvider: null,
+    });
+  });
+
+  it('maps sessions-page token/total/host fields and defaults them on v1', async () => {
+    const wireSession = {
+      id: 's_1',
+      title: 't',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      busy: false,
+      archived: false,
+      metadata: { cwd: '/w' },
+      agent_config: { model: 'm' },
+      usage: {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        cache_creation_tokens: 0,
+        total_cost_usd: 0,
+        context_tokens: 0,
+        context_limit: 0,
+        turn_count: 0,
+      },
+      permission_rules: [],
+      message_count: 0,
+      last_seq: 0,
+    };
+    vi.mocked(fetch).mockResolvedValueOnce(
+      envelope({
+        items: [wireSession],
+        has_more: true,
+        next_page_token: 'tok_2',
+        total: 9,
+        unavailable_hosts: ['h_2'],
+      }),
+    );
+    await expect(createApi().listSessions({ pageSize: 1 })).resolves.toMatchObject({
+      hasMore: true,
+      nextPageToken: 'tok_2',
+      total: 9,
+      unavailableHosts: ['h_2'],
+    });
+
+    vi.mocked(fetch).mockResolvedValueOnce(
+      envelope({ items: [wireSession], has_more: false }),
+    );
+    await expect(createApi().listSessions()).resolves.toMatchObject({
+      nextPageToken: null,
+      total: 1,
+    });
+  });
+
+  it('keeps the conversation turns page shape unified with has_more', () => {
+    const page: ApiConversationTurnsPage = { turns: [], has_more: false };
+    const model: ConversationTurnsPageModel = page;
+    expect(model.has_more).toBe(false);
+  });
+
+  it('posts idempotency_key and additional_dirs when adding a workspace', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      envelope({ id: 'wd_x_abc', root: '/repo', name: 'repo', additional_dirs: [], session_count: 0 }),
+    );
+
+    await createApi().addWorkspace({
+      root: '/repo',
+      name: 'repo',
+      additionalDirs: ['/repo/extra'],
+      idempotencyKey: 'idem-1',
+    });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://daemon.test/api/v1/workspaces');
+    expect(JSON.parse(init.body as string)).toEqual({
+      root: '/repo',
+      idempotency_key: 'idem-1',
+      name: 'repo',
+      additional_dirs: ['/repo/extra'],
+    });
+  });
+
+  it('patches only the workspace fields that were provided', async () => {
+    // A fresh Response per call — a reused body can only be consumed once.
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(
+        envelope({ id: 'wd_x_abc', root: '/repo', name: 'repo', additional_dirs: ['/a'], session_count: 0 }),
+      ),
+    );
+
+    await createApi().updateWorkspace('wd_x_abc', { additionalDirs: ['/a'] });
+    await createApi().updateWorkspace('wd_x_abc', { name: 'Renamed' });
+
+    const bodies = vi.mocked(fetch).mock.calls.map(
+      (call) => JSON.parse((call[1] as RequestInit).body as string) as unknown,
+    );
+    expect(bodies).toEqual([{ additional_dirs: ['/a'] }, { name: 'Renamed' }]);
+  });
+
+  it('posts roots/show_hidden for suggestFilesAtRoots and forwards the abort signal', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      envelope({ items: [{ path: 'src/a.ts', name: 'a.ts', kind: 'file', score: 1, match_positions: [1] }], truncated: false }),
+    );
+    const controller = new AbortController();
+
+    const result = await createApi().suggestFilesAtRoots(['/repo'], {
+      query: 'a',
+      limit: 5,
+      showHidden: true,
+    }, { signal: controller.signal });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://daemon.test/api/v1/fs:suggest');
+    expect(JSON.parse(init.body as string)).toEqual({
+      roots: ['/repo'],
+      query: 'a',
+      limit: 5,
+      show_hidden: true,
+    });
+    expect(init.signal).toBeDefined();
+    expect(result.items[0]).toMatchObject({ path: 'src/a.ts', matchPositions: [1] });
+  });
+
+  it('creates a directory over /fs:mkdir', async () => {
+    vi.mocked(fetch).mockResolvedValue(envelope({ path: '/repo/new' }));
+
+    await expect(createApi().mkdirFs('/repo/new')).resolves.toEqual({ path: '/repo/new' });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://daemon.test/api/v1/fs:mkdir');
+    expect(JSON.parse(init.body as string)).toEqual({ path: '/repo/new' });
+  });
+
+  it('reads workspace file bytes as a Blob through fs:content', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      }),
+    );
+
+    const blob = await createApi().readWorkspaceFileBlob('/repo/a.png');
+
+    const [url] = vi.mocked(fetch).mock.calls[0] as [string];
+    expect(url).toBe('http://daemon.test/api/v1/fs:content?path=%2Frepo%2Fa.png');
+    expect(blob.size).toBe(3);
+  });
+
+  it('gets project config dirs with the root query', async () => {
+    vi.mocked(fetch).mockResolvedValue(envelope({ additional_dirs: ['/repo/extra'] }));
+
+    await expect(createApi().getWorkspaceProjectConfigDirs('/repo')).resolves.toEqual([
+      '/repo/extra',
+    ]);
+
+    const [url] = vi.mocked(fetch).mock.calls[0] as [string];
+    expect(url).toBe(
+      'http://daemon.test/api/v1/workspaces/project-config-dirs?root=%2Frepo',
+    );
+  });
+
+  it('passes stopRunningProcesses through the capability install body', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      envelope({
+        id: 'omnicode-cu',
+        displayName: 'CU',
+        description: 'd',
+        supported: true,
+        state: 'partial',
+        steps: [],
+        install: { running: true, confirmationRequired: 'stop-processes' },
+      }),
+    );
+
+    const status = await createApi().installCapability('omnicode-cu', {
+      stopRunningProcesses: true,
+    });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://daemon.test/api/v1/capabilities/omnicode-cu:install');
+    expect(JSON.parse(init.body as string)).toEqual({ stop_running_processes: true });
+    expect(status.install.confirmationRequired).toBe('stop-processes');
+  });
+
+  it('resolves a marketplace plugin install to its catalog source', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        envelope({
+          entries: [
+            {
+              id: 'plug-1',
+              tier: 'official',
+              displayName: 'Plug',
+              source: 'https://cdn.test/plug.zip',
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        envelope({
+          id: 'plug-1',
+          displayName: 'Plug',
+          enabled: true,
+          state: 'ok',
+          skillCount: 0,
+          mcpServerCount: 0,
+          enabledMcpServerCount: 0,
+          hookCount: 0,
+          commandCount: 0,
+          hasErrors: false,
+          source: 'zip-url',
+        }),
+      );
+
+    const plugin = await createApi().installPlugin({ marketplaceId: 'plug-1' });
+
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    const [installUrl, installInit] = vi.mocked(fetch).mock.calls[1] as [string, RequestInit];
+    expect(installUrl).toBe('http://daemon.test/api/v1/plugins');
+    expect(JSON.parse(installInit.body as string)).toEqual({
+      source: 'https://cdn.test/plug.zip',
+    });
+    expect(plugin.id).toBe('plug-1');
+  });
+
+  it('carries a text part through skill activation attachments', async () => {
+    vi.mocked(fetch).mockResolvedValue(envelope({ activated: true, skill_name: 'skill' }));
+
+    await createApi().activateSkill('sess/1', 'skill', undefined, [
+      { type: 'text', text: 'inline context' },
+    ]);
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://daemon.test/api/v1/sessions/sess%2F1/skills/skill:activate');
+    expect(JSON.parse(init.body as string)).toEqual({
+      attachments: [{ type: 'text', text: 'inline context' }],
+    });
+  });
+});
+
+describe('DaemonOmnicodeWebApi.connectEvents contract additions', () => {
+  let connection: OmnicodeEventConnection | undefined;
+
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', FakeWebSocket as unknown as typeof WebSocket);
+    // Fresh Response per call — the same body cannot be consumed twice.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() => Promise.resolve(envelope({ ok: true }))),
+    );
+  });
+
+  afterEach(() => {
+    connection?.close();
+    connection = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it('exposes conversation/task-output no-ops without emitting frames', () => {
+    connection = createApi().connectEvents({
+      onEvent() {},
+      onResync() {},
+      onError() {},
+      onConnectionChange() {},
+    });
+
+    expect(() => connection?.subscribeConversation('s1', 'main')).not.toThrow();
+    expect(() => connection?.unsubscribeConversation('s1', ['main'])).not.toThrow();
+    expect(() => connection?.watchTaskOutput('s1', 'main', 't1')).not.toThrow();
+    expect(() => connection?.unwatchTaskOutput('s1', 'main', 't1')).not.toThrow();
+  });
+
+  it('routes stopTask/backgroundTask over the REST task actions', async () => {
+    connection = createApi().connectEvents({
+      onEvent() {},
+      onResync() {},
+      onError() {},
+      onConnectionChange() {},
+    });
+
+    await expect(connection.stopTask('s/1', 'main', 't/1')).resolves.toEqual({ code: 0 });
+    await expect(connection.backgroundTask('s/1', 'main', 't/1')).resolves.toEqual({ code: 0 });
+
+    const urls = vi
+      .mocked(fetch)
+      .mock.calls.map((call) => (call[0] as string));
+    expect(urls).toEqual([
+      'http://daemon.test/api/v1/sessions/s%2F1/tasks/t%2F1:cancel',
+      'http://daemon.test/api/v1/sessions/s%2F1/tasks/t%2F1:detach',
+    ]);
   });
 });

@@ -98,7 +98,13 @@ export class WSGateway implements IWSGateway {
   connect(connectionId: string): void {
     this.connections.add(connectionId);
   }
-  broadcast(_sessionId: string, _event: unknown): void {}
+  broadcast(sessionId: string, event: unknown): void {
+    throw new Error2(
+      ErrorCodes.NOT_IMPLEMENTED,
+      'WSGateway.broadcast is not implemented: no WebSocket transport is registered for this gateway. Use the server SessionEventBroadcaster or remove the gateway registration from the host.',
+      { details: { sessionId, eventType: typeof event } },
+    );
+  }
 }
 
 registerScopedService(

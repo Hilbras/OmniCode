@@ -18,12 +18,12 @@ import { basename } from '@hilbras/app-core/lib';
 import type { V2Session } from '@hilbras/app-core/api';
 import type { WorkspaceView } from '@hilbras/app-core/client';
 import { useOmnicodeWebClient } from '@hilbras/app-client/client';
-import { formatAdminTime, formatAdminTimeCompact } from '@hilbras/app-components';
+import { formatAdminTime, formatAdminTimeCompact } from './formatAdminTime';
 import SessionAdminMenu, {
   type SessionAdminMenuAction,
   type SessionAdminMenuMode,
 } from './SessionAdminMenu.vue';
-import type { SessionAdminBatchDirection } from '@hilbras/app-components';
+import type { SessionAdminBatchDirection } from '@hilbras/app-client/client';
 
 const props = defineProps<{
   items: V2Session[];

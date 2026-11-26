@@ -6,7 +6,11 @@ on:
   workflow_call:
 
 jobs:
+  cross-platform:
+    uses: ./.github/workflows/cross-platform.yml
+
   release-gate:
+    needs: cross-platform
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

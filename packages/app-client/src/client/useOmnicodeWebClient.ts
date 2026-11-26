@@ -14,7 +14,18 @@ import {
   traceClientEvent,
   traceKeyEvent,
 } from './deps';
-import { isDaemonApiError, isDaemonNetworkError, isDaemonTimeoutError } from '@hilbras/app-core/api';
+import { isDaemonApiError, isDaemonNetworkError, isDaemonTimeoutError, MANAGED_KIMI_CODE_PROVIDER_ID } from '@hilbras/app-core/api';
+import type { ReadRequestOptions } from '@hilbras/app-core/api';
+import { useSessionMentions } from '@hilbras/app-core';
+import { computeGateVerdict, type ChatGateVerdict } from '../lib/chatGate';
+import {
+  sessionMentionCandidates as buildSessionMentionCandidates,
+  type SessionMentionCandidate,
+} from '../lib/sessionReferences';
+import { authStore } from '../stores/auth';
+import { modelsStore } from '../stores/models';
+import { sessionListStore } from '../stores/sessionList';
+import { sessionViewsStore } from '../stores/sessionViews';
 import {
   buildWorkspaceRecencyKeys,
   currentActivityKeys,
@@ -69,7 +80,7 @@ import { promptAttachmentToTurnAttachment } from './attachmentsToContent';
 import { useModelProviderState } from './useModelProviderState';
 import { useSideChat } from './useSideChat';
 import { useTaskPoller } from './useTaskPoller';
-import type { ExtendedState, ManagedMembership } from './types';
+import type { ExtendedState, ManagedMembership, PromptEnvelope } from './types';
 import { createAuxiliaryTranscriptPool } from '../composables/useAuxiliaryTranscripts';
 import { createMainTranscriptHost } from '../composables/useMainTranscriptHost';
 import type { MainTranscriptEntry } from '../composables/useMainTranscripts';
@@ -89,6 +100,7 @@ import { useDocumentTitle } from '../composables/useDocumentTitle';
 import { sessionsStore } from '../stores/sessions';
 import { approvalsStore } from '../stores/approvals';
 import { filesStore } from '../stores/files';
+import { workspacesStore, type WorkspaceTrustError } from '../stores/workspaces';
 
 const appearance = useAppearance();
 import type {
@@ -695,12 +707,12 @@ function forgetSession(sessionId: string): void {
   sessionStatusVersionBySid.delete(sessionId);
   {
     const retry = statusConfirmRetryBySid.get(sessionId);
-    if (retry?.timer != null) clearTimeout(retry.timer);
+    if (retry?.timer !== null && retry?.timer !== undefined) clearTimeout(retry.timer);
     statusConfirmRetryBySid.delete(sessionId);
   }
   consumedEchoPromptIdsBySid.delete(sessionId);
   consumedSkillEchoIdsBySid.delete(sessionId);
-  for (const key of [...auxNotifiedInteractionIdsByKey.keys()]) {
+  for (const key of auxNotifiedInteractionIdsByKey.keys()) {
     if (key.startsWith(`${sessionId}:`)) auxNotifiedInteractionIdsByKey.delete(key);
   }
   delete rawState.sessionLastTurnReasonSeqBySession[sessionId];
@@ -974,7 +986,7 @@ function scheduleStatusConfirmRetry(
     swarm: tokens.swarm !== undefined || existing?.fields.swarm === true,
     plan: tokens.plan !== undefined || existing?.fields.plan === true,
   };
-  if (existing?.timer != null) clearTimeout(existing.timer);
+  if (existing?.timer !== null && existing?.timer !== undefined) clearTimeout(existing.timer);
   const state = { attempt, timer: null as ReturnType<typeof setTimeout> | null, tokens: mergedTokens, fields };
   statusConfirmRetryBySid.set(sid, state);
   state.timer = setTimeout(() => {
@@ -1018,6 +1030,8 @@ function persistSessionProfile(patch: {
   permissionMode?: string;
   planMode?: boolean;
   swarmMode?: boolean;
+  towerMode?: boolean;
+  towerBase?: string;
   goalObjective?: string;
   goalControl?: 'pause' | 'resume' | 'cancel';
   thinking?: string;
@@ -3409,7 +3423,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
           // submission path — sees one consistent fact.
           const meta = entry.channel.snapshot.meta;
           let statusMetaChanged = false;
-          const planOn = meta.modes?.plan != null;
+          const planOn = meta.modes?.plan !== undefined;
           // Same shield as swarm below: while the user's plan-off profile
           // write is in flight, a stale meta must not flip the mode back on —
           // the next prompt would resubmit with plan mode still enabled.
@@ -3420,7 +3434,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
             rawState.planModeBySession = { ...rawState.planModeBySession, [sid]: planOn };
             statusMetaChanged = true;
           }
-          const swarmOn = meta.modes?.swarm != null;
+          const swarmOn = meta.modes?.swarm !== undefined;
           // Shielded like the thinking fold below: while the user's own
           // profile write is in flight, a stale meta (built before the write
           // landed) must not flip the optimistic toggle back — the next
@@ -3617,7 +3631,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
                 const question = interactionToQuestion(interaction, sid);
                 if (question !== undefined) onQuestionRequested(sid, question);
               }
-              for (const id of [...notified]) {
+              for (const id of notified) {
                 if (
                   !auxEntry.channel.snapshot.interactions.some(
                     (interaction) => interaction.interactionId === id,
@@ -3777,7 +3791,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
         // An LRU-evicted session's edge tracker must not survive its pool
         // entry — a later re-open gets a fresh baseline, not phantom edges
         // computed against the stale record.
-        for (const prevSid of [...edgePrevBySid.keys()]) {
+        for (const prevSid of edgePrevBySid.keys()) {
           if (!host.pool.subscribedSessions.has(prevSid)) {
             edgePrevBySid.delete(prevSid);
             pendingInteractionAtBySid.delete(prevSid);
@@ -4230,7 +4244,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
             // bubble stays consumed on later frames, or the next identical
             // bubble would be retired by the same prompt a frame later.
             const consumed = consumedEchoPromptIdsBySid.get(sid) ?? new Set<string>();
-            for (const promptId of [...consumed]) {
+            for (const promptId of consumed) {
               if (!snapshot.prompts.some((p) => p.promptId === promptId)) {
                 consumed.delete(promptId);
               }
@@ -4259,7 +4273,7 @@ const pendingInteractionAtBySid = shallowReactive(new Map<string, ReadonlyMap<st
             // The skill twin, same persistence shape: a skill turn/marker
             // that retired an uncertain skill bubble stays consumed.
             const consumedSkill = consumedSkillEchoIdsBySid.get(sid) ?? new Set<string>();
-            for (const entityId of [...consumedSkill]) {
+            for (const entityId of consumedSkill) {
               const stillThere = snapshot.items.some(
                 (item) =>
                   (item.kind === 'turn' && item.turnId === entityId) ||
@@ -4972,6 +4986,57 @@ const activeWorkspaceId = computed<string | null>(() => {
   if (id && list.some((w) => w.id === id)) return id;
   return list[0]?.id ?? null;
 });
+
+/** Trust state of the active workspace: undefined until a read answers. */
+const activeWorkspaceTrust = computed<boolean | undefined>(() => {
+  const store = workspacesStore();
+  const id = store.activeWorkspaceId;
+  if (!id || !Object.prototype.hasOwnProperty.call(store.trustByWorkspaceId, id)) return undefined;
+  return store.trustByWorkspaceId[id];
+});
+
+const activeWorkspaceTrustError = computed<WorkspaceTrustError | undefined>(() => {
+  const store = workspacesStore();
+  const id = store.activeWorkspaceId;
+  return id === null ? undefined : store.trustErrorByWorkspaceId[id];
+});
+
+const activeWorkspaceTrustLoading = computed<boolean>(() => {
+  const store = workspacesStore();
+  const id = store.activeWorkspaceId;
+  return id !== null && store.trustLoadingByWorkspaceId[id] === true;
+});
+
+async function ensureWorkspaceTrust(id: string, options?: ReadRequestOptions) {
+  const result = await workspacesStore().ensureWorkspaceTrust(id, options);
+  // A fresh trusted answer unlocks the workspace-scoped skill menu before a
+  // session exists (the watcher above only runs on an id CHANGE).
+  if (
+    result.status === 'success' &&
+    result.trusted &&
+    activeWorkspaceId.value === id &&
+    options?.signal?.aborted !== true &&
+    !Object.prototype.hasOwnProperty.call(modelProvider.skillsByWorkspace.value, id)
+  ) {
+    void modelProvider.loadSkillsForWorkspace(id, options);
+  }
+  return result;
+}
+
+/** First prompt submitted from a newly created workspace session. Takes the
+ *  composer envelope (text + uploads); the session controls ride the profile,
+ *  not the prompt. */
+async function startSessionAndSendPrompt(
+  workspaceId: string,
+  prompt: PromptEnvelope,
+): Promise<{ sessionId: string | null; promptRejected: boolean }> {
+  const sessionId = await workspaceState.startSessionAndSendPrompt(
+    workspaceId,
+    prompt.text,
+    prompt.attachments,
+  );
+  return { sessionId, promptRejected: false };
+}
 
 // Pre-warm workspace-scoped skills so the onboarding composer's `/` menu is
 // populated before a session exists. Loaded once per workspace (guard mirrors
@@ -5890,6 +5955,141 @@ function onApprovalRequested(sid: string, approval: AppApprovalRequest): void {
 }
 
 // ---------------------------------------------------------------------------
+// Renderer compatibility surface: chat gate, continue affordance, session
+// mentions, context summary, and the toast-wrapped session actions the
+// ported sidebar/composer consume.
+// ---------------------------------------------------------------------------
+
+type MainTurnItem = Extract<TranscriptItem, { kind: 'turn' }>;
+
+function activeMainTurn(): MainTurnItem | undefined {
+  const entry = activeMainTranscriptEntry();
+  if (entry === null) return undefined;
+  return entry.channel.snapshot.items.findLast((item): item is MainTurnItem => item.kind === 'turn');
+}
+
+function gateInput(): Parameters<typeof computeGateVerdict>[0] {
+  const activeSession = rawState.activeSessionId
+    ? rawState.sessions.find((session) => session.id === rawState.activeSessionId)
+    : undefined;
+  const chatModel = modelsStore().resolveSendModel(activeSession?.model, { includeDraft: activeSession === undefined });
+  const entry = chatModel === null
+    ? undefined
+    : modelsStore().activeModels.find((model) => model.id === chatModel || model.model === chatModel);
+  return {
+    chatModel,
+    chatModelManaged: entry?.provider === MANAGED_KIMI_CODE_PROVIDER_ID,
+    modelsReady: modelsStore().modelsReady,
+    hasModels: modelsStore().hasModels,
+    signedIn: authStore().signedIn,
+    isFree: authStore().isFree,
+  };
+}
+
+const chatGateVerdict = computed<ChatGateVerdict>(() => computeGateVerdict(gateInput()));
+
+const activeTurnEnd = computed<{ outcome: 'completed' | 'interrupted' | 'failed'; end_reason?: string } | undefined>(() => {
+  const turn = activeMainTurn();
+  if (turn === undefined || turn.state === 'running' || turn.state === 'queued') return undefined;
+  if (turn.state === 'failed') return { outcome: 'failed', end_reason: 'error' };
+  if (turn.state === 'cancelled') return { outcome: 'interrupted', end_reason: 'user_cancelled' };
+  return { outcome: 'completed' };
+});
+
+const canContinue = computed<boolean>(() => {
+  const sid = rawState.activeSessionId;
+  if (!sid) return false;
+  if (rawState.sessions.find((session) => session.id === sid)?.archived === true) return false;
+  if (working.value || activity.value !== 'idle' || queued.value.length > 0) return false;
+  const turn = activeMainTurn();
+  if (turn === undefined || turn.state === 'running' || turn.state === 'queued') return false;
+  return turn.state === 'cancelled' || (turn.state === 'failed' && turn.steps.at(-1)?.endReason !== 'blocked');
+});
+
+const sessionMentionsAvailable = computed(
+  () => useSessionMentions().sessionMentions.value,
+);
+
+const sessionMentionCandidates = computed<SessionMentionCandidate[]>(() => {
+  if (!sessionMentionsAvailable.value) return [];
+  void sessionViewsStore().sessionTimeClock;
+  return buildSessionMentionCandidates({
+    sessions: rawState.sessions,
+    activeSessionId: rawState.activeSessionId ?? undefined,
+    activeWorkspaceId: workspacesStore().activeWorkspaceId,
+    workspaceName: (id) => workspacesView.value.find((workspace) => workspace.id === id)?.name,
+    formatTime,
+  });
+});
+
+/** Server-side session search is unavailable; match the loaded session pool
+ *  locally and report exactly those candidates. */
+async function searchSessionMentions(
+  query: string,
+  options: { signal: AbortSignal },
+): Promise<SessionMentionCandidate[]> {
+  options.signal.throwIfAborted();
+  if (!sessionMentionsAvailable.value) return [];
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return sessionMentionCandidates.value;
+  return sessionMentionCandidates.value.filter((candidate) =>
+    candidate.title.toLowerCase().includes(needle) ||
+    (candidate.lastPrompt ?? '').toLowerCase().includes(needle),
+  );
+}
+
+async function readWorkspaceFileBlob(path: string, opts?: { prefixBytes?: number }): Promise<Blob | null> {
+  try {
+    const blob = await getOmnicodeWebApi().readWorkspaceFileBlob(path);
+    return opts?.prefixBytes === undefined ? blob : blob.slice(0, opts.prefixBytes);
+  } catch {
+    return null;
+  }
+}
+
+async function reloadSession(sessionId?: string): Promise<boolean> {
+  const sid = sessionId ?? rawState.activeSessionId;
+  if (!sid) return false;
+  try {
+    const reloaded = await getOmnicodeWebApi().reloadSession(sid);
+    sessionsStore().upsertSessionSorted(reloaded);
+    pushWarning({ severity: 'success', title: t('header.sessionReloaded') });
+    return true;
+  } catch (err) {
+    pushWarning({
+      severity: 'error',
+      title: t('warnings.operationFailedTitle'),
+      message: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
+}
+
+async function archiveSessionWithToast(id: string): Promise<void> {
+  await workspaceState.archiveSession(id);
+}
+
+async function deleteSessionWithToast(id: string, opts?: { title?: string }): Promise<void> {
+  const title = opts?.title ?? rawState.sessions.find((session) => session.id === id)?.title ?? id;
+  const confirmed = typeof globalThis.confirm === 'function'
+    ? globalThis.confirm(
+      `${t('sidebar.deleteConfirmTitle')}\n\n${t('sidebar.deleteConfirmMessage', { title })}`,
+    )
+    : false;
+  if (!confirmed) return;
+  const deleted = await sessionListStore().deleteSession(id);
+  if (deleted) notifySessionDestroyed(id);
+}
+
+async function restoreSessionWithToast(id: string): Promise<void> {
+  await workspaceState.restoreSession(id);
+}
+
+async function exportSessionWithToast(id?: string): Promise<void> {
+  await workspaceState.exportSession(id);
+}
+
+// ---------------------------------------------------------------------------
 // Composable return
 // ---------------------------------------------------------------------------
 
@@ -5907,6 +6107,11 @@ export function useOmnicodeWebClient() {
     workspaceSortMode,
     visibleWorkspace,
     activeWorkspaceId,
+    activeWorkspaceTrust,
+    activeWorkspaceTrustError,
+    activeWorkspaceTrustLoading,
+    ensureWorkspaceTrust,
+    trustWorkspace: (id: string) => workspacesStore().trustWorkspace(id),
     sessionsForView,
     workspaceGroups,
     mobileWorkspaceGroups,
@@ -5990,6 +6195,11 @@ export function useOmnicodeWebClient() {
     turnActive,
     activeTurnError,
     activeTurnRetry,
+    activeTurnEnd,
+    canContinue,
+    chatGateVerdict,
+    sessionMentionCandidates,
+    searchSessionMentions,
     inFlight,
     working,
     isStartingFirstPrompt,
@@ -6097,7 +6307,7 @@ export function useOmnicodeWebClient() {
     selectWorkspace: workspaceState.selectWorkspace,
     openWorkspace: workspaceState.openWorkspace,
     openWorkspaceDraft: workspaceState.openWorkspaceDraft,
-    startSessionAndSendPrompt: workspaceState.startSessionAndSendPrompt,
+    startSessionAndSendPrompt,
     startSessionAndActivateSkill: workspaceState.startSessionAndActivateSkill,
     startSessionAndOpenSideChat: workspaceState.startSessionAndOpenSideChat,
     addWorkspaceByPath: workspaceState.addWorkspaceByPath,
@@ -6155,6 +6365,11 @@ export function useOmnicodeWebClient() {
     archiveSession: workspaceState.archiveSession,
     exportSession: workspaceState.exportSession,
     restoreSession: workspaceState.restoreSession,
+    archiveSessionWithToast,
+    deleteSessionWithToast,
+    exportSessionWithToast,
+    restoreSessionWithToast,
+    reloadSession,
     loadArchivedSessions: workspaceState.loadArchivedSessions,
     compact: workspaceState.compact,
     forkSession: workspaceState.forkSession,
@@ -6172,6 +6387,7 @@ export function useOmnicodeWebClient() {
     listDir: workspaceState.listDir,
     readFileContent: filesStore().readFileContent,
     readHostFileContent: workspaceState.readHostFileContent,
+    readWorkspaceFileBlob,
     probeWorkspacePath: workspaceState.probeWorkspacePath,
     getFileDownloadUrl: workspaceState.getFileDownloadUrl,
     openWorkspaceFile: workspaceState.openWorkspaceFile,

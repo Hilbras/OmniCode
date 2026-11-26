@@ -1,12 +1,17 @@
+import { PassThrough, Readable } from 'node:stream';
+
 import { describe, expect, it } from 'vitest';
 
 import type { IAgentPermissionModeService } from '@hilbras/omnicode-engine/agent/permissionMode/permissionMode';
 import type { IAgentTaskService } from '@hilbras/omnicode-engine/agent/task/task';
+import type { AgentTaskSettlement, AgentTaskSink } from '@hilbras/omnicode-engine/agent/task/types';
 import type { IAgentToolPolicyService } from '@hilbras/omnicode-engine/agent/toolPolicy/toolPolicy';
 import type { IConfigService } from '@hilbras/omnicode-engine/app/config/config';
+import type { IHostProcess } from '@hilbras/omnicode-engine/os/interface/hostProcess';
 import type { ExecutableToolResult, ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 
 import { BashTool } from '#/os/bash/bashTool';
+import { createProcessExecutor, ProcessTask } from '#/os/bash/process-task';
 import { BashSandboxService, hostRestrictionDenialMessage } from '#/os/bash/sandbox';
 import { createFakeProcessService, makeTestRuntime, type FakeGitCall } from '../../helpers/testRuntime';
 
@@ -134,5 +139,84 @@ describe('BashTool sandbox fallback status', () => {
     const result = await execute();
     expect(output(result)).not.toContain('[sandbox]');
     expect(calls[0]?.command).toBe('bwrap');
+  });
+});
+
+function fakeTaskProcess(
+  overrides: { readonly exitCode?: number; readonly dispose?: () => Promise<void> } = {},
+): Omit<IHostProcess, '_serviceBrand'> {
+  const exitCode = overrides.exitCode ?? 0;
+  return {
+    pid: 4242,
+    exitCode,
+    stdin: new PassThrough(),
+    stdout: Readable.from([]),
+    stderr: Readable.from([]),
+    wait: async () => exitCode,
+    kill: async () => {},
+    dispose: overrides.dispose ?? (async () => {}),
+  };
+}
+
+function taskSink(): {
+  readonly sink: AgentTaskSink;
+  readonly settlements: AgentTaskSettlement[];
+} {
+  const settlements: AgentTaskSettlement[] = [];
+  const controller = new AbortController();
+  return {
+    settlements,
+    sink: {
+      signal: controller.signal,
+      appendOutput: () => {},
+      settle: async (settlement) => {
+        settlements.push(settlement);
+        return true;
+      },
+    },
+  };
+}
+
+describe('process cleanup diagnostics', () => {
+  it('keeps a completed settlement and names the disposal failure', async () => {
+    const task = new ProcessTask(
+      fakeTaskProcess({
+        dispose: async () => {
+          throw new Error('dispose boom');
+        },
+      }),
+      'echo hi',
+      'cleanup check',
+    );
+    const { sink, settlements } = taskSink();
+
+    await task.start(sink);
+
+    expect(settlements).toEqual([
+      { status: 'completed', stopReason: 'process cleanup failed: dispose boom' },
+    ]);
+  });
+
+  it('leaves a clean settlement without a stop reason when disposal succeeds', async () => {
+    const task = new ProcessTask(fakeTaskProcess(), 'echo hi', 'cleanup check');
+    const { sink, settlements } = taskSink();
+
+    await task.start(sink);
+
+    expect(settlements).toEqual([{ status: 'completed' }]);
+  });
+
+  it('returns the disposal failure from createProcessExecutor', async () => {
+    const executor = createProcessExecutor(
+      fakeTaskProcess({
+        dispose: async () => {
+          throw new Error('dispose boom');
+        },
+      }),
+    );
+
+    const result = await executor(new AbortController().signal, () => {});
+
+    expect(result).toEqual({ exitCode: 0, cleanupError: 'dispose boom' });
   });
 });

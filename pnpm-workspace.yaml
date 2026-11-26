@@ -26,3 +26,7 @@ allowBuilds:
 overrides:
   zod: 4.6.6
   dompurify: 3.4.18
+  # Keep the app-* packages and apps/omnicode-web on one Vue/plugin-vue
+  # installation so shared components never cross a duplicate runtime boundary.
+  vue: 3.6.0-rc.16
+  "@vitejs/plugin-vue": ^6.0.0

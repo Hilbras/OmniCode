@@ -327,6 +327,7 @@ describe('DaemonOmnicodeWebApi.listCatalogProviders', () => {
         id: 'openai',
         name: 'OpenAI',
         wireType: 'openai',
+        baseUrl: null,
         guessed: false,
         needsBaseUrl: false,
         rejected: false,

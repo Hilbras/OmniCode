@@ -7,6 +7,8 @@ import conversation from './zh/conversation';
 import status from './zh/status';
 import composer from './zh/composer';
 import login from './zh/login';
+import devices from './zh/devices';
+import account from './zh/account';
 import providers from './zh/providers';
 import model from './zh/model';
 import sessions from './zh/sessions';
@@ -17,6 +19,7 @@ import thinking from './zh/thinking';
 import diff from './zh/diff';
 import fileTree from './zh/fileTree';
 import filePreview from './zh/filePreview';
+import mediaPreview from './zh/mediaPreview';
 import mention from './zh/mention';
 import warnings from './zh/warnings';
 import commands from './zh/commands';
@@ -31,6 +34,12 @@ import sideChat from './zh/sideChat';
 import selection from './zh/selection';
 import shortcuts from './zh/shortcuts';
 import terminal from './zh/terminal';
+import panel from './zh/panel';
+import browser from './zh/browser';
+import browserReference from './zh/browserReference';
+import serverAuth from './zh/serverAuth';
+import remoteControl from './zh/remoteControl';
+import inspector from './zh/inspector';
 import prPreview from './zh/prPreview';
 
 export default {
@@ -43,6 +52,8 @@ export default {
   status,
   composer,
   login,
+  devices,
+  account,
   providers,
   model,
   sessions,
@@ -53,6 +64,7 @@ export default {
   diff,
   fileTree,
   filePreview,
+  mediaPreview,
   mention,
   warnings,
   commands,
@@ -67,5 +79,11 @@ export default {
   selection,
   shortcuts,
   terminal,
+  panel,
+  browser,
+  browserReference,
+  serverAuth,
+  remoteControl,
+  inspector,
   prPreview,
 };

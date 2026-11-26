@@ -13,7 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hilbras/app-i18n": "workspace:*"
+    "@hilbras/app-i18n": "workspace:*",
+    "@hilbras/app-core": "workspace:^"
   },
   "peerDependencies": {
     "vue": "^3.5.35"

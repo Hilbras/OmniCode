@@ -34,6 +34,10 @@ export default defineConfig({
     onlyBundle: false,
   },
   noExternal: [/^@hilbras\//, /^@omnicode\/cli-(ui|commands)(\/|$)/],
+  // canvas is an optional native accelerator for linkedom; its .node binding is
+  // deliberately not built (see pnpm-workspace.yaml allowBuilds), so keep it
+  // external instead of trying to bundle a missing binary.
+  external: ['canvas'],
   outputOptions: {
     codeSplitting: false,
     entryFileNames: 'main.mjs',

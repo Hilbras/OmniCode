@@ -106,6 +106,7 @@ export interface ServerStartOptions {
   readonly disableHostCheck?: boolean;
   readonly insecureNoTls?: boolean;
   readonly allowRemoteShutdown?: boolean;
+  readonly allowRemoteTerminals?: boolean;
   readonly authTokenService?: IAuthTokenService;
   readonly disableAuth?: boolean;
   readonly webTitle?: string;
@@ -146,7 +147,9 @@ export async function startServer(opts: ServerStartOptions): Promise<RunningServ
     );
   }
   const enableShutdown = exposureClass === 'loopback' || opts.allowRemoteShutdown === true;
-  const enableTerminals = exposureClass === 'loopback';
+  const allowRemoteTerminals = opts.allowRemoteTerminals === true;
+  const enableTerminals = exposureClass === 'loopback' || allowRemoteTerminals;
+  const terminalPolicy = allowRemoteTerminals ? 'any' : 'loopback';
   const debugEndpoints = exposureClass === 'loopback' && opts.debugEndpoints === true;
   const logger = opts.logger ?? createServerLogger({ level: opts.logLevel ?? 'info' });
   const onUnhandledRejection = (reason: unknown): void => {
@@ -476,6 +479,8 @@ export async function startServer(opts: ServerStartOptions): Promise<RunningServ
     registry: connectionRegistry,
     broadcaster,
     logger,
+    terminalsEnabled: enableTerminals,
+    terminalPolicy,
   });
   const wssDebug = debugEndpoints ? registerWsDebug() : undefined;
 

@@ -83,29 +83,40 @@ describe('mergeStdioEnv', () => {
 });
 
 describe('StdioMcpClient', () => {
-  it('rejects an unsupported executor when the config is validated', () => {
-    const parsed = McpServerConfigSchema.safeParse({
-      transport: 'stdio',
-      command: 'true',
-      executor: 'kaos',
-    });
-    expect(parsed.success).toBe(false);
-  });
-
-  it('rejects an unsupported executor at construction time', async () => {
-    let thrown: unknown;
-    try {
-      const client = createClient({
+  it('rejects every non-local executor when the config is validated', () => {
+    for (const executor of ['kaos', 'remote', 'sandbox']) {
+      const parsed = McpServerConfigSchema.safeParse({
         transport: 'stdio',
         command: 'true',
-        executor: 'kaos',
-      } as unknown as McpServerStdioConfig);
-      void client;
-    } catch (error) {
-      thrown = error;
+        executor,
+      });
+      expect(parsed.success, executor).toBe(false);
     }
-    expect(thrown).toBeInstanceOf(Error2);
-    expect((thrown as { code?: string }).code).toBe('not_implemented');
+  });
+
+  it('rejects post-schema non-local executors at construction time', async () => {
+    for (const executor of ['kaos', 'remote', 'sandbox']) {
+      let thrown: unknown;
+      try {
+        const client = createClient({
+          transport: 'stdio',
+          command: 'true',
+          executor,
+        } as unknown as McpServerStdioConfig);
+        void client;
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown, executor).toBeInstanceOf(Error2);
+      expect((thrown as { code?: string }).code, executor).toBe('not_implemented');
+      expect((thrown as Error).message, executor).toContain(`MCP stdio executor '${executor}'`);
+    }
+  });
+
+  it('accepts the local executor at construction time', () => {
+    expect(() =>
+      createClient({ transport: 'stdio', command: 'true', executor: 'local' }),
+    ).not.toThrow();
   });
 
   describe('child sandbox routing', () => {

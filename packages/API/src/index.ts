@@ -15,12 +15,20 @@
  * static re-export: loading it eagerly would boot the ACP engine on every CLI
  * invocation, which the ACP subcommand deliberately avoids.
  */
+import { activateOmnicodeBuiltIns } from '@hilbras/omnicode-sdk';
+
 export * from '@hilbras/omnicode-sdk';
 export * from '@hilbras/omnicode-addons';
 export * from '@hilbras/omnicode-tools';
 export * from '@hilbras/omnicode-memory';
 export * from '@hilbras/omnicode-channels';
 export * from './runtime-primitives.js';
+
+activateOmnicodeBuiltIns({
+  tools: () => {},
+  addons: () => {},
+  memory: () => {},
+});
 
 export async function loadAcpServer(): Promise<typeof import('@hilbras/omnicode-acp')> {
   return import('@hilbras/omnicode-acp');

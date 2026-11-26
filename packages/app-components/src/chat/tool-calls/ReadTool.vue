@@ -13,7 +13,7 @@ import { Icon } from '@hilbras/app-ui';
 import type { FilePreviewRequest, ToolCall } from '@hilbras/app-core/client/types';
 import { basename } from '@hilbras/app-core/lib';
 import { parseReadOutput } from '@hilbras/app-core/lib';
-import { argFilePath, num, parseArgRecord, pathDirname } from '@hilbras/app-components';
+import { argFilePath, num, parseArgRecord, pathDirname } from './toolArgs';
 import ToolDisclosure from './ToolDisclosure.vue';
 import HighlightedCode from '../../HighlightedCode.vue';
 import OutputPanel from './OutputPanel.vue';

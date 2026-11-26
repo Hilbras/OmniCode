@@ -46,7 +46,7 @@ import { PinScrollKey, track } from '@hilbras/app-client/contracts';
 
 const props = withDefaults(
   defineProps<{
-    status: 'running' | 'ok' | 'error' | 'suspended';
+    status: 'running' | 'ok' | 'error' | 'suspended' | 'cancelled';
     open?: boolean;
     expandable?: boolean;
   }>(),
@@ -99,6 +99,7 @@ const chevronLabel = computed(() =>
         <span class="tl-status" :class="status" role="status" :aria-label="status">
           <Icon v-if="status === 'ok'" name="check" size="sm" />
           <Icon v-else-if="status === 'error'" name="close" size="sm" />
+          <Icon v-else-if="status === 'cancelled'" name="close" size="sm" />
           <StatusDot v-else-if="status === 'suspended'" status="suspended" />
           <StatusDot v-else status="running" />
         </span>
@@ -188,6 +189,9 @@ const chevronLabel = computed(() =>
 }
 .tl-status.error {
   color: var(--color-danger);
+}
+.tl-status.cancelled {
+  color: var(--color-text-faint);
 }
 
 /* The disclosure affordance is a real button (keyboard path; the head click

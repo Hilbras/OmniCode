@@ -46,6 +46,16 @@ export function registerMenuSurface(el: MenuSurfaceElement): () => void {
 }
 
 /** True when `el` sits inside one of the currently open menu surfaces. */
+export function registerExternalMenuSurface(): () => void {
+  openMenuCount.value += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openMenuCount.value = Math.max(0, openMenuCount.value - 1);
+  };
+}
+
 export function isInOpenMenuSurface(el: MenuSurfaceElement | null): boolean {
   if (!el) return false;
   for (const surface of surfaces) {

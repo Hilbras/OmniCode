@@ -44,11 +44,13 @@ export interface CreateMcpAuthToolOptions {
   readonly serverUrl: string;
   readonly oauthService: McpOAuthService;
   readonly reconnect: (signal?: AbortSignal) => Promise<void>;
+  readonly allowPrivateNetwork?: boolean;
   readonly timeoutMs?: number;
 }
 
 export function createMcpAuthTool(options: CreateMcpAuthToolOptions): ExecutableTool {
-  const { serverName, serverUrl, oauthService, reconnect, timeoutMs } = options;
+  const { serverName, serverUrl, oauthService, reconnect, allowPrivateNetwork, timeoutMs } =
+    options;
   const name = qualifyMcpToolName(serverName, AUTH_TOOL_TOOL_NAME);
   const description = DESCRIPTION_TEMPLATE(serverName);
   const parameters = toInputJsonSchema(z.object({}));
@@ -60,7 +62,9 @@ export function createMcpAuthTool(options: CreateMcpAuthToolOptions): Executable
 
     let flow: Awaited<ReturnType<McpOAuthService['beginAuthorization']>>;
     try {
-      flow = await oauthService.beginAuthorization(serverName, serverUrl);
+      flow = await oauthService.beginAuthorization(serverName, serverUrl, {
+        allowPrivateNetwork,
+      });
     } catch (error) {
       if (error instanceof AlreadyAuthorizedError) {
         onUpdate?.({ kind: 'status', text: `Already authorized; reconnecting ${serverName}…` });

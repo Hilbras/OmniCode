@@ -21,6 +21,16 @@ export interface WirePage<T> {
   has_more: boolean;
 }
 
+/** GET /sessions page. v1 servers report only items/has_more; later servers
+ *  add the opaque cursor + total, so both stay optional here. */
+export interface WireSessionsPage {
+  items: WireSession[];
+  has_more: boolean;
+  next_page_token?: string | null;
+  total?: number;
+  unavailable_hosts?: string[];
+}
+
 // GET /api/v2/sessions 的顶层分页结构。v2 是 opaque cursor 分页（next_page_token），
 // 与 v1 的 id 游标（before_id/after_id）不同；session 本体即 types.ts 的
 // V2Session（domain 结构，snake 字段原样，不再做 wire→app 大小写转换）。
@@ -227,6 +237,7 @@ export interface WireWorkspace {
   id: string;
   root: string;
   name: string;
+  additional_dirs?: string[];
   last_opened_at?: string;
   session_count: number;
 }
@@ -246,6 +257,10 @@ export interface WireFsBrowseResult {
 export interface WireFsHomeResult {
   home: string;
   recent_roots: string[];
+}
+
+export interface WireFsMkdirResult {
+  path: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -533,6 +548,8 @@ export interface WireCatalogProvider {
   name: string;
   /** Resolved wire protocol; null when the entry is rejected. */
   wire_type: string | null;
+  /** Vendor API base URL; null when the catalog entry carries none. */
+  base_url?: string | null;
   /** True when the wire came from the OpenAI-compatible fallback. */
   guessed: boolean;
   /** True when the import form must collect a base URL. */
@@ -592,6 +609,7 @@ export interface WireConfig {
   yolo?: boolean;
   default_permission_mode?: string;
   default_plan_mode?: boolean;
+  auto_session_title?: boolean;
   permission?: unknown;
   hooks?: unknown[];
   services?: unknown;
@@ -614,9 +632,11 @@ export interface WireManagedProvider {
 }
 
 export interface WireAuthResult {
-  ready: boolean;
+  /** Live servers report `models_ready`; older clients expected `ready`. */
+  models_ready?: boolean;
+  ready?: boolean;
   providers_count: number;
-  default_model: string | null;
+  default_model?: string | null;
   managed_provider: WireManagedProvider | null;
 }
 

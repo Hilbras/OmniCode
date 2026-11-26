@@ -63,6 +63,8 @@ export function createOmnicodeWebClientCore(deps: CreateCoreDeps): OmnicodeWebCl
     state.goalBySession = next.goalBySession;
     state.goalVersionBySession = next.goalVersionBySession;
     state.lastSeqBySession = next.lastSeqBySession;
+    state.turnActiveBySession = next.turnActiveBySession;
+    state.turnEndedPromptIdBySession = next.turnEndedPromptIdBySession;
     state.turnErrorBySession = next.turnErrorBySession;
     state.turnRetryBySession = next.turnRetryBySession;
     state.compactionBySession = next.compactionBySession;

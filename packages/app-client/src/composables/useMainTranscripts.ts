@@ -116,7 +116,7 @@ export function createMainTranscriptPool(deps: {
 
   function cancelFirstReadRetry(sessionId: string): void {
     const state = firstReadRetryBySid.get(sessionId);
-    if (state?.timer != null) clearTimeout(state.timer);
+    if (state?.timer !== null && state?.timer !== undefined) clearTimeout(state.timer);
     firstReadRetryBySid.delete(sessionId);
   }
 
@@ -395,7 +395,7 @@ export function createMainTranscriptPool(deps: {
 
   /** Drop every resident session except the active one (memory pressure). */
   function evictAllExcept(keepSessionId: string | undefined): void {
-    for (const entry of [...entries.values()]) {
+    for (const entry of entries.values()) {
       const sessionId = entry.channel.sessionId;
       if (sessionId === keepSessionId) continue;
       if (deps.hasPendingLocalWork?.(sessionId) === true) continue;

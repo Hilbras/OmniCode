@@ -14,3 +14,5 @@ export const Markdown = defineAsyncComponent({
   loadingComponent: MarkdownLoading,
   delay: 120,
 });
+export { selectEntireTable, tableSelectionContextText, tableSelectionText, type TableCopyFormat } from './lib/tableSelection';
+export { createHistoryImageCache, HistoryImageCacheKey } from './lib/historyImages';

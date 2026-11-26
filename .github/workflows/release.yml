@@ -54,6 +54,28 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
+      - name: Build release artifacts
+        run: |
+          pnpm -r --if-present build
+          pnpm --filter @hilbras/omnicode-sdk build:dts
+          pnpm check:package
+          pnpm check:cli-artifact
+      - name: Validate the exact CLI tarball
+        run: |
+          rm -rf .tmp/omnicode-pack
+          mkdir -p .tmp/omnicode-pack
+          pnpm --filter @hilbras/omnicode pack --pack-destination .tmp/omnicode-pack
+          tarball=$(find .tmp/omnicode-pack -maxdepth 1 -name 'hilbras-omnicode-*.tgz' -print -quit)
+          test -n "$tarball"
+          tar -tzf "$tarball" > .tmp/omnicode-pack/contents.txt
+          grep -Fx 'package/dist/main.mjs' .tmp/omnicode-pack/contents.txt
+          grep -E '^package/dist-web/' .tmp/omnicode-pack/contents.txt
+          grep -E '^package/native/' .tmp/omnicode-pack/contents.txt
+          grep -Fx 'package/package.json' .tmp/omnicode-pack/contents.txt
+          name=$(tar -xOzf "$tarball" package/package.json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).name")
+          version=$(tar -xOzf "$tarball" package/package.json | node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version")
+          test "$name" = '@hilbras/omnicode'
+          test "$version" = "$(node -p "require('./apps/omnicode-cli/package.json').version")"
       - name: Warn when no registry credential is available
         # The version PR needs no credential; publishing does. Failing here would
         # block the version PR, so this warns and lets the publish step fail loudly

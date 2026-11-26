@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Icon, Menu, MenuItem } from '@hilbras/app-ui';
-import { useAnchoredMenu } from '@hilbras/app-components';
+import { useAnchoredMenu } from '../composables/useAnchoredMenu';
 
 export interface FilterSelectOption {
   value: string;

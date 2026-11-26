@@ -11,4 +11,23 @@ describe('createOmnicodeWebClientCore', () => {
     expect(b.state.activeSessionId).not.toBe('x');
     expect(a.state).not.toBe(b.state);
   });
+
+  it('copies every reducer-owned turn-state slice onto the public state', () => {
+    const api = {} as unknown as DaemonOmnicodeWebApi;
+    const core = createOmnicodeWebClientCore({ api });
+
+    core.apply(
+      { type: 'turnActiveChanged', sessionId: 'session-1', active: true },
+      { sessionId: 'session-1', seq: 1 },
+    );
+    expect(core.state.turnActiveBySession['session-1']).toBe(true);
+    expect(core.state.turnEndedPromptIdBySession['session-1']).toBeUndefined();
+
+    core.apply(
+      { type: 'turnActiveChanged', sessionId: 'session-1', active: false, promptId: 'prompt-1' },
+      { sessionId: 'session-1', seq: 2 },
+    );
+    expect(core.state.turnActiveBySession['session-1']).toBeUndefined();
+    expect(core.state.turnEndedPromptIdBySession['session-1']).toBe('prompt-1');
+  });
 });

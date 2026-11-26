@@ -64,6 +64,8 @@ export function mergeWorkspaces(input: MergeWorkspacesInput): AppWorkspace[] {
         id: s.workspaceId ?? root,
         root,
         name: basename(root),
+        kind: 'implicit',
+        additionalDirs: [],
         sessionCount: 0,
       });
     }

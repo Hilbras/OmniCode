@@ -16,6 +16,7 @@ import { OAuthTokenTransaction } from '@hilbras/omnicode-auth';
 import { BugIndicatingError } from '#/errors';
 
 import { OMNICODE_MCP_CLIENT_NAME } from '../client-shared';
+import { createMcpOAuthFetchGuard } from '../remote-guard';
 import { canonicalMcpOAuthResource, mcpOAuthStoreKey, type McpOAuthStore } from './store';
 
 const TOKENS_SUFFIX = '-tokens.json';
@@ -39,6 +40,7 @@ export interface McpOAuthProviderOptions {
   readonly store: McpOAuthStore;
   readonly clientLabel?: string;
   readonly clientName?: string;
+  readonly allowPrivateNetwork?: boolean;
   readonly now?: () => number;
   readonly onTokensSaved?: (tokens: StoredMcpOAuthTokens) => void;
   readonly onCredentialsInvalidated?: (
@@ -57,6 +59,7 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   private readonly onTokensSaved: McpOAuthProviderOptions['onTokensSaved'];
   private readonly onCredentialsInvalidated: McpOAuthProviderOptions['onCredentialsInvalidated'];
   private readonly now: () => number;
+  private allowPrivateNetwork: boolean | undefined;
   private _redirectUrl: URL | undefined;
   private _codeVerifier: string | undefined;
   private _state: string | undefined;
@@ -77,6 +80,7 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     this.onTokensSaved = options.onTokensSaved;
     this.onCredentialsInvalidated = options.onCredentialsInvalidated;
     this.now = options.now ?? Date.now;
+    this.allowPrivateNetwork = options.allowPrivateNetwork;
     const tokensFile = `${this.storeKey}${TOKENS_SUFFIX}`;
     const metaFile = `${this.storeKey}${META_SUFFIX}`;
     this.tokenTransaction = new OAuthTokenTransaction({
@@ -180,7 +184,13 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   }
 
   createOAuthFetch(fetchFn: typeof fetch = globalThis.fetch): typeof fetch {
-    return this.tokenTransaction.createFetch(fetchFn);
+    return this.tokenTransaction.createFetch(
+      createMcpOAuthFetchGuard({ allowPrivateNetwork: this.allowPrivateNetwork }, fetchFn),
+    );
+  }
+
+  setAllowPrivateNetwork(allowPrivateNetwork: boolean | undefined): void {
+    this.allowPrivateNetwork = allowPrivateNetwork;
   }
 
   redirectToAuthorization(url: URL): void {

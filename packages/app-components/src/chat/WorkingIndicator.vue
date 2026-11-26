@@ -2,7 +2,7 @@
      while the submit is in flight, "Working…" once the main turn is live.
      Replaces the MoonSpinner sending placeholder. -->
 <script setup lang="ts">
-import { OmnicodeMascot } from '@hilbras/app-components';
+import OmnicodeMascot from '../OmnicodeMascot.vue';
 
 defineProps<{
   label: string;

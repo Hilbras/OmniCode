@@ -1,7 +1,7 @@
 // packages/app-client/src/composables/useSlashMenu.ts
 import { nextTick, ref, type Ref } from 'vue';
 import type { AppSkill } from '@hilbras/app-core/api';
-import { buildSlashItems, filterCommandMatches, type SlashCommand, type SlashMatchRanges } from '@hilbras/app-core/lib/slashCommands';
+import { buildSlashItems, filterCommandMatches, stripSkillPrefix, type SlashCommand, type SlashMatchRanges } from '@hilbras/app-core/lib/slashCommands';
 import type { TextFieldLike } from '@hilbras/app-composer/editor';
 
 export interface SlashMenuDeps {
@@ -27,6 +27,14 @@ export interface SlashMenuDeps {
    * usable outside a setup context; defaults to the raw `desc`.
    */
   resolveDesc?: (item: SlashCommand) => string;
+  /** Insert a skill PILL instead of the bare command token (the composer
+   *  supplies the rich-editor insertion; without it a skill stays text). */
+  insertSkillMention?: (
+    entry: { kind: 'skill'; name: string; path: string },
+    range: { start: number; end: number },
+  ) => void;
+  /** Show the experimental `/tower` command only when the flag is on. */
+  towerEnabled?: () => boolean;
 }
 
 /**
@@ -38,7 +46,7 @@ export interface SlashMenuDeps {
  * when an item is chosen.
  */
 export function useSlashMenu(deps: SlashMenuDeps) {
-  const { text, editorRef, skills, emitCommand, historyPush, clearDraft, resolveDesc } = deps;
+  const { text, editorRef, skills, emitCommand, historyPush, clearDraft, insertSkillMention, resolveDesc, towerEnabled } = deps;
 
   const open = ref(false);
   const items = ref<SlashCommand[]>([]);
@@ -52,7 +60,7 @@ export function useSlashMenu(deps: SlashMenuDeps) {
     // (a pasted newline or Tab) means real text, not a command token.
     if (/^\/\S*$/.test(val)) {
       // Built-in commands + the active session's skills (shown as /<skill-name>).
-      const matches = filterCommandMatches(val, buildSlashItems(skills()), resolveDesc);
+      const matches = filterCommandMatches(val, buildSlashItems(skills(), { towerEnabled: towerEnabled?.() === true }), resolveDesc);
       items.value = matches.map((match) => match.item);
       ranges.value = matches.map((match) => match.ranges);
       active.value = 0;
@@ -64,6 +72,13 @@ export function useSlashMenu(deps: SlashMenuDeps) {
 
   function select(item: SlashCommand): void {
     open.value = false;
+    if (item.isSkill === true && insertSkillMention) {
+      insertSkillMention(
+        { kind: 'skill', name: stripSkillPrefix(item.name), path: item.skillPath ?? '' },
+        { start: 0, end: text.value.length },
+      );
+      return;
+    }
     if (item.acceptsInput) {
       text.value = `${item.name} `;
       void nextTick(() => {

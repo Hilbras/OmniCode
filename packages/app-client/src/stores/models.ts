@@ -7,11 +7,12 @@
 // in client/useModelProviderState.ts — they read and write this store, exactly
 // like the workspace-state module does with the sessions store.
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
-import type { AppModel, AppProvider, AppSkill } from '@hilbras/app-core/api';
-import { safeGetString, safeSetString, STORAGE_KEYS } from '@hilbras/app-core/lib';
-import { getOmnicodeWebApi } from '../client/deps';
+import type { AppCatalogProvider, AppModel, AppProvider, AppSkill, ReadRequestOptions } from '@hilbras/app-core/api';
+import { PROVIDER_PRESETS, safeGetString, safeSetString, STORAGE_KEYS } from '@hilbras/app-core/lib';
+import { getDeviceApi, getOmnicodeWebApi } from '../client/deps';
+import { resolveChatModel } from '../lib/chatGate';
 import { clientPinia } from './pinia';
 
 const STARRED_MODELS_STORAGE_KEY = STORAGE_KEYS.starredModels;
@@ -72,6 +73,108 @@ export const useModelsStore = defineStore('omnicode.models', () => {
   // Applied and cleared when the first prompt creates the session.
   const draftModel = ref<string | null>(null);
 
+  // Global default model from /config, and whether the auth check reported the
+  // model catalog ready. The chat gate reads both through resolveSendModel.
+  const defaultModel = ref<string | null>(null);
+  const modelsReady = ref(false);
+
+  // Multi-host models: the per-host catalog and default, plus the host whose
+  // catalog the picker is currently showing. Undefined host = the local one.
+  const activeHostId = ref<string | undefined>(undefined);
+  const modelsByHost = ref<Record<string, AppModel[]>>({});
+  const defaultModelByHost = ref<Record<string, string | null>>({});
+  const activeModels = computed<AppModel[]>(() =>
+    activeHostId.value === undefined ? models.value : modelsByHost.value[activeHostId.value] ?? [],
+  );
+  const activeDefaultModel = computed<string | null>(() =>
+    activeHostId.value === undefined
+      ? defaultModel.value
+      : defaultModelByHost.value[activeHostId.value] ?? null,
+  );
+
+  // Provider catalog (lazy) — only the presets the picker offers are kept.
+  const catalogProviders = ref<AppCatalogProvider[]>([]);
+  const catalogState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const PRESET_CATALOG_IDS = new Set(
+    PROVIDER_PRESETS.flatMap((preset) => [preset.catalogId, ...(preset.catalogIds ?? [])]),
+  );
+
+  const hasModels = computed<boolean>(() => models.value.length > 0);
+
+  async function loadCatalogProviders(): Promise<void> {
+    if (catalogState.value === 'loading') return;
+    catalogState.value = 'loading';
+    try {
+      const items = await getOmnicodeWebApi().listCatalogProviders();
+      catalogProviders.value = items.filter((entry) => PRESET_CATALOG_IDS.has(entry.id));
+      catalogState.value = 'ready';
+    } catch {
+      catalogState.value = 'error';
+    }
+  }
+
+  /** Resolve the model a prompt should be sent with: the session's own valid
+   *  pick, then the draft pick (new-session composer only), then the default. */
+  function resolveSendModel(
+    sessionModel?: string | null,
+    opts?: { includeDraft?: boolean },
+  ): string | null {
+    return resolveChatModel(
+      sessionModel,
+      opts?.includeDraft === true ? draftModel.value : null,
+      activeDefaultModel.value,
+      activeModels.value,
+    );
+  }
+
+  function setActiveHost(hostId: string | undefined): void {
+    activeHostId.value = hostId;
+  }
+
+  async function loadHostCatalog(hostId: string): Promise<void> {
+    const api = getDeviceApi(hostId);
+    const [list, config] = await Promise.all([api.listModels(), api.getConfig()]);
+    modelsByHost.value = { ...modelsByHost.value, [hostId]: list };
+    defaultModelByHost.value = { ...defaultModelByHost.value, [hostId]: config.defaultModel ?? null };
+  }
+
+  function setHostDefaultModel(hostId: string, id: string | null): void {
+    defaultModelByHost.value = { ...defaultModelByHost.value, [hostId]: id };
+  }
+
+  /** Drop one or more hosts' cached catalogs (host removal). */
+  function removeHosts(hostIds: readonly string[]): void {
+    if (hostIds.length === 0) return;
+    const removed = new Set(hostIds);
+    if (activeHostId.value !== undefined && removed.has(activeHostId.value)) {
+      activeHostId.value = undefined;
+    }
+    let modelsChanged = false;
+    const nextModels = { ...modelsByHost.value };
+    let defaultsChanged = false;
+    const nextDefaults = { ...defaultModelByHost.value };
+    for (const hostId of removed) {
+      if (Object.prototype.hasOwnProperty.call(nextModels, hostId)) {
+        delete nextModels[hostId];
+        modelsChanged = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(nextDefaults, hostId)) {
+        delete nextDefaults[hostId];
+        defaultsChanged = true;
+      }
+    }
+    if (modelsChanged) modelsByHost.value = nextModels;
+    if (defaultsChanged) defaultModelByHost.value = nextDefaults;
+  }
+
+  function setDefaultModel(id: string | null): void {
+    defaultModel.value = id;
+  }
+
+  function setModelsReady(ready: boolean): void {
+    modelsReady.value = ready;
+  }
+
   function setModels(next: AppModel[]): void {
     models.value = next;
   }
@@ -104,7 +207,11 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     saveStarredModelsToStorage(starredModelIds.value);
   }
 
-  async function loadSkillsForSession(sessionId: string): Promise<void> {
+  async function loadSkillsForSession(
+    sessionId: string,
+    options?: ReadRequestOptions,
+  ): Promise<void> {
+    if (options?.signal?.aborted) return;
     if (skillsFetchInflightSession.has(sessionId)) return;
     skillsFetchInflightSession.add(sessionId);
     // A (re)fetch begins: back to "loading". Without the reset, a retry after
@@ -116,6 +223,7 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     skillsFetchedBySession.value = fetching;
     try {
       const list = await getOmnicodeWebApi().listSkills(sessionId);
+      if (options?.signal?.aborted) return;
       setSkillsForSession(sessionId, list);
     } catch {
       // Skills are side data; an older daemon without /skills just yields no
@@ -128,7 +236,11 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     }
   }
 
-  async function loadSkillsForWorkspace(workspaceId: string): Promise<void> {
+  async function loadSkillsForWorkspace(
+    workspaceId: string,
+    options?: ReadRequestOptions,
+  ): Promise<void> {
+    if (options?.signal?.aborted) return;
     if (skillsFetchInflightWorkspace.has(workspaceId)) return;
     skillsFetchInflightWorkspace.add(workspaceId);
     // Back to "loading" for the flight — same retry-reset reason as
@@ -138,6 +250,7 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     skillsFetchedByWorkspace.value = fetching;
     try {
       const list = await getOmnicodeWebApi().listSkillsForWorkspace(workspaceId);
+      if (options?.signal?.aborted) return;
       setSkillsForWorkspace(workspaceId, list);
     } catch {
       // Side data; an older daemon without /workspaces/{id}/skills just yields
@@ -154,6 +267,14 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     starredModelIds,
     providers,
     draftModel,
+    defaultModel,
+    modelsReady,
+    hasModels,
+    activeHostId,
+    activeModels,
+    activeDefaultModel,
+    catalogProviders,
+    catalogState,
     skillsBySession,
     skillsByWorkspace,
     skillsFetchedBySession,
@@ -161,6 +282,14 @@ export const useModelsStore = defineStore('omnicode.models', () => {
     setModels,
     setProviders,
     setDraftModel,
+    setDefaultModel,
+    setModelsReady,
+    setActiveHost,
+    loadHostCatalog,
+    setHostDefaultModel,
+    removeHosts,
+    resolveSendModel,
+    loadCatalogProviders,
     setSkillsForSession,
     setSkillsForWorkspace,
     toggleStarModel,

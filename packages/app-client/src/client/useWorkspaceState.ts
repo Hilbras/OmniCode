@@ -9,6 +9,7 @@
 // session intent) arrive via ./deps.
 
 import { reactive, type ComputedRef, type Ref } from 'vue';
+import { v4 as uuidv4 } from 'uuid';
 import { clientDepsGeneration, consumeSessionIntent, getOmnicodeWebApi, hasOmnicodeClientDeps, sessionExportTraceToJsonl, t, traceKeyEvent, type SessionCreatedSource } from './deps';
 import { useConfirmDialog } from '../composables/useConfirmDialog';
 import { isDaemonApiError } from '@hilbras/app-core/api';
@@ -281,6 +282,8 @@ export interface PersistSessionProfilePatch {
   permissionMode?: string;
   planMode?: boolean;
   swarmMode?: boolean;
+  towerMode?: boolean;
+  towerBase?: string;
   goalObjective?: string;
   goalControl?: 'pause' | 'resume' | 'cancel';
   thinking?: string;
@@ -1748,7 +1751,7 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     let workspaceIdForCreate: string | undefined;
     let cwdForCreate = ws.root;
     try {
-      const registered = await api.addWorkspace({ root: ws.root });
+      const registered = await api.addWorkspace({ root: ws.root, idempotencyKey: uuidv4() });
       workspaceIdForCreate = registered.id;
       cwdForCreate = registered.root;
       upsertWorkspacePreserveOrder(registered);
@@ -1982,7 +1985,7 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     if (!trimmed) return false;
     const api = getOmnicodeWebApi();
     try {
-      const ws = await api.addWorkspace({ root: trimmed });
+      const ws = await api.addWorkspace({ root: trimmed, idempotencyKey: uuidv4() });
       upsertWorkspacePreserveOrder(ws);
       openWorkspaceDraft(ws.id, { entry: 'workspace' });
       return true;

@@ -14,4 +14,6 @@ export default {
   errorBoundaryRetry: '重试',
   /** defineAsyncComponent 的 errorComponent（如设计规范覆盖层）。 */
   asyncLoadFailed: '加载失败，请关闭后重试',
+  decrease: '减小',
+  increase: '增大',
 } as const;

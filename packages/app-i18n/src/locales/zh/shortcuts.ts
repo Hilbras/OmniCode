@@ -17,6 +17,34 @@ export default {
     selectNextSibling: { label: '下一条', desc: '在当前标签页中选中下一条会话 / 下一个工作空间' },
     send: { label: '发送消息', desc: '发送输入框中的内容' },
     newline: { label: '换行', desc: '在输入框中插入换行' },
+    nextPanelTab: {
+      label: '下一个标签页',
+      desc: '切换到下一个面板标签页',
+    },
+    previousPanelTab: {
+      label: '上一个标签页',
+      desc: '切换到上一个面板标签页',
+    },
+    captureScreenshot: {
+      label: '截屏',
+      desc: '从任意位置框选屏幕并评论',
+    },
+    closeSessionView: {
+      label: '关闭页面',
+      desc: '关闭当前会话并回到新建会话页；在新建会话页再按一次关闭窗口',
+    },
+    toggleRightPanel: {
+      label: '展开/收起右侧面板',
+      desc: '显示或隐藏右侧面板',
+    },
+    openDiffTab: {
+      label: '打开改动',
+      desc: '打开或激活项目改动标签页',
+    },
+    toggleFilesPanel: {
+      label: '文件树',
+      desc: '打开或激活文件树标签页，已激活时收起右侧面板',
+    },
   },
   searchPlaceholder: '搜索快捷键',
   unassigned: '未分配',
@@ -33,4 +61,19 @@ export default {
   reservedFind: '对话搜索固定快捷键（Ctrl/Cmd+F），不可占用',
   conflict: '已被「{action}」占用',
   customBadge: '自定义',
+  channelDisabled: '当前版本不启用系统级截图快捷键',
+  keys: {
+    shift: 'Shift',
+    command: 'Command',
+    option: 'Option',
+    control: 'Control',
+    enter: 'Enter',
+    backspace: 'Backspace',
+    tab: 'Tab',
+    plus: 'Plus',
+    arrowUp: '上箭头',
+    arrowDown: '下箭头',
+    arrowLeft: '左箭头',
+    arrowRight: '右箭头',
+  },
 };

@@ -103,10 +103,22 @@ runs `VIS_SINGLEFILE=1 vite build` in the vis web package, reads the resulting
 purpose), and writes the encoded asset.
 
 It also takes `--check` (`pnpm --filter @hilbras/omnicode gen:vis-asset -- --check`):
-it builds as usual, compares the encoding against the committed module, and exits
-non-zero without writing when they differ. That is what `pnpm check:generated` runs,
-so a vis-web change that nobody re-encoded fails the guard instead of shipping a CLI
-whose web UI is an older build.
+it builds as usual, compares the encoding against the generated module, and exits
+non-zero without writing when they differ. That is what `pnpm check:generated` runs.
+The module is intentionally untracked; on a clean checkout the guard generates it
+once if it is missing, then performs the same freshness comparison.
+
+## Daemon-served chat web asset
+
+`dist-web/` is the untracked build output of `apps/omnicode-web` and is what
+`omnicode web` serves at `/` (via the server's `webAssetsDir`).
+`scripts/build-web-asset.mjs` is the owner: it runs
+`pnpm --filter @hilbras/omnicode-web run build` and copies
+`apps/omnicode-web/dist` into `dist-web/`. It is part of the package `prebuild`
+next to the vis asset, so `pnpm build:cli` produces both. The current app is a
+minimal Vue shell over `packages/app-*`; the full renderer port is owned by
+`docs/plans/web-app-and-electron-plan.md`. Do not add compatibility routes to
+`packages/server` for this UI.
 
 ## General Coding Requirements
 

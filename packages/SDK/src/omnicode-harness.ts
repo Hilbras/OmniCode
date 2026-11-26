@@ -1,6 +1,7 @@
 import type { Kaos } from '@hilbras/omnicode-kaos';
 
 import type { OmnicodeAuthFacade } from '#/auth';
+import { assertOmnicodeBuiltInsActivated } from '#/built-ins';
 import { ErrorCodes, OmnicodeError } from '#/errors';
 import type { ExperimentalFeatureState } from '#/flag';
 import type { ImageLimits } from '#/image';
@@ -108,6 +109,7 @@ export class OmnicodeHarness {
     private readonly rpc: SDKRpcClientBase,
     options: OmnicodeHarnessRuntimeOptions,
   ) {
+    assertOmnicodeBuiltInsActivated();
     this.identity = options.identity;
     this.uiMode = options.uiMode ?? DEFAULT_SESSION_STARTED_UI_MODE;
     this.homeDir = options.homeDir;

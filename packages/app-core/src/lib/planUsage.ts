@@ -28,6 +28,16 @@ export function shouldShowUpgrade(userLevel: number | undefined): boolean {
   return userLevel !== undefined && userLevel < MAX_USER_LEVEL;
 }
 
+/** Free-tier level caps: the legacy (v1) goods table and the v2 one. A
+    `goodsVersion` of 2 selects the newer table; absent/other values use v1. */
+export const FREE_USER_LEVEL = 10;
+export const FREE_USER_LEVEL_V2 = 15;
+
+/** True when the account's level sits at or below the free-tier cap. */
+export function isFreePlan(userLevel: number, goodsVersion?: number): boolean {
+  return userLevel <= (goodsVersion === 2 ? FREE_USER_LEVEL_V2 : FREE_USER_LEVEL);
+}
+
 /** Windowed rows get a localized "Nh limit"-style label; rows with only a
     server-supplied custom name pass through verbatim; anything else falls
     back to a generic label. */

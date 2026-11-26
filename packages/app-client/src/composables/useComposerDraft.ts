@@ -1,7 +1,15 @@
 // packages/app-client/src/composables/useComposerDraft.ts
 import { nextTick, ref, watch, type Ref } from 'vue';
-import { draftAttachmentsStorageKey, draftStorageKey, safeGetJson, safeGetString, safeRemove, safeSetJson, safeSetString } from '@hilbras/app-core/lib';
+import { draftAttachmentsStorageKey, draftSnapshotStorageKey, draftStorageKey, safeGetJson, safeGetString, safeRemove, safeSetJson, safeSetString } from '@hilbras/app-core/lib';
 import { noteAttachmentSeq, type AttachmentEntry } from '@hilbras/app-composer/attachmentMeta';
+import { isDraftEntryRecoverable } from '@hilbras/app-composer/features/attachment';
+import {
+  composerSnapshotDocument,
+  docToText,
+  parseComposerSnapshot,
+  withoutComposerSnapshotAttachments,
+  type ComposerDocumentSnapshot,
+} from '@hilbras/app-composer/model';
 import type { TextFieldLike } from '@hilbras/app-composer/editor';
 
 export interface ComposerDraftDeps {
@@ -34,8 +42,39 @@ export function useComposerDraft(deps: ComposerDraftDeps) {
   }
   function saveDraft(sid: string | undefined, value: string): void {
     const key = draftStorageKey(sid);
+    const snapshot = loadDraftSnapshot(sid);
+    if (snapshot !== null && docToText(composerSnapshotDocument(snapshot)) !== value) {
+      safeRemove(draftSnapshotStorageKey(sid));
+    }
     if (value) safeSetString(key, value);
     else safeRemove(key);
+  }
+
+  function loadDraftSnapshot(sid: string | undefined): ComposerDocumentSnapshot | null {
+    return parseComposerSnapshot(safeGetJson<unknown>(draftSnapshotStorageKey(sid)));
+  }
+
+  /** The persisted snapshot minus attachments this session can no longer
+   *  recover (upload interrupted, session mismatch) — the draft revives only
+   *  what it can actually resend. */
+  function loadRestorableDraftSnapshot(sid: string | undefined): ComposerDocumentSnapshot | null {
+    const snapshot = loadDraftSnapshot(sid);
+    if (snapshot === null) return null;
+    const lost = new Set(snapshot.attachments
+      .filter((entry) => entry.purpose !== 'browser-screenshot' && !isDraftEntryRecoverable(entry, sid))
+      .map((entry) => entry.attId));
+    return withoutComposerSnapshotAttachments(snapshot, lost);
+  }
+
+  function saveDraftSnapshot(sid: string | undefined, snapshot: ComposerDocumentSnapshot): void {
+    const wire = docToText(composerSnapshotDocument(snapshot));
+    if (wire.length === 0 && snapshot.attachmentOrder.length === 0) {
+      safeRemove(draftSnapshotStorageKey(sid));
+    } else {
+      safeSetJson(draftSnapshotStorageKey(sid), snapshot);
+    }
+    if (wire) safeSetString(draftStorageKey(sid), wire);
+    else safeRemove(draftStorageKey(sid));
   }
 
   // ---------------------------------------------------------------------
@@ -63,7 +102,7 @@ export function useComposerDraft(deps: ComposerDraftDeps) {
         typeof entry.attId !== 'string' ||
         typeof entry.key !== 'string' ||
         typeof entry.name !== 'string' ||
-        (entry.kind !== 'file' && entry.kind !== 'folder')
+        (entry.kind !== 'file' && entry.kind !== 'folder' && entry.kind !== 'image' && entry.kind !== 'video')
       ) {
         continue;
       }
@@ -144,5 +183,16 @@ export function useComposerDraft(deps: ComposerDraftDeps) {
     saveDraft(sessionId(), '');
   }
 
-  return { text, editorRef, loadForEdit, clearDraft, loadDraftAttachments, saveDraftAttachments, saveDraft };
+  return {
+    text,
+    editorRef,
+    loadForEdit,
+    clearDraft,
+    loadDraftAttachments,
+    saveDraftAttachments,
+    saveDraft,
+    loadDraftSnapshot,
+    loadRestorableDraftSnapshot,
+    saveDraftSnapshot,
+  };
 }

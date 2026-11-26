@@ -34,6 +34,7 @@ interface Fixture {
 function makeFixture(
   store: McpOAuthStore = createMemoryMcpOAuthStore(),
   options: {
+    readonly allowPrivateNetwork?: boolean;
     readonly authRequestTimeoutMs?: number;
     readonly shutdownDrainTimeoutMs?: number;
     readonly log?: Logger;
@@ -70,13 +71,22 @@ interface FakeAuthServer {
 }
 
 async function startFakeAuthServer(
-  options: { readonly rejectRefreshToken?: boolean; readonly refreshExpiresIn?: number } = {},
+  options: {
+    readonly rejectRefreshToken?: boolean;
+    readonly refreshExpiresIn?: number;
+    readonly tokenRedirect?: string;
+  } = {},
 ): Promise<FakeAuthServer> {
   const counts = { register: 0, exchange: 0, refresh: 0 };
   const registerScopes: Array<string | undefined> = [];
   const httpServer: HttpServer = createHttpServer((req, res) => {
     if (req.method !== 'POST' || (req.url !== '/token' && req.url !== '/register')) {
       res.writeHead(404).end();
+      return;
+    }
+    if (options.tokenRedirect !== undefined && req.url === '/token') {
+      res.writeHead(302, { location: options.tokenRedirect });
+      res.end();
       return;
     }
     let body = '';
@@ -127,6 +137,47 @@ async function startFakeAuthServer(
   );
   const port = (httpServer.address() as HttpAddress).port;
   return { url: `http://127.0.0.1:${port}`, counts, registerScopes };
+}
+
+interface ResourceMetadataServer {
+  readonly url: string;
+  readonly paths: string[];
+}
+
+async function startResourceMetadataServer(
+  authorizationServers: readonly string[],
+): Promise<ResourceMetadataServer> {
+  const paths: string[] = [];
+  const httpServer: HttpServer = createHttpServer((req, res) => {
+    const path = req.url ?? '';
+    paths.push(path);
+    if (path === '/.well-known/oauth-protected-resource') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          resource: `http://${req.headers.host ?? '127.0.0.1'}/mcp`,
+          authorization_servers: authorizationServers,
+        }),
+      );
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+  cleanups.push(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        httpServer.close((err) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve();
+        });
+      }),
+  );
+  const port = (httpServer.address() as HttpAddress).port;
+  return { url: `http://127.0.0.1:${port}`, paths };
 }
 
 async function startHangingServer(): Promise<{ readonly url: string; readonly counts: { requests: number } }> {
@@ -1434,5 +1485,171 @@ describe('McpOAuthService shutdown', () => {
     await fixture.scheduler.advanceBy(1_000);
 
     expect(warnings).toHaveLength(0);
+  });
+});
+
+interface BlockedPrivateFetch {
+  readonly attempts: string[];
+  restore(): void;
+}
+
+function blockPrivateFetch(): BlockedPrivateFetch {
+  const realFetch = globalThis.fetch;
+  const attempts: string[] = [];
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((async (
+    input: Parameters<typeof fetch>[0],
+    init?: Parameters<typeof fetch>[1],
+  ) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (
+      url.includes('169.254.169.254') ||
+      url.includes('10.0.0.5') ||
+      url.includes('192.168.1.10')
+    ) {
+      attempts.push(url);
+      throw new TypeError('private endpoint blocked by test');
+    }
+    return realFetch(input, init);
+  }) as typeof fetch);
+  return {
+    attempts,
+    restore: () => {
+      spy.mockRestore();
+    },
+  };
+}
+
+describe('McpOAuthService endpoint policy', () => {
+  it('refuses a private authorization server selected by resource metadata', async () => {
+    const metadata = await startResourceMetadataServer(['https://169.254.169.254']);
+    const fixture = makeFixture();
+    cleanups.push(() => fixture.service.dispose());
+    const blocked = blockPrivateFetch();
+    try {
+      await expect(
+        fixture.service.beginAuthorization('private-authz', `${metadata.url}/mcp`),
+      ).rejects.toThrow(/allowPrivateNetwork/);
+    } finally {
+      blocked.restore();
+    }
+    expect(blocked.attempts).toEqual([]);
+    expect(metadata.paths).toContain('/.well-known/oauth-protected-resource');
+  }, 15000);
+
+  it('refuses a private token endpoint supplied by authorization metadata', async () => {
+    const fixture = makeFixture();
+    cleanups.push(() => fixture.service.dispose());
+    const authServer = await startFakeAuthServer();
+    const state = authServerState(authServer.url);
+    const provider = await readyProvider(fixture);
+    await provider.saveDiscoveryState({
+      ...state.discovery,
+      resourceMetadata: { resource: SERVER_URL, authorization_servers: [authServer.url] },
+      authorizationServerMetadata: {
+        ...state.discovery.authorizationServerMetadata,
+        token_endpoint: 'https://169.254.169.254/token',
+      },
+    });
+    await provider.saveClientInformation(state.client);
+
+    const blocked = blockPrivateFetch();
+    try {
+      const flow = await fixture.service.beginAuthorization(SERVER_NAME, SERVER_URL);
+      const complete = flow.complete({ timeoutMs: 10_000 });
+      await deliverCallback(flow);
+      await expect(complete).rejects.toThrow(/allowPrivateNetwork/);
+    } finally {
+      blocked.restore();
+    }
+    expect(blocked.attempts).toEqual([]);
+  }, 15000);
+
+  it('refuses a token endpoint redirect to a private address', async () => {
+    const fixture = makeFixture();
+    cleanups.push(() => fixture.service.dispose());
+    const authServer = await startFakeAuthServer({
+      tokenRedirect: 'https://169.254.169.254/token',
+    });
+    const state = authServerState(authServer.url);
+    const provider = await readyProvider(fixture);
+    await provider.saveDiscoveryState({
+      ...state.discovery,
+      resourceMetadata: { resource: SERVER_URL, authorization_servers: [authServer.url] },
+    });
+    await provider.saveClientInformation(state.client);
+
+    const blocked = blockPrivateFetch();
+    try {
+      const flow = await fixture.service.beginAuthorization(SERVER_NAME, SERVER_URL);
+      const complete = flow.complete({ timeoutMs: 10_000 });
+      await deliverCallback(flow);
+      await expect(complete).rejects.toThrow(/different origin/);
+    } finally {
+      blocked.restore();
+    }
+    expect(blocked.attempts).toEqual([]);
+  }, 15000);
+
+  it('refuses to refresh against a private token endpoint', async () => {
+    const fixture = makeFixture();
+    cleanups.push(() => fixture.service.dispose());
+    const authServer = await startFakeAuthServer();
+    const state = authServerState(authServer.url);
+    const provider = await readyProvider(fixture);
+    await provider.saveDiscoveryState({
+      ...state.discovery,
+      resourceMetadata: { resource: SERVER_URL, authorization_servers: [authServer.url] },
+      authorizationServerMetadata: {
+        ...state.discovery.authorizationServerMetadata,
+        token_endpoint: 'https://169.254.169.254/token',
+      },
+    });
+    await provider.saveClientInformation(state.client);
+    await provider.saveTokens({
+      access_token: 'stale-access-token',
+      refresh_token: 'stale-refresh-token',
+      token_type: 'Bearer',
+      expires_in: 3600,
+    });
+
+    const blocked = blockPrivateFetch();
+    try {
+      await expect(fixture.service.refresh(SERVER_NAME, SERVER_URL)).rejects.toThrow(
+        /requires an interactive login/,
+      );
+    } finally {
+      blocked.restore();
+    }
+    expect(blocked.attempts).toEqual([]);
+  }, 15000);
+
+  it('propagates the service-level allowPrivateNetwork setting to providers', async () => {
+    const fixture = makeFixture(createMemoryMcpOAuthStore(), { allowPrivateNetwork: true });
+    cleanups.push(() => fixture.service.dispose());
+    const provider = fixture.service.getProvider(SERVER_NAME, SERVER_URL);
+    const base = vi.fn(async () => new Response('{}', { status: 200 }));
+
+    const response = await provider.createOAuthFetch(base as unknown as typeof fetch)(
+      'https://10.0.0.5/token',
+    );
+
+    expect(response.status).toBe(200);
+    expect(base).toHaveBeenCalledOnce();
+  });
+
+  it('honors a per-lookup allowPrivateNetwork override', async () => {
+    const fixture = makeFixture();
+    cleanups.push(() => fixture.service.dispose());
+    const provider = fixture.service.getProvider(SERVER_NAME, SERVER_URL, {
+      allowPrivateNetwork: true,
+    });
+    const base = vi.fn(async () => new Response('{}', { status: 200 }));
+
+    const response = await provider.createOAuthFetch(base as unknown as typeof fetch)(
+      'https://169.254.169.254/token',
+    );
+
+    expect(response.status).toBe(200);
+    expect(base).toHaveBeenCalledOnce();
   });
 });

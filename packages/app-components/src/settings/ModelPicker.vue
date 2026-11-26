@@ -3,7 +3,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { AppModel } from '@hilbras/app-core/api';
-import { useDialogFocus } from '@hilbras/app-components';
+import { useDialogFocus } from '../composables/useDialogFocus';
 import { formatTokens } from '@hilbras/app-core/lib';
 import { Dialog, Icon, IconButton, Input, Kbd, Spinner, Tooltip, useImeComposition } from '@hilbras/app-ui';
 import { useIsMobile } from '@hilbras/app-client/composables';

@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n';
 import type { TaskItem } from '@hilbras/app-core/client/types';
 import { Icon, IconButton, StatusDot } from '@hilbras/app-ui';
 import { ModelDisplayKey, SubagentEffortKey } from '@hilbras/app-client/contracts';
-import { formatDuration } from '@hilbras/app-components';
+import { formatDuration } from '../../chatTurnRendering';
 
 const props = defineProps<{ tasks: TaskItem[]; filter?: 'active' | 'running' | 'done' | 'all' }>();
 const EMPTY_KEYS = {

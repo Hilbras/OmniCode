@@ -48,8 +48,15 @@ management commands, prompts, permissions, or UI. Those live in `agent/mcp/`,
   `allowPrivateNetwork` is explicitly set.
 - `createMcpRedirectGuardFetch` refuses cross-origin redirects so credentials
   are not forwarded. Do not replace it with a plain `fetch`.
+- `createMcpOAuthFetchGuard` applies endpoint admission to every OAuth request
+  and redirect, including metadata-supplied authorization, registration, token,
+  refresh, and revocation URLs. `allowPrivateNetwork` is the only escape hatch;
+  it is threaded per server from configuration into the OAuth provider.
 - Stdio servers run through the host process/runtime seam; do not spawn by bare
   command name outside the trusted path, and pass argument arrays.
+- `StdioMcpClient` re-checks `executor` after schema validation and refuses
+  every non-`local` value with `not_implemented`. Keep that post-schema guard:
+  internal callers can construct a config object without running the zod schema.
 - Redact secrets from errors, logs, telemetry, and tool output. OAuth tokens and
   auth headers must never appear in `configView` or diagnostics.
 - URL admission and redirect protection are load-bearing; do not weaken them to

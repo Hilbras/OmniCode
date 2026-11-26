@@ -19,13 +19,13 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@hilbras/app-ui';
 import type { FilePreviewRequest, OpenMediaRequest, ToolCall } from '@hilbras/app-core/client/types';
-import { toolLabel } from '@hilbras/app-components';
+import { toolLabel } from '../../lib/toolMeta';
 import {
   answerFor,
   parseAskInput,
   parseAskOutput,
   resolveAnswer,
-} from '@hilbras/app-components';
+} from './askUserToolParse';
 import ToolDisclosure from './ToolDisclosure.vue';
 import OutputPanel from './OutputPanel.vue';
 

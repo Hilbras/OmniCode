@@ -34,6 +34,8 @@ export interface PersistSessionProfilePatch {
   permissionMode?: string;
   planMode?: boolean;
   swarmMode?: boolean;
+  towerMode?: boolean;
+  towerBase?: string;
   goalObjective?: string;
   goalControl?: 'pause' | 'resume' | 'cancel';
   thinking?: string;
@@ -289,7 +291,7 @@ export function useModelProviderState(
   );
 
   /** Load models (cached — call again to force refresh) */
-  async function loadModels(): Promise<void> {
+  async function loadModels(onError?: (error: unknown) => void): Promise<boolean> {
     try {
       store.setModels(await api.listModels());
       // Resolve the active session's level: its own daemon-reported level when
@@ -298,8 +300,11 @@ export function useModelProviderState(
       // over from another model can't outlive the catalog refresh that makes
       // it invalid.
       resolveActiveThinking();
+      return true;
     } catch (err) {
+      onError?.(err);
       pushOperationFailure('loadModels', err);
+      return false;
     }
   }
 
@@ -402,6 +407,37 @@ export function useModelProviderState(
     ackThinkingPending(rawState, sid, thinkingWriteToken);
     await refreshSessionStatus(sid);
     return true;
+  }
+
+  /** Switch a session's model by id, addressed explicitly (not the active
+   *  session). Used by paths that run after a session switch, where
+   *  `setModel` would target the wrong session. */
+  async function setSessionModel(sessionId: string, modelId: string): Promise<boolean> {
+    const sessionEntry = rawState.sessions.find((s) => s.id === sessionId);
+    if (sessionEntry === undefined) return false;
+    const targetModel = modelById(modelId);
+    const prevThinking = rawState.thinkingBySession[sessionId];
+    const isSwitch = (sessionEntry.model ?? '') !== (targetModel?.id ?? modelId);
+    const nextThinking = thinkingLevelForModelSwitch(targetModel, prevThinking, isSwitch, undefined);
+    updateSession(sessionId, (s) => ({ ...s, model: modelId }));
+    if (nextThinking !== undefined && nextThinking !== prevThinking) {
+      rawState.thinkingBySession = { ...rawState.thinkingBySession, [sessionId]: nextThinking };
+      markThinkingPending(rawState, sessionId);
+    }
+    return persistSessionProfile(
+      { model: modelId, thinking: nextThinking === prevThinking ? undefined : nextThinking },
+      sessionId,
+    );
+  }
+
+  /** Apply the draft model pick to the session a first prompt just created,
+   *  keeping the draft's own thinking level (it was persisted moments ago). */
+  function normalizeDraftSessionModel(sessionId: string, modelId: string): Promise<boolean> {
+    updateSession(sessionId, (s) => ({ ...s, model: modelId }));
+    return persistSessionProfile(
+      { model: modelId, thinking: rawState.thinkingBySession[sessionId] },
+      sessionId,
+    );
   }
 
   /**
@@ -795,6 +831,8 @@ export function useModelProviderState(
     loadModels,
     loadProviders,
     setModel,
+    setSessionModel,
+    normalizeDraftSessionModel,
     thinkingLevelForModelId,
     thinkingLevelForSessionId,
     resolveThinkingForPrompt,

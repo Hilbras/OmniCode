@@ -17,6 +17,34 @@ export default {
     selectNextSibling: { label: 'Next Item', desc: 'Select the next chat / workspace in the current tab' },
     send: { label: 'Send Message', desc: 'Send the composer input' },
     newline: { label: 'Newline', desc: 'Insert a newline in the composer' },
+    nextPanelTab: {
+      label: 'Next Panel Tab',
+      desc: 'Switch to the next panel tab',
+    },
+    previousPanelTab: {
+      label: 'Previous Panel Tab',
+      desc: 'Switch to the previous panel tab',
+    },
+    captureScreenshot: {
+      label: 'Screenshot',
+      desc: 'Capture a screen region with a comment from anywhere',
+    },
+    closeSessionView: {
+      label: 'Close Page',
+      desc: 'Close the current chat and go to the new-chat page; press again there to close the window',
+    },
+    toggleRightPanel: {
+      label: 'Toggle Right Panel',
+      desc: 'Show or hide the right panel',
+    },
+    openDiffTab: {
+      label: 'Open Changes',
+      desc: 'Open or activate the project changes tab',
+    },
+    toggleFilesPanel: {
+      label: 'File Tree',
+      desc: 'Open or activate the file tree tab; hide the right panel if already active',
+    },
   },
   searchPlaceholder: 'Search shortcuts',
   unassigned: 'Unassigned',
@@ -33,4 +61,19 @@ export default {
   reservedFind: 'Reserved for transcript find (Ctrl/Cmd+F)',
   conflict: 'Already used by “{action}”',
   customBadge: 'Custom',
+  channelDisabled: 'This build does not enable the system-wide screenshot shortcut',
+  keys: {
+    shift: 'Shift',
+    command: 'Command',
+    option: 'Option',
+    control: 'Control',
+    enter: 'Enter',
+    backspace: 'Backspace',
+    tab: 'Tab',
+    plus: 'Plus',
+    arrowUp: 'Up arrow',
+    arrowDown: 'Down arrow',
+    arrowLeft: 'Left arrow',
+    arrowRight: 'Right arrow',
+  },
 };

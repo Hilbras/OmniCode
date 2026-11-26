@@ -1,37 +1,8 @@
-import type { AttachmentKind } from './text';
+import type { AttachmentKind } from './model/wireCodec';
 
-export interface AttachmentEntry {
-  attId: string;
-  /** Dedup identity: file://<normalized absolute path> for path-backed
-   *  entries (a folder's ends with '/'), blob:<attId> for pasted bytes. */
-  key: string;
-  kind: AttachmentKind;
-  name: string;
-  size?: number;
-  /** The file's MIME (File.type at pill insert, the server's mediaType once
-   *  the upload lands) — echoed into the submit payload's file part. Files
-   *  only; folders carry no media type. */
-  mediaType?: string;
-  /** File.lastModified at pill insert (ms epoch) — the version marker for
-   *  the path-reuse check: re-dropping the same path with a different size
-   *  or mtime means the bytes on disk CHANGED, and the entry must re-upload
-   *  instead of silently sending its old fileId. Files only. */
-  lastModified?: number;
-  /** Add-order stamp from the window-global counter (nextAttachmentSeq) —
-   *  the submit payload's file/media interleave key: the payload must
-   *  reflect the user's add order across the two families (file pills and
-   *  media chips), while file-file relative order stays the wire's 1..N
-   *  index contract. */
-  seq?: number;
-  /** The real absolute path — path-backed entries only. */
-  path?: string;
-  /** How many attachment nodes in the doc carry this attId. Owned by the
-   *  reconcile pass — meta commands never set it. */
-  refCount: number;
-  uploading: boolean;
-  fileId?: string;
-  error?: string;
-}
+/** Re-exported so this module publishes the same entry shape as
+ *  features/attachment (one definition, video included). */
+export type { AttachmentEntry } from './features/attachment/entry';
 
 let attachmentSeqCounter = 0;
 

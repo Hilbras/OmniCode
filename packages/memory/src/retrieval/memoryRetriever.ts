@@ -1,6 +1,6 @@
 import { MemoryError, MemoryErrors } from '#/contracts/errors';
 import type { MemorySearchQuery, RetrievalResult } from '#/contracts/memoryContract';
-import type { MemoryRecord, MemorySensitivity } from '#/contracts/memoryTypes';
+import type { MemoryRecord } from '#/contracts/memoryTypes';
 import { MEMORY_SCOPE_TIERS, parseMemoryRecord, SENSITIVITY_RANK, TRUST_RANK } from '#/contracts/memoryTypes';
 import {
   type BudgetConstraint,
@@ -15,7 +15,6 @@ import {
 import {
   pointerIds,
   recordKey,
-  relationPrefixFor,
   reverseRelationPrefixFor,
   scopePrefix,
 } from '#/storage/memoryKeys';

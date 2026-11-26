@@ -77,4 +77,5 @@ export default {
   fork: '分叉会话',
   export: '导出',
   moreActions: '更多操作',
+  delete: '删除',
 } as const;

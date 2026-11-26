@@ -46,6 +46,7 @@ export interface TerminalOutputMessage {
 
 export interface TerminalExitMessage {
   type: 'terminal_exit';
+  seq: number;
   session_id: string;
   terminal_id: string;
   timestamp: string;
@@ -65,6 +66,18 @@ export interface TerminalAttachSink {
 
 export interface TerminalAttachOptions {
   readonly sinceSeq?: number;
+}
+
+export interface TerminalReplayGap {
+  readonly oldest_seq: number;
+  readonly current_seq: number;
+}
+
+export interface TerminalAttachResult {
+  readonly replayed: number;
+  readonly oldest_seq: number;
+  readonly current_seq: number;
+  readonly gap?: TerminalReplayGap;
 }
 
 export interface TerminalSpawnOptions {

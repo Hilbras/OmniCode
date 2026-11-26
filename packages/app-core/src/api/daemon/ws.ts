@@ -5,6 +5,7 @@
 
 import { noopTracer } from '../../contracts';
 import type { CredentialStore, Tracer } from '../../contracts';
+import type { TerminalReplayGap } from '../types';
 import {
   transcriptOpsEventSchema,
   transcriptResetEventSchema,
@@ -56,6 +57,11 @@ export interface DaemonEventSocketHandlers {
   onError(code: number, msg: string, fatal: boolean): void;
   onTerminalOutput?(sessionId: string, terminalId: string, data: string, seq: number): void;
   onTerminalExit?(sessionId: string, terminalId: string, exitCode: number | null): void;
+  onTerminalReplayGap?(
+    sessionId: string,
+    terminalId: string,
+    gap: TerminalReplayGap,
+  ): void;
   onTranscriptReset?(
     sessionId: string,
     agentId: string,
@@ -122,6 +128,7 @@ export class DaemonEventSocket {
   /** subscriptions queued while not yet connected */
   private readonly pendingSubscriptions: PendingSubscription[] = [];
   private readonly terminalAttachments = new Map<string, TerminalAttachment>();
+  private readonly pendingTerminalAttaches = new Map<string, string>();
 
   private msgSeq = 0;
   private clientHelloId: string | null = null;
@@ -376,6 +383,7 @@ export class DaemonEventSocket {
   close(): void {
     this.closed = true;
     this.connected = false;
+    this.pendingTerminalAttaches.clear();
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -540,12 +548,23 @@ export class DaemonEventSocket {
         break;
       }
 
-      case 'ack':
+      case 'ack': {
+        const terminalKeyPending = this.pendingTerminalAttaches.get(frame.id);
+        if (terminalKeyPending !== undefined) {
+          this.pendingTerminalAttaches.delete(frame.id);
+          if (frame.code === 0) {
+            this.handleTerminalAttachAck(terminalKeyPending, frame.payload);
+          } else {
+            this.opts.handlers.onError?.(frame.code, frame.msg, false);
+          }
+          break;
+        }
         if (frame.id === this.clientHelloId) {
           this.clientHelloId = null;
           if (frame.code === 0) this.opts.handlers.onReplayComplete?.();
         }
         break;
+      }
 
       case 'terminal_output': {
         const sessionId = frame.session_id as string;
@@ -567,6 +586,15 @@ export class DaemonEventSocket {
       case 'terminal_exit': {
         const sessionId = frame.session_id as string;
         const terminalId = frame.terminal_id as string;
+        const seq = typeof frame.seq === 'number' ? frame.seq : undefined;
+        const key = terminalKey(sessionId, terminalId);
+        const existing = this.terminalAttachments.get(key);
+        if (existing !== undefined && seq !== undefined) {
+          this.terminalAttachments.set(key, {
+            ...existing,
+            lastSeq: Math.max(existing.lastSeq, seq),
+          });
+        }
         const rawExitCode = frame.payload?.exit_code;
         const exitCode = typeof rawExitCode === 'number' ? rawExitCode : null;
         this.opts.handlers.onTerminalExit?.(sessionId, terminalId, exitCode);
@@ -629,6 +657,7 @@ export class DaemonEventSocket {
   private onServerHello(): void {
     this.connected = true;
     this.reconnectAttempts = 0;
+    this.pendingTerminalAttaches.clear();
     this.opts.handlers.onConnectionState(true);
 
     // Build the initial subscription list from current subscriptions + pending
@@ -724,10 +753,39 @@ export class DaemonEventSocket {
     });
   }
 
+  private handleTerminalAttachAck(key: string, payload: unknown): void {
+    const attachment = this.terminalAttachments.get(key);
+    const record =
+      typeof payload === 'object' && payload !== null
+        ? (payload as Record<string, unknown>)
+        : undefined;
+    if (record === undefined) return;
+    const currentSeq =
+      typeof record['current_seq'] === 'number' ? record['current_seq'] : undefined;
+    if (attachment !== undefined && currentSeq !== undefined) {
+      this.terminalAttachments.set(key, {
+        ...attachment,
+        lastSeq: Math.max(attachment.lastSeq, currentSeq),
+      });
+    }
+    const rawGap = record['gap'];
+    if (attachment === undefined || typeof rawGap !== 'object' || rawGap === null) return;
+    const gap = rawGap as Record<string, unknown>;
+    const oldestSeq = gap['oldest_seq'];
+    const gapCurrentSeq = gap['current_seq'];
+    if (typeof oldestSeq !== 'number' || typeof gapCurrentSeq !== 'number') return;
+    this.opts.handlers.onTerminalReplayGap?.(attachment.sessionId, attachment.terminalId, {
+      oldestSeq,
+      currentSeq: gapCurrentSeq,
+    });
+  }
+
   private sendTerminalAttach(sessionId: string, terminalId: string, sinceSeq: number): void {
+    const id = this.nextId();
+    this.pendingTerminalAttaches.set(id, terminalKey(sessionId, terminalId));
     this.send({
       type: 'terminal_attach',
-      id: this.nextId(),
+      id,
       payload: {
         session_id: sessionId,
         terminal_id: terminalId,

@@ -1,10 +1,15 @@
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { type WriteInput, WriteInputSchema } from '@hilbras/omnicode-tools/os/write/write';
 import { WriteTool } from '@hilbras/omnicode-tools/os/write/writeTool';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { IAgentRuntimeService } from '@hilbras/omnicode-engine/agent/runtimeBinding/agentRuntime';
 import type { IHostEnvironment } from '@hilbras/omnicode-engine/os/interface/hostEnvironment';
 import type { HostFileStat, IHostFileSystem } from '@hilbras/omnicode-engine/os/interface/hostFileSystem';
+import { HostFileSystem } from '@hilbras/omnicode-engine/os/backends/node-local/hostFsService';
 import { FakeRuntime } from '@hilbras/omnicode-engine/runtime/fakeRuntime';
 import { PathSecurityError } from '@hilbras/omnicode-engine/tool/path-access';
 import type {
@@ -96,6 +101,16 @@ function isPromiseLike(
   return typeof (value as Promise<ToolExecution>).then === 'function';
 }
 
+async function executeResolved(execution: ToolExecution): Promise<ExecutableToolResult> {
+  if (execution.isError === true) return execution;
+  const ctx: ExecutableToolContext = {
+    turnId: 0,
+    toolCallId: 'call_write',
+    signal,
+  };
+  return execution.execute(ctx);
+}
+
 async function execute(tool: WriteTool, args: WriteInput): Promise<ExecutableToolResult> {
   let execution: ToolExecution;
   try {
@@ -110,13 +125,25 @@ async function execute(tool: WriteTool, args: WriteInput): Promise<ExecutableToo
           }`;
     return { isError: true, output };
   }
-  if (execution.isError === true) return execution;
-  const ctx: ExecutableToolContext = {
-    turnId: 0,
-    toolCallId: 'call_write',
-    signal,
+  return executeResolved(execution);
+}
+
+function makeToolWithFileSystem(fs: IHostFileSystem, workspace = PERMISSIVE_WORKSPACE): WriteTool {
+  const backend = Object.assign(
+    new FakeRuntime(
+      { workspaceId: 'workspace', runtimeId: 'local', generation: 'test' },
+      { capabilities: ['fs'] },
+    ),
+    { fs, environment: createTestEnv() },
+  );
+  const runtime: IAgentRuntimeService = {
+    _serviceBrand: undefined,
+    onDidChange: () => ({ dispose: () => {} }),
+    isAvailable: () => true,
+    inspect: () => backend,
+    acquire: () => ({ runtime: backend, track: (resource) => resource, dispose: () => {} }),
   };
-  return execution.execute(ctx);
+  return new WriteTool(runtime, workspace);
 }
 
 describe('WriteTool', () => {
@@ -410,5 +437,74 @@ describe('WriteTool', () => {
 
     expect(result.isError).toBeFalsy();
     expect(writeText).toHaveBeenCalledWith('/workspace-sneaky/file.txt', 'content');
+  });
+
+  describe.runIf(process.platform === 'linux')('approval-to-open symlink swaps', () => {
+    const fixtures: string[] = [];
+
+    afterEach(async () => {
+      await Promise.all(fixtures.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+    });
+
+    async function fixture(): Promise<{
+      root: string;
+      workspace: string;
+      outsideFile: string;
+      tool: WriteTool;
+    }> {
+      const root = await mkdtemp(join(tmpdir(), 'omnicode-write-race-'));
+      fixtures.push(root);
+      const workspace = join(root, 'workspace');
+      const outsideFile = join(root, 'outside.txt');
+      await mkdir(workspace);
+      await writeFile(outsideFile, 'outside', 'utf8');
+      return {
+        root,
+        workspace,
+        outsideFile,
+        tool: makeToolWithFileSystem(new HostFileSystem(), stubWorkspaceContext(workspace)),
+      };
+    }
+
+    it.each(['overwrite', 'append'] as const)(
+      'refuses a final-component symlink swap before %s',
+      async (mode) => {
+        const { workspace, outsideFile, tool } = await fixture();
+        const target = join(workspace, 'target.txt');
+        await writeFile(target, 'inside', 'utf8');
+        const execution = tool.resolveExecution({ path: 'target.txt', content: 'payload', mode });
+        if (execution.isError === true) throw new TypeError('expected runnable execution');
+
+        await rm(target);
+        await symlink(outsideFile, target);
+        const result = await executeResolved(execution);
+
+        expect(await readFile(outsideFile, 'utf8')).toBe('outside');
+        expect(result.isError).toBe(true);
+      },
+    );
+
+    it.each(['overwrite', 'append'] as const)(
+      'refuses a parent-directory symlink swap before %s',
+      async (mode) => {
+        const { root, workspace, outsideFile, tool } = await fixture();
+        const parent = join(workspace, 'parent');
+        const outsideDir = join(root, 'outside-dir');
+        const outsideTarget = join(outsideDir, 'target.txt');
+        await mkdir(parent);
+        await mkdir(outsideDir);
+        await writeFile(join(parent, 'target.txt'), 'inside', 'utf8');
+        await writeFile(outsideTarget, 'outside', 'utf8');
+        const execution = tool.resolveExecution({ path: 'parent/target.txt', content: 'payload', mode });
+        if (execution.isError === true) throw new TypeError('expected runnable execution');
+
+        await rename(parent, join(workspace, 'held-parent'));
+        await symlink(outsideDir, parent);
+        const result = await executeResolved(execution);
+
+        expect(await readFile(outsideTarget, 'utf8')).toBe('outside');
+        expect(result.isError).toBe(true);
+      },
+    );
   });
 });

@@ -7,6 +7,7 @@
 // source of truth.
 
 import type { WorkspaceSortMode } from './workspaceOrder';
+import { workspaceRootKey } from './rootKey';
 
 export const STORAGE_KEYS = {
   // useOmnicodeWebClient
@@ -76,6 +77,29 @@ export const STORAGE_KEYS = {
   notifyOnQuestion: 'omnicode-web.notify-on-question',
   notifyOnApproval: 'omnicode-web.notify-on-approval',
   soundOnComplete: 'omnicode-web.sound-on-complete',
+  // Permission mode lifecycle: explicit choice, sticky timestamp, and the
+  // daemon default last folded from /status (stores/permissions.ts).
+  permissionExplicit: 'omnicode-web.permission-explicit',
+  permissionStickyAt: 'omnicode-web.permission-sticky-at',
+  permissionDaemonDefault: 'omnicode-web.permission-daemon-default',
+  permissionBySession: 'omnicode-web.permission-by-session',
+  towerMode: 'omnicode-web.tower-mode',
+  // Font preferences (family/size per target) — lib/fontMetadata + useFontPrefs.
+  fontPrefs: 'omnicode-web.fonts',
+  // Sidebar session-list state.
+  manualUnread: 'omnicode-web.manual-unread',
+  hiddenWorkspaceIds: 'omnicode-web.hidden-workspace-ids',
+  pinnedWorkspaces: 'omnicode-web.pinned-workspaces',
+  pinnedOrder: 'omnicode-web.pinned-order',
+  sessionsSectionCollapsed: 'omnicode-web.sessions-section-collapsed',
+  pinnedSessionDisplayMode: 'omnicode-web.pinned-session-display-mode',
+  workspaceNameOverridesById: 'omnicode-web.workspace-name-overrides-by-id',
+  // Conversation view preferences.
+  diffViewMode: 'omnicode-web.diff-view-mode',
+  sessionInfoPanel: 'omnicode-web.session-info-panel',
+  contextInspector: 'omnicode-web.context-inspector',
+  browserTabTitle: 'omnicode-web.browser-tab-title',
+  sessionMentions: 'omnicode-web.session-mentions',
 } as const;
 
 /** The scope token every no-session ("landing page") draft key shares —
@@ -330,4 +354,242 @@ export function loadWorkspaceNameOverrides(): Record<string, string> {
 
 export function saveWorkspaceNameOverrides(overrides: Record<string, string>): void {
   safeSetJson(STORAGE_KEYS.workspaceNameOverrides, overrides);
+}
+
+// ---------------------------------------------------------------------------
+// Composer draft scope
+// ---------------------------------------------------------------------------
+
+/** Scope token for a composer draft: the session id, or the shared no-session
+ *  scope for the landing page. */
+export function composerSessionScope(sid: string | undefined): string {
+  return sid && sid.length > 0 ? sid : NEW_SESSION_SCOPE;
+}
+
+/** Per-session composer snapshot key (rich editor document; see app-composer). */
+export function draftSnapshotStorageKey(sid: string | undefined): string {
+  return `omnicode-web.draft-snapshot.${composerSessionScope(sid)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar section + view preferences
+// ---------------------------------------------------------------------------
+
+export function loadSessionsSectionCollapsed(): boolean {
+  return safeGetJson<boolean>(STORAGE_KEYS.sessionsSectionCollapsed) === true;
+}
+
+export function saveSessionsSectionCollapsed(collapsed: boolean): void {
+  safeSetJson(STORAGE_KEYS.sessionsSectionCollapsed, collapsed);
+}
+
+export type PinnedSessionDisplayMode = 'compact' | 'workspace';
+
+export function loadPinnedSessionDisplayMode(): PinnedSessionDisplayMode {
+  return safeGetString(STORAGE_KEYS.pinnedSessionDisplayMode) === 'workspace' ? 'workspace' : 'compact';
+}
+
+export function savePinnedSessionDisplayMode(mode: PinnedSessionDisplayMode): void {
+  safeSetString(STORAGE_KEYS.pinnedSessionDisplayMode, mode);
+}
+
+export type DiffViewMode = 'list' | 'tree';
+
+export function loadDiffViewMode(): DiffViewMode {
+  return safeGetString(STORAGE_KEYS.diffViewMode) === 'tree' ? 'tree' : 'list';
+}
+
+export function saveDiffViewMode(mode: DiffViewMode): void {
+  safeSetString(STORAGE_KEYS.diffViewMode, mode);
+}
+
+export function loadSessionInfoPanelEnabled(): boolean {
+  return safeGetJson<boolean>(STORAGE_KEYS.sessionInfoPanel) !== false;
+}
+
+export function saveSessionInfoPanelEnabled(enabled: boolean): void {
+  safeSetJson(STORAGE_KEYS.sessionInfoPanel, enabled);
+}
+
+// ---------------------------------------------------------------------------
+// Browser tab title composition
+// ---------------------------------------------------------------------------
+
+export type BrowserTabTitleToken = 'workspace' | 'session';
+
+export interface BrowserTabTitleSegment {
+  id: BrowserTabTitleToken;
+  enabled: boolean;
+}
+
+export type BrowserTabTitleMode =
+  | 'workspace-session'
+  | 'session-workspace'
+  | 'workspace'
+  | 'session'
+  | 'none';
+
+export const DEFAULT_BROWSER_TAB_TITLE_SEGMENTS: readonly BrowserTabTitleSegment[] = [
+  { id: 'workspace', enabled: true },
+  { id: 'session', enabled: true },
+];
+
+function normalizeBrowserTabTitleSegments(parsed: unknown): BrowserTabTitleSegment[] {
+  if (!Array.isArray(parsed)) return DEFAULT_BROWSER_TAB_TITLE_SEGMENTS.map((s) => ({ ...s }));
+  const seen = new Set<BrowserTabTitleToken>();
+  const out: BrowserTabTitleSegment[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const id = (item as { id?: unknown }).id;
+    const enabled = (item as { enabled?: unknown }).enabled;
+    if ((id === 'workspace' || id === 'session') && !seen.has(id) && typeof enabled === 'boolean') {
+      seen.add(id);
+      out.push({ id, enabled });
+    }
+  }
+  for (const def of DEFAULT_BROWSER_TAB_TITLE_SEGMENTS) {
+    if (!seen.has(def.id)) out.push({ ...def });
+  }
+  return out;
+}
+
+export function parseBrowserTabTitleSegments(raw: string | null): BrowserTabTitleSegment[] {
+  if (!raw) return DEFAULT_BROWSER_TAB_TITLE_SEGMENTS.map((s) => ({ ...s }));
+  try {
+    return normalizeBrowserTabTitleSegments(JSON.parse(raw));
+  } catch {
+    return DEFAULT_BROWSER_TAB_TITLE_SEGMENTS.map((s) => ({ ...s }));
+  }
+}
+
+export function loadBrowserTabTitleSegments(): BrowserTabTitleSegment[] {
+  return normalizeBrowserTabTitleSegments(safeGetJson<unknown>(STORAGE_KEYS.browserTabTitle));
+}
+
+export function saveBrowserTabTitleSegments(segments: readonly BrowserTabTitleSegment[]): void {
+  safeSetJson(STORAGE_KEYS.browserTabTitle, normalizeBrowserTabTitleSegments(segments));
+}
+
+export function formatBrowserTabTitleMode(
+  segments: readonly BrowserTabTitleSegment[],
+): BrowserTabTitleMode {
+  const enabled = segments.filter((s) => s.enabled).map((s) => s.id);
+  if (enabled.length === 2) {
+    return enabled[0] === 'session' ? 'session-workspace' : 'workspace-session';
+  }
+  if (enabled.length === 1) {
+    return enabled[0] === 'session' ? 'session' : 'workspace';
+  }
+  return 'none';
+}
+
+// ---------------------------------------------------------------------------
+// Workspace selection / pinning (id-keyed; complements the root-keyed
+// `workspaceNameOverrides` above)
+// ---------------------------------------------------------------------------
+
+export function loadActiveWorkspace(): string | null {
+  return safeGetString(STORAGE_KEYS.activeWorkspace);
+}
+
+export function saveActiveWorkspace(id: string): void {
+  safeSetString(STORAGE_KEYS.activeWorkspace, id);
+}
+
+export function loadHiddenWorkspaceIds(): string[] {
+  const parsed = safeGetJson<unknown>(STORAGE_KEYS.hiddenWorkspaceIds);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((id): id is string => typeof id === 'string');
+}
+
+export function saveHiddenWorkspaceIds(ids: readonly string[]): void {
+  safeSetJson(STORAGE_KEYS.hiddenWorkspaceIds, ids);
+}
+
+export function loadPinnedWorkspaces(): string[] {
+  const parsed = safeGetJson<unknown>(STORAGE_KEYS.pinnedWorkspaces);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((id): id is string => typeof id === 'string');
+}
+
+export function savePinnedWorkspaces(ids: Iterable<string>): void {
+  safeSetJson(STORAGE_KEYS.pinnedWorkspaces, Array.from(ids));
+}
+
+export function loadPinnedOrder(): string[] {
+  const parsed = safeGetJson<unknown>(STORAGE_KEYS.pinnedOrder);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (key): key is string =>
+      typeof key === 'string' && (key.startsWith('ws:') || key.startsWith('session:')),
+  );
+}
+
+export function savePinnedOrder(keys: Iterable<string>): void {
+  safeSetJson(STORAGE_KEYS.pinnedOrder, Array.from(keys));
+}
+
+export function loadWorkspaceNameOverridesById(): Record<string, string> {
+  const parsed = safeGetJson<unknown>(STORAGE_KEYS.workspaceNameOverridesById);
+  if (!parsed || typeof parsed !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [id, name] of Object.entries(parsed as Record<string, unknown>)) {
+    if (typeof name === 'string') out[id] = name;
+  }
+  return out;
+}
+
+export function saveWorkspaceNameOverridesById(overrides: Record<string, string>): void {
+  safeSetJson(STORAGE_KEYS.workspaceNameOverridesById, overrides);
+}
+
+export interface WorkspaceLocalOverridesMigration {
+  hiddenWorkspaceIds: string[];
+  nameOverrides: Record<string, string>;
+}
+
+/** Fold the legacy root-keyed hidden/name overrides onto workspace ids once the
+    daemon has listed the workspaces, so a rename or hide survives the switch to
+    id-keyed storage. Returns null when there was nothing legacy to migrate. */
+export function migrateWorkspaceLocalOverrides(
+  workspaces: readonly { id: string; root: string }[],
+): WorkspaceLocalOverridesMigration | null {
+  const legacyHidden = safeGetJson<unknown>(STORAGE_KEYS.hiddenWorkspaces);
+  const legacyOverrides = safeGetJson<unknown>(STORAGE_KEYS.workspaceNameOverrides);
+  if (legacyHidden === null && legacyOverrides === null) return null;
+  const idByRootKey = new Map<string, string>();
+  for (const w of workspaces) {
+    const key = workspaceRootKey(w.root);
+    if (!idByRootKey.has(key)) idByRootKey.set(key, w.id);
+  }
+  let hidden = loadHiddenWorkspaceIds();
+  if (legacyHidden !== null) {
+    if (Array.isArray(legacyHidden)) {
+      const mapped = legacyHidden
+        .filter((root): root is string => typeof root === 'string')
+        .map((root) => idByRootKey.get(workspaceRootKey(root)))
+        .filter((id): id is string => id !== undefined);
+      if (mapped.length > 0) hidden = [...new Set([...hidden, ...mapped])];
+    }
+    safeRemove(STORAGE_KEYS.hiddenWorkspaces);
+    saveHiddenWorkspaceIds(hidden);
+  }
+  let overrides = loadWorkspaceNameOverridesById();
+  if (legacyOverrides !== null) {
+    if (typeof legacyOverrides === 'object' && !Array.isArray(legacyOverrides)) {
+      let changed = false;
+      const next = { ...overrides };
+      for (const [root, name] of Object.entries(legacyOverrides as Record<string, unknown>)) {
+        if (typeof name !== 'string') continue;
+        const id = idByRootKey.get(workspaceRootKey(root));
+        if (id === undefined) continue;
+        next[id] = name;
+        changed = true;
+      }
+      if (changed) overrides = next;
+    }
+    safeRemove(STORAGE_KEYS.workspaceNameOverrides);
+    saveWorkspaceNameOverridesById(overrides);
+  }
+  return { hiddenWorkspaceIds: hidden, nameOverrides: overrides };
 }

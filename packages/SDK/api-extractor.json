@@ -11,6 +11,7 @@
     "undici",
     "@modelcontextprotocol/sdk"
   ],
+  "newlineKind": "lf",
   "compiler": {
     "tsconfigFilePath": "<projectFolder>/tsconfig.api-extractor.json",
     "skipLibCheck": true

@@ -6,8 +6,8 @@ import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
 
 import { IAgentMemoryContextService } from '#/context/agentMemoryContextService';
 import { IMemoryService } from '#/contracts/memoryContract';
-import type { MemoryCategory, MemoryScope, MemoryTier } from '#/contracts/memoryTypes';
-import { MEMORY_CATEGORIES, MEMORY_SCOPE_TIERS, MEMORY_TIERS } from '#/contracts/memoryTypes';
+import type { MemoryCategory, MemoryTier } from '#/contracts/memoryTypes';
+import { MEMORY_CATEGORIES, MEMORY_TIERS } from '#/contracts/memoryTypes';
 
 export const MEMORY_MANAGE_TOOL_NAME = 'memory_manage';
 

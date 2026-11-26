@@ -2,9 +2,14 @@ import { computed, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AppSession } from '@hilbras/app-core/api';
+import { DaemonApiError } from '@hilbras/app-core/api';
 import { resetOmnicodeClientDeps, setOmnicodeClientDeps } from '../src/client/deps';
+import { createSessionSelection } from '../src/client/sessionSelection';
 import { useWorkspaceState } from '../src/client/useWorkspaceState';
 import { noopProductTracker, setProductTracker } from '../src/contracts';
+import { sessionListStore } from '../src/stores/sessionList';
+import { sessionsStore } from '../src/stores/sessions';
+import { warningsStore } from '../src/stores/warnings';
 
 const getOmnicodeWebApiMock = vi.fn();
 const trackMock = vi.fn();
@@ -145,5 +150,87 @@ describe('session selection source', () => {
       kind: 'resumed',
       source: 'notification',
     });
+  });
+});
+
+describe('session selection failures', () => {
+  function createSelection() {
+    const setSessionLoading = vi.fn();
+    const writeSessionUrl = vi.fn();
+    const selection = createSessionSelection({
+      modelProvider: { skillsBySession: ref({}), loadSkillsForSession: vi.fn() } as never,
+      hasLoadedMessages: () => true,
+      markSessionStatusSettled: vi.fn(),
+      appendSession: (item: AppSession) => sessionsStore().appendSession(item),
+      setActiveSessionId: (id: string | undefined) => sessionsStore().setActiveSessionId(id),
+      writeSessionUrl,
+      setMainView: vi.fn(),
+      setSessionLoading,
+    });
+    return { selection, setSessionLoading, writeSessionUrl };
+  }
+
+  function mockApiWith(getSession: (sessionId: string) => Promise<AppSession>): void {
+    getOmnicodeWebApiMock.mockReturnValue({
+      getSession,
+      getGitStatus: vi.fn().mockRejectedValue(new Error('not needed')),
+      getSessionWarnings: vi.fn().mockResolvedValue([]),
+    });
+  }
+
+  beforeEach(() => {
+    getOmnicodeWebApiMock.mockReset();
+    setOmnicodeClientDeps({ api: () => getOmnicodeWebApiMock(), t: (key) => key });
+    sessionsStore().setSessions([]);
+    sessionsStore().setActiveSessionId(undefined);
+    sessionListStore().resetSessionList();
+    warningsStore().resetWarnings();
+  });
+
+  afterEach(() => {
+    resetOmnicodeClientDeps();
+    warningsStore().resetWarnings();
+  });
+
+  it('surfaces a deleted session as a visible warning and a URL fallback', async () => {
+    mockApiWith(() =>
+      Promise.reject(new DaemonApiError({ code: 40401, msg: 'not found', requestId: 'req-404' })),
+    );
+    const { selection, setSessionLoading, writeSessionUrl } = createSelection();
+
+    const outcome = await selection.selectSession('deleted-session', { urlMode: 'replace' });
+
+    expect(outcome).toEqual({ status: 'not-found' });
+    expect(warningsStore().warnings).toHaveLength(1);
+    expect(warningsStore().warnings[0]?.title).toBe('warnings.sessionUnavailableTitle');
+    expect(setSessionLoading).toHaveBeenCalledWith(false);
+    expect(writeSessionUrl).toHaveBeenCalledWith(undefined, 'replace');
+    expect(sessionsStore().activeSessionId).toBeUndefined();
+  });
+
+  it('surfaces an offline fetch as a visible warning instead of an ignored click', async () => {
+    mockApiWith(() => Promise.reject(new Error('network down')));
+    const { selection } = createSelection();
+
+    const outcome = await selection.selectSession('offline-session');
+
+    expect(outcome).toEqual({ status: 'error' });
+    expect(warningsStore().warnings).toHaveLength(1);
+    expect(warningsStore().warnings[0]?.title).toBe('warnings.sessionUnavailableTitle');
+    expect(sessionsStore().activeSessionId).toBeUndefined();
+  });
+
+  it('falls back to an existing session when the requested one is gone', async () => {
+    mockApiWith(() =>
+      Promise.reject(new DaemonApiError({ code: 40401, msg: 'not found', requestId: 'req-404' })),
+    );
+    sessionsStore().setSessions([session('fallback-session')]);
+    const { selection, writeSessionUrl } = createSelection();
+
+    const outcome = await selection.selectSession('deleted-session', { urlMode: 'replace' });
+
+    expect(outcome).toEqual({ status: 'selected' });
+    expect(sessionsStore().activeSessionId).toBe('fallback-session');
+    expect(writeSessionUrl).toHaveBeenCalledWith('fallback-session', 'replace');
   });
 });

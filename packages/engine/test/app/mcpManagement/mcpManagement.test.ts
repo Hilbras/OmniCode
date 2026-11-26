@@ -1346,7 +1346,33 @@ describe('McpManagementService', () => {
         { cwd: project },
       );
 
-      expect(begin).toHaveBeenCalledWith('oauthable', 'https://project.example.test/mcp');
+      expect(begin).toHaveBeenCalledWith('oauthable', 'https://project.example.test/mcp', {
+        allowPrivateNetwork: undefined,
+      });
+      if (result.status === 'authorization-required') {
+        await management.cancelServerAuth({ flowId: result.flowId });
+      }
+    });
+
+    it('forwards allowPrivateNetwork from the server config into the OAuth flow', async () => {
+      await management.addServer({
+        name: 'private-oauth',
+        transport: 'http',
+        url: 'https://10.0.0.5/mcp',
+        auth: 'oauth',
+        allowPrivateNetwork: true,
+      });
+      const begin = vi.spyOn(oauth, 'beginAuthorization').mockResolvedValue({
+        authorizationUrl: new URL('https://10.0.0.5/authorize'),
+        complete: vi.fn(async () => undefined),
+        cancel: vi.fn(async () => undefined),
+      });
+
+      const result = await management.beginServerAuth({ source: 'global', name: 'private-oauth' });
+
+      expect(begin).toHaveBeenCalledWith('private-oauth', 'https://10.0.0.5/mcp', {
+        allowPrivateNetwork: true,
+      });
       if (result.status === 'authorization-required') {
         await management.cancelServerAuth({ flowId: result.flowId });
       }

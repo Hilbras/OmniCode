@@ -8,6 +8,7 @@ import type {
   CreateTerminalRequest,
   Terminal,
   TerminalAttachOptions,
+  TerminalAttachResult,
   TerminalAttachSink,
   TerminalExitMessage,
   TerminalFrame,
@@ -47,7 +48,7 @@ export interface ISessionTerminalService {
     terminalId: string,
     sink: TerminalAttachSink,
     options?: TerminalAttachOptions,
-  ): Promise<{ replayed: number }>;
+  ): Promise<TerminalAttachResult>;
   detach(terminalId: string, sinkId: string): void;
   detachAllForSink(sinkId: string): void;
   write(terminalId: string, data: string): Promise<void>;
@@ -131,15 +132,26 @@ export class SessionTerminalService extends Disposable implements ISessionTermin
     terminalId: string,
     sink: TerminalAttachSink,
     options: TerminalAttachOptions = {},
-  ): Promise<{ replayed: number }> {
+  ): Promise<TerminalAttachResult> {
     const record = this.requireRecord(terminalId);
     record.sinks.set(sink.id, sink);
     const sinceSeq = options.sinceSeq ?? 0;
+    const oldestSeq = record.buffer.length === 0 ? 0 : frameSeq(record.buffer[0]!);
+    const currentSeq = record.nextSeq;
     const replay = record.buffer.filter((frame) => frameSeq(frame) > sinceSeq);
     for (const frame of replay) {
       sink.send(frame);
     }
-    return { replayed: replay.length };
+    const gap =
+      oldestSeq > 0 && oldestSeq > sinceSeq + 1
+        ? { oldest_seq: oldestSeq, current_seq: currentSeq }
+        : undefined;
+    return {
+      replayed: replay.length,
+      oldest_seq: oldestSeq,
+      current_seq: currentSeq,
+      ...(gap === undefined ? {} : { gap }),
+    };
   }
 
   detach(terminalId: string, sinkId: string): void {
@@ -224,6 +236,7 @@ export class SessionTerminalService extends Disposable implements ISessionTermin
     };
     const frame: TerminalExitMessage = {
       type: 'terminal_exit',
+      seq: ++record.nextSeq,
       session_id: record.terminal.session_id,
       terminal_id: record.terminal.id,
       timestamp: new Date().toISOString(),
@@ -253,7 +266,7 @@ function disposeAll(items: Iterable<IDisposable>): void {
 }
 
 function frameSeq(frame: TerminalFrame): number {
-  return frame.type === 'terminal_output' ? frame.seq : Number.MAX_SAFE_INTEGER;
+  return frame.seq;
 }
 
 registerScopedService(

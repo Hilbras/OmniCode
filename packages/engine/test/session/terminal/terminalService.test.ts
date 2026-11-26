@@ -260,9 +260,47 @@ describe('SessionTerminalService', () => {
     proc.emitData('c');
 
     const { sink, frames } = collectSink();
-    const { replayed } = await svc.attach(terminal.id, sink, { sinceSeq: 1 });
-    expect(replayed).toBe(2);
+    const attach = await svc.attach(terminal.id, sink, { sinceSeq: 1 });
+    expect(attach.replayed).toBe(2);
+    expect(attach.oldest_seq).toBe(1);
+    expect(attach.current_seq).toBe(3);
+    expect(attach.gap).toBeUndefined();
     expect(frames.map((f) => (f as { seq?: number }).seq)).toEqual([2, 3]);
+  });
+
+  it('reports an explicit replay gap with the oldest retained and current sequence', async () => {
+    const svc = ix.get(ISessionTerminalService);
+    const terminal = await svc.create({ runtime_id: 'local' });
+    const proc = host.processes[0]!;
+    for (let index = 1; index <= 2005; index += 1) {
+      proc.emitData(`chunk-${String(index)}`);
+    }
+
+    const { sink, frames } = collectSink();
+    const attach = await svc.attach(terminal.id, sink, { sinceSeq: 0 });
+
+    expect(attach.oldest_seq).toBe(6);
+    expect(attach.current_seq).toBe(2005);
+    expect(attach.gap).toEqual({ oldest_seq: 6, current_seq: 2005 });
+    expect(attach.replayed).toBe(2000);
+    expect(frames).toHaveLength(2000);
+    expect((frames[0] as { seq?: number }).seq).toBe(6);
+    expect((frames.at(-1) as { seq?: number }).seq).toBe(2005);
+  });
+
+  it('does not report a gap when the retained history covers the whole cursor range', async () => {
+    const svc = ix.get(ISessionTerminalService);
+    const terminal = await svc.create({ runtime_id: 'local' });
+    const proc = host.processes[0]!;
+    proc.emitData('a');
+    proc.emitData('b');
+
+    const { sink } = collectSink();
+    const attach = await svc.attach(terminal.id, sink, { sinceSeq: 1 });
+
+    expect(attach.gap).toBeUndefined();
+    expect(attach.oldest_seq).toBe(1);
+    expect(attach.current_seq).toBe(2);
   });
 
   it('emits an exit frame and marks the terminal exited on process exit', async () => {
@@ -285,6 +323,34 @@ describe('SessionTerminalService', () => {
     const fetched = await svc.get(terminal.id);
     expect(fetched.status).toBe('exited');
     expect(fetched.exit_code).toBe(7);
+  });
+
+  it('keeps one sequence domain per terminal, including exit frames', async () => {
+    const svc = ix.get(ISessionTerminalService);
+    const first = await svc.create({ runtime_id: 'local' });
+    const second = await svc.create({ runtime_id: 'local' });
+    const firstProc = host.processes[0]!;
+    const secondProc = host.processes[1]!;
+    const firstSink = collectSink('sink-first');
+    const secondSink = collectSink('sink-second');
+    await svc.attach(first.id, firstSink.sink);
+    await svc.attach(second.id, secondSink.sink);
+
+    firstProc.emitData('a');
+    secondProc.emitData('b');
+    firstProc.emitData('c');
+    firstProc.emitExit(0);
+
+    const firstSeqs = firstSink.frames.map((frame) => (frame as { seq?: number }).seq);
+    const secondSeqs = secondSink.frames.map((frame) => (frame as { seq?: number }).seq);
+    expect(firstSeqs).toEqual([1, 2, 3]);
+    expect(secondSeqs).toEqual([1]);
+    expect(firstSink.frames.map((frame) => (frame as { terminal_id?: string }).terminal_id)).toEqual([
+      first.id,
+      first.id,
+      first.id,
+    ]);
+    expect((firstSink.frames.at(-1) as { type?: string }).type).toBe('terminal_exit');
   });
 
   it('delegates write and resize to the process', async () => {

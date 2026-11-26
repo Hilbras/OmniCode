@@ -8,8 +8,8 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@hilbras/app-ui';
 import type { FilePreviewRequest, ToolCall } from '@hilbras/app-core/client/types';
-import { normalizeToolName } from '@hilbras/app-components';
-import { parseArgRecord, str } from '@hilbras/app-components';
+import { normalizeToolName } from '../../lib/toolMeta';
+import { parseArgRecord, str } from './toolArgs';
 import ToolDisclosure from './ToolDisclosure.vue';
 import OutputPanel from './OutputPanel.vue';
 

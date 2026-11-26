@@ -13,7 +13,9 @@
     "./lib/mediaPreview": "./src/lib/mediaPreview.ts",
     "./stores": "./src/stores/index.ts",
     "./package.json": "./package.json",
-    "./panel": "./src/panel/index.ts"
+    "./panel": "./src/panel/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./trace": "./src/lib/trace.ts"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
@@ -25,7 +27,8 @@
     "@hilbras/app-i18n": "workspace:^",
     "@hilbras/app-ui": "workspace:^",
     "photoswipe": "^5.4.4",
-    "pinia": "4.0.3"
+    "pinia": "4.0.3",
+    "uuid": "14.0.1"
   },
   "peerDependencies": {
     "vue": "^3.5.35"

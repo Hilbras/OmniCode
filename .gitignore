@@ -10,6 +10,7 @@ node_modules/
 # build
 .zcode/
 dist/
+dist-web/
 # Intermediate from `VIS_SINGLEFILE=1 vite build` inside the vis web app. The CLI's
 # `prebuild` (apps/omnicode-cli/scripts/build-vis-asset.mjs) regenerates it on every
 # build and reads it immediately, so the checked-in copy added nothing but drift:
@@ -37,3 +38,6 @@ docs-site/
 # runtime artifacts (API test/daemon event logs) and personal tooling config
 packages/API/reports/latest/events-*.jsonl
 apps/omnicode-mobile/.claude/
+
+# test coverage output
+coverage/

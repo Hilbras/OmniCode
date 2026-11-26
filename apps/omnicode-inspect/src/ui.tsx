@@ -51,11 +51,14 @@ export function ActionButton({
   children,
   onClick,
   danger,
+  active,
   disabled,
 }: {
   children: React.ReactNode;
   onClick: () => void | Promise<void>;
   danger?: boolean;
+  /** Pressed state of an option/toggle button. */
+  active?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -63,8 +66,11 @@ export function ActionButton({
       className={`rounded border px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${
         danger
           ? 'border-red-900/70 text-red-400 hover:bg-red-950/60'
-          : 'border-neutral-700 text-neutral-300 hover:bg-neutral-800'
+          : active === true
+            ? 'border-sky-700 text-sky-300'
+            : 'border-neutral-700 text-neutral-300 hover:bg-neutral-800'
       }`}
+      aria-pressed={active}
       disabled={disabled}
       onClick={() => {
         void onClick();

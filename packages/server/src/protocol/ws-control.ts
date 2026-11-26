@@ -198,9 +198,17 @@ export const terminalAttachMessageSchema = z.object({
 
 export type TerminalAttachMessage = z.infer<typeof terminalAttachMessageSchema>;
 
+export const terminalReplayGapSchema = z.object({
+  oldest_seq: z.number().int().nonnegative(),
+  current_seq: z.number().int().nonnegative(),
+});
+
 export const terminalAttachAckPayloadSchema = z.object({
   attached: z.literal(true),
   replayed: z.number().int().nonnegative(),
+  oldest_seq: z.number().int().nonnegative(),
+  current_seq: z.number().int().nonnegative(),
+  gap: terminalReplayGapSchema.optional(),
 });
 
 export const terminalAttachAckMessageSchema = wsAckEnvelopeSchema(
@@ -371,6 +379,7 @@ export const terminalExitPayloadSchema = z.object({
 
 export const terminalExitMessageSchema = z.object({
   type: z.literal('terminal_exit'),
+  seq: z.number().int().positive(),
   session_id: z.string().min(1),
   terminal_id: z.string().min(1),
   timestamp: isoDateTimeSchema,

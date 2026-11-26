@@ -1,10 +1,13 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { HostFileSystem } from '#/os/backends/node-local/hostFsService';
+import {
+  HostFileSystem,
+  secureWriteUnsupportedReason,
+} from '#/os/backends/node-local/hostFsService';
 
 let dir: string;
 let fs: HostFileSystem;
@@ -71,5 +74,96 @@ describe('HostFileSystem streamed UTF-8 lines', () => {
       for await (const _line of fs.readLines(path, { errors: 'strict' })) {}
     };
     await expect(read()).rejects.toThrow();
+  });
+});
+
+describe('HostFileSystem secureWriteText capability', () => {
+  it('names the unsupported platforms and accepts Linux', () => {
+    expect(secureWriteUnsupportedReason('darwin')).toContain('darwin');
+    expect(secureWriteUnsupportedReason('win32')).toContain('win32');
+    expect(secureWriteUnsupportedReason('linux')).toBeUndefined();
+  });
+
+  it('returns the typed unsupported result when the platform cannot contain writes', async () => {
+    const platform = process.platform;
+    if (platform === 'linux') {
+      expect(await fs.secureWriteText(join(dir, 'ok.txt'), 'x', 'overwrite')).toEqual({
+        status: 'written',
+      });
+      return;
+    }
+    expect(await fs.secureWriteText(join(dir, 'nope.txt'), 'x', 'overwrite')).toEqual({
+      status: 'unsupported',
+      capability: 'secure-write',
+      reason: expect.stringContaining(platform),
+    });
+  });
+
+  describe.runIf(process.platform === 'linux')('component containment', () => {
+    it('writes new files and overwrites existing ones', async () => {
+      const fresh = join(dir, 'fresh.txt');
+      expect(await fs.secureWriteText(fresh, 'hello', 'overwrite')).toEqual({ status: 'written' });
+      expect(await readFile(fresh, 'utf8')).toBe('hello');
+
+      expect(await fs.secureWriteText(fresh, 'replaced', 'overwrite')).toEqual({
+        status: 'written',
+      });
+      expect(await readFile(fresh, 'utf8')).toBe('replaced');
+    });
+
+    it('appends at the end without truncating', async () => {
+      const path = join(dir, 'append.txt');
+      await writeFile(path, 'head', 'utf8');
+      const fresh = join(dir, 'append-fresh.txt');
+
+      expect(await fs.secureWriteText(path, '+tail', 'append')).toEqual({ status: 'written' });
+      expect(await fs.secureWriteText(fresh, 'first', 'append')).toEqual({ status: 'written' });
+
+      expect(await readFile(path, 'utf8')).toBe('head+tail');
+      expect(await readFile(fresh, 'utf8')).toBe('first');
+    });
+
+    it('refuses a final component that became a symlink', async () => {
+      const outside = join(dir, 'outside.txt');
+      const target = join(dir, 'target.txt');
+      await writeFile(outside, 'outside', 'utf8');
+      await symlink(outside, target);
+
+      await expect(fs.secureWriteText(target, 'payload', 'overwrite')).rejects.toMatchObject({
+        code: 'os.fs.unsafe_path',
+      });
+      expect(await readFile(outside, 'utf8')).toBe('outside');
+    });
+
+    it('refuses a parent directory that became a symlink', async () => {
+      const parent = join(dir, 'parent');
+      const held = join(dir, 'held-parent');
+      const outsideDir = join(dir, 'outside-dir');
+      const outsideTarget = join(outsideDir, 'target.txt');
+      await mkdir(parent);
+      await mkdir(outsideDir);
+      await writeFile(join(parent, 'target.txt'), 'inside', 'utf8');
+      await writeFile(outsideTarget, 'outside', 'utf8');
+
+      await rename(parent, held);
+      await symlink(outsideDir, parent);
+
+      await expect(
+        fs.secureWriteText(join(parent, 'target.txt'), 'payload', 'append'),
+      ).rejects.toMatchObject({ code: 'os.fs.unsafe_path' });
+      expect(await readFile(outsideTarget, 'utf8')).toBe('outside');
+    });
+
+    it('refuses a relative path instead of resolving it implicitly', async () => {
+      await expect(fs.secureWriteText('relative.txt', 'x', 'overwrite')).rejects.toMatchObject({
+        code: 'os.fs.unsafe_path',
+      });
+    });
+
+    it('reports a missing parent through the existing not-found code', async () => {
+      await expect(
+        fs.secureWriteText(join(dir, 'missing', 'file.txt'), 'x', 'overwrite'),
+      ).rejects.toMatchObject({ code: 'os.fs.not_found' });
+    });
   });
 });

@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Markdown } from '@hilbras/app-markdown';
 import type { FilePreviewRequest, ToolCall } from '@hilbras/app-core/client/types';
-import { toolGlyph, toolLabel } from '@hilbras/app-components';
+import { toolGlyph, toolLabel } from '../../lib/toolMeta';
 import OutputPanel from './OutputPanel.vue';
 import ToolDisclosure from './ToolDisclosure.vue';
 

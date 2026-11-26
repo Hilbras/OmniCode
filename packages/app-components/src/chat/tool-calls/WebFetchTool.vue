@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@hilbras/app-ui';
 import type { ToolCall } from '@hilbras/app-core/client/types';
-import { parseArgRecord, str, urlHost } from '@hilbras/app-components';
+import { parseArgRecord, str, urlHost } from './toolArgs';
 import ToolDisclosure from './ToolDisclosure.vue';
 import OutputPanel from './OutputPanel.vue';
 

@@ -8,6 +8,9 @@ import type {
   AgentTranscriptSnapshot,
   TranscriptOperation,
 } from '@hilbras/omnicode-transcript';
+import type { ConversationTurnsPage } from '../conversation/types';
+
+export type { ConversationTurnsPage };
 
 // ---------------------------------------------------------------------------
 // Pagination
@@ -35,14 +38,76 @@ export interface AppNoticeDetail {
   value: string;
 }
 
+export type AppNoticePosition = 'top-center' | 'top-right' | 'bottom-center' | 'bottom-right';
+
+export interface AppNoticeCopyLink {
+  label: string;
+  copiedLabel: string;
+  url: string;
+}
+
 export interface AppNotice {
   severity: AppNoticeSeverity;
   title: string;
   message?: string;
   details?: AppNoticeDetail[];
+  copyLink?: AppNoticeCopyLink;
+  position?: AppNoticePosition;
 }
 
 export type AppWarning = string | AppNotice;
+
+/** An SSH target the launcher can open a workspace on. OmniCode runs a single
+    local daemon today, so these shapes exist for the ported UI (host display
+    helpers, workspace editor) rather than for a live multi-host router. */
+export interface AppHostDefinition {
+  host: string;
+  identityFile?: string;
+  remoteBin?: string;
+  name?: string;
+  enabled?: boolean;
+}
+
+export type AppHostConnectFailure =
+  | 'host_not_found'
+  | 'connection_refused'
+  | 'host_unreachable'
+  | 'connect_timeout'
+  | 'authentication_failed'
+  | 'host_key_changed'
+  | 'executor_not_found'
+  | 'executor_outdated'
+  | 'remote_busy'
+  | 'remote_start_failed'
+  | 'unknown';
+
+export interface AppHost extends AppHostDefinition {
+  id: string;
+  status: 'pending' | 'connecting' | 'ready' | 'disconnected';
+  remoteVersion?: string;
+  connectError?: string;
+  connectFailure?: AppHostConnectFailure;
+}
+
+export interface AppHostTestResult {
+  connected: boolean;
+  remoteVersion?: string;
+  connectError?: string;
+  connectFailure?: AppHostConnectFailure;
+}
+
+export interface AppSshConfigHost {
+  alias: string;
+  hostName?: string;
+  user?: string;
+  port?: number;
+}
+
+export interface AppSshConfigHosts {
+  configPath: string;
+  exists: boolean;
+  hosts: AppSshConfigHost[];
+}
 
 /**
  * The latest main-turn terminal error of a session (e.g. a provider 429 after
@@ -60,6 +125,8 @@ export interface AppTurnError {
   statusCode?: number;
   /** Provider request id (details.requestId), when present. */
   requestId?: string;
+  /** Why the daemon ended the turn (conversation frames carry this). */
+  endReason?: string;
 }
 
 /** Live retry state of the main turn's current step (the loop's stepRetry
@@ -96,6 +163,8 @@ export interface AppSession {
   title: string;
   createdAt: string;
   updatedAt: string;
+  /** Remote host the session lives on (undefined for the local daemon). */
+  hostId?: string;
   /** Any agent in the session holds an active turn or background lease.
    *  Awaiting states ride the approval/question channels; turn outcomes ride
    *  turn.ended. */
@@ -320,8 +389,18 @@ export interface AppWorkspace {
   id: string;
   /** Absolute path to the project root. */
   root: string;
+  /** Remote host the workspace lives on. Always undefined on this daemon —
+      kept so the ported workspace UI keeps one shape across hosts. */
+  hostId?: string;
   /** Display name — defaults to basename(root), may be renamed on the daemon. */
   name: string;
+  /** How the workspace came to exist. This daemon registers explicitly, so new
+      rows report 'managed'; sessions derived from a bare cwd report
+      'implicit'. */
+  kind: 'managed' | 'implicit';
+  /** Extra directories attached with `POST /workspaces/{id}/add-dir`. The
+      workspace row does not report them yet, so this is [] until it does. */
+  additionalDirs: string[];
   /** ISO timestamp of when this workspace was last opened. */
   lastOpenedAt?: string;
   /** Number of sessions belonging to this workspace. */
@@ -384,9 +463,14 @@ export type ImageSource =
   // rejects the reference when the target session does not own it.
   | { kind: 'sessionMedia'; fileId: string };
 
-/** Attachment parts a skill activation can carry — the media/file subset of
-    AppMessageContent (text stays in the skill's `args`). */
-export type AppSkillAttachment = Extract<AppMessageContent, { type: 'image' | 'video' | 'file' }>;
+/** Attachment parts a prompt or skill activation can carry — the text and
+    media/file subset of AppMessageContent. Text parts let a caller attach
+    inline text alongside the uploaded files (browser-reference submissions
+    interleave both). */
+export type AppSkillAttachment = Extract<
+  AppMessageContent,
+  { type: 'text' | 'image' | 'video' | 'file' }
+>;
 
 export interface AppMessage {
   id: string;
@@ -541,6 +625,27 @@ export interface QuestionResponse {
 
 export type AppTaskStatus = 'running' | 'completed' | 'failed' | 'cancelled';
 export type AppSubagentPhase = 'queued' | 'working' | 'suspended' | 'completed' | 'failed' | 'cancelled';
+
+/** Daemon-side background task row (shell/subagent/other) as the session task
+    feed reports it. AppTask is the display projection of this row. */
+export interface SessionTask {
+  readonly taskId: string;
+  readonly kind: 'shell' | 'subagent' | 'other';
+  readonly state: 'running' | 'completed' | 'failed' | 'timed_out' | 'killed' | 'lost';
+  readonly phase?: 'working' | 'suspended';
+  readonly detached: boolean;
+  readonly description?: string;
+  readonly agentId?: string;
+  readonly parentToolCallId?: string;
+  readonly swarmIndex?: number;
+  readonly command?: string;
+  readonly startedAt?: string;
+  readonly endedAt?: string;
+  readonly resultSummary?: string;
+  readonly stateReason?: string;
+  readonly model?: string;
+  readonly thinkingEffort?: string;
+}
 
 export interface AppTask {
   id: string;
@@ -817,6 +922,15 @@ export interface SessionTranscriptQuery {
   pageSize?: number;
 }
 
+/** Output retained by the daemon no longer covers the client's cursor.
+ *  `oldestSeq` is the oldest frame still available; `currentSeq` is the
+ *  terminal's latest sequence. Consumers should resync deliberately instead of
+ *  assuming the replay was complete. */
+export interface TerminalReplayGap {
+  oldestSeq: number;
+  currentSeq: number;
+}
+
 export interface OmnicodeEventHandlers {
   onEvent(event: AppEvent, meta: OmnicodeEventMeta): void;
   onResync(sessionId: string, currentSeq: number, epoch?: string): void;
@@ -826,6 +940,12 @@ export interface OmnicodeEventHandlers {
   onReplayComplete?(): void;
   onTerminalOutput?(sessionId: string, terminalId: string, data: string, seq: number): void;
   onTerminalExit?(sessionId: string, terminalId: string, exitCode: number | null): void;
+  /** Fires when an attach ack reports evicted terminal output. */
+  onTerminalReplayGap?(
+    sessionId: string,
+    terminalId: string,
+    gap: TerminalReplayGap,
+  ): void;
   onTranscriptReset?(
     sessionId: string,
     agentId: string,
@@ -855,6 +975,22 @@ export interface OmnicodeEventMeta {
 export interface OmnicodeEventConnection {
   subscribe(sessionId: string, cursor?: { seq: number; epoch?: string }): void;
   unsubscribe(sessionId: string): void;
+  /** Subscribe to a conversation-feed agent. The OmniCode daemon has no
+   *  conversation-frame WS channel; the method exists so the ported renderer's
+   *  conversation pool can request its feed, and is a no-op on this transport
+   *  (transcript streams are the live source). */
+  subscribeConversation(sessionId: string, agentId: string): void;
+  /** Release one conversation-feed agent, or the whole session feed. */
+  unsubscribeConversation(sessionId: string, agentIds?: string[]): void;
+  /** Watch a task's live output stream. No-op here: the daemon exposes task
+   *  output through REST reads, not a WS output channel. */
+  watchTaskOutput(sessionId: string, agentId: string, taskId: string): void;
+  unwatchTaskOutput(sessionId: string, agentId: string, taskId: string): void;
+  /** Stop a task and report the daemon's result code.
+   *  The daemon serves this over REST (POST /sessions/{id}/tasks/{taskId}:cancel). */
+  stopTask(sessionId: string, agentId: string, taskId: string): Promise<TaskCommandResult>;
+  /** Move a running task to the background (POST ...:detach). */
+  backgroundTask(sessionId: string, agentId: string, taskId: string): Promise<TaskCommandResult>;
   /** Add one agent's Transcript stream to this session. Subscriptions are
    *  additive: switching away from an agent requires an explicit
    *  `unsubscribeTranscript` for it, or it keeps streaming (and re-subscribing
@@ -1041,6 +1177,8 @@ export interface AppCatalogProvider {
   name: string;
   /** Resolved wire protocol; null when the entry is rejected */
   wireType: string | null;
+  /** Vendor API base URL carried by the catalog entry (null when absent) */
+  baseUrl: string | null;
   /** True when the wire came from the OpenAI-compatible fallback */
   guessed: boolean;
   /** True when the import form must collect a base URL */
@@ -1106,6 +1244,9 @@ export interface AppConfig {
   yolo?: boolean;
   defaultPermissionMode?: string;
   defaultPlanMode?: boolean;
+  /** Managed AI session titles: the daemon generates a title after the first
+      turn unless this is false (config `auto_session_title`). */
+  autoSessionTitle?: boolean;
   permission?: unknown;
   hooks?: unknown[];
   services?: unknown;
@@ -1201,6 +1342,10 @@ export interface AppCapabilityInstallProgress {
   error?: string;
   /** Machine-key note from the last install (e.g. 'user-skill-migrated'). */
   note?: string;
+  /** Set when the install paused because running processes must be stopped
+   *  before it can continue; the caller retries with
+   *  `installCapability(id, { stopRunningProcesses: true })`. */
+  confirmationRequired?: 'stop-processes';
 }
 
 export interface AppCapabilityStatus {
@@ -1229,6 +1374,11 @@ export type AppPluginSource = 'local-path' | 'zip-url' | 'github';
 export interface AppPluginSummary {
   id: string;
   displayName: string;
+  /** Long-form copy. The daemon reports one description; the ported plugin
+      panel reads the three kimi fields, so they alias it when present. */
+  description?: string;
+  shortDescription?: string;
+  longDescription?: string;
   version?: string;
   enabled: boolean;
   state: 'ok' | 'error';
@@ -1240,6 +1390,10 @@ export interface AppPluginSummary {
   hasErrors: boolean;
   source: AppPluginSource;
   originalSource?: string;
+  /** Where the installed plugin came from (marketplace vs local path). */
+  origin?: AppPluginOrigin;
+  installedAt?: string;
+  catalogId?: string;
 }
 
 export type AppPluginTier = 'official' | 'curated' | 'third-party';
@@ -1249,15 +1403,31 @@ export interface AppPluginMarketplaceEntry {
   tier: AppPluginTier;
   displayName: string;
   description?: string;
+  shortDescription?: string;
+  longDescription?: string;
+  cliDescription?: string;
   homepage?: string;
   keywords?: string[];
   version?: string;
+  sha256sum?: string;
   source: string;
   /** Set (default catalog only) when the entry is a capability's wiring
    *  plugin — install via the capability route, never as a plain plugin. */
   capabilityId?: string;
   installed?: { version?: string; enabled: boolean };
   updateAvailable?: boolean;
+  iconUrl?: string;
+  defaultLocale?: string;
+  locale?: Record<string, unknown>;
+  platforms?: string[];
+  distribution?: {
+    category?: string;
+    region?: string;
+    defaultInstall?: boolean;
+    weight?: number;
+    userLevel?: unknown;
+  };
+  billing?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -1270,10 +1440,26 @@ export interface AppSessionWarning {
   severity: 'info' | 'warning' | 'error';
 }
 
+/** Product surfaces a daemon may or may not host. Consumers hide the matching
+ *  affordance; the direct API call still rejects with
+ *  `UnsupportedCapabilityError` when the flag is false. */
+export type UiCapability = 'sessionTakeover' | 'sessionRating' | 'remoteHosts';
+
+export interface UiCapabilities {
+  readonly sessionTakeover: boolean;
+  readonly sessionRating: boolean;
+  readonly remoteHosts: boolean;
+}
+
 export interface OmnicodeWebApi {
   getHealth(): Promise<{ status: 'ok'; uptimeSec: number }>;
-  getMeta(): Promise<{ serverVersion: string; serverId: string; startedAt: string; capabilities: Record<string, boolean>; openInApps: string[]; dangerousBypassAuth: boolean; experimentalFlags: Record<string, boolean>; backend: 'v1' | 'v2'; webTitle: string }>;
-  listSessions(input?: PageRequest & { busy?: boolean; workspaceId?: string; includeArchive?: boolean; archivedOnly?: boolean; excludeEmpty?: boolean }): Promise<Page<AppSession>>;
+  /** `homeDir` is the daemon user's home directory ('' when the server does
+      not report it, e.g. an older v1 server). */
+  getMeta(): Promise<{ serverVersion: string; serverId: string; startedAt: string; homeDir: string; capabilities: Record<string, boolean>; openInApps: string[]; dangerousBypassAuth: boolean; experimentalFlags: Record<string, boolean>; backend: 'v1' | 'v2'; webTitle: string }>;
+  /** Capabilities of the ported UI surface, so renderers can hide actions the
+   *  daemon cannot perform instead of showing a button that only fails. */
+  uiCapabilities(): UiCapabilities;
+  listSessions(input?: PageRequest & { busy?: boolean; workspaceId?: string; includeArchive?: boolean; archivedOnly?: boolean; excludeEmpty?: boolean }): Promise<SessionsPage>;
   /** GET /api/v2/sessions — domain 分组的 session 列表查询（契约见 types.ts 的
       v2 注释块）。当前由 mock 实现（见 client.ts 的 V2_SESSIONS_SOURCE）。 */
   listSessionsV2(input?: ListSessionsV2Input): Promise<V2SessionsPage>;
@@ -1363,11 +1549,20 @@ export interface OmnicodeWebApi {
   exportMcpServers(cwd?: string): Promise<AppCatalogDownload>;
   listCapabilities(): Promise<AppCapabilityStatus[]>;
   getCapability(capabilityId: string): Promise<AppCapabilityStatus>;
-  /** Start an idempotent install; poll getCapability for progress. */
-  installCapability(capabilityId: string): Promise<AppCapabilityStatus>;
+  /** Start an idempotent install; poll getCapability for progress.
+   *  `stopRunningProcesses` answers the `confirmationRequired:
+   *  'stop-processes'` pause. */
+  installCapability(
+    capabilityId: string,
+    options?: AppCapabilityInstallOptions,
+  ): Promise<AppCapabilityStatus>;
   listPlugins(): Promise<AppPluginSummary[]>;
   listPluginMarketplace(): Promise<AppPluginMarketplaceEntry[]>;
-  installPlugin(source: string): Promise<AppPluginSummary>;
+  /** Install a plugin from a source URL/path, or from a marketplace catalog
+   *  entry (the entry's `source` is resolved against the catalog). */
+  installPlugin(
+    input: string | { marketplaceId: string; expectedVersion?: string; expectedSha256?: string },
+  ): Promise<AppPluginSummary>;
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<{ ok: true }>;
   removePlugin(pluginId: string): Promise<{ ok: true }>;
   listTasks(sessionId: string, status?: AppTaskStatus): Promise<AppTask[]>;
@@ -1383,6 +1578,14 @@ export interface OmnicodeWebApi {
   searchFiles(workspace: string, input: { query: string; limit?: number }): Promise<{ items: Array<{ path: string; name: string; kind: FsKind; score: number; matchPositions: number[] }>; truncated: boolean }>;
   /** Completion candidates in a workspace (no session required) — POST /workspace/fs:suggest. Same wire shape as searchFiles, but path-aware matching (`src/comp` matches path segments), tiered ranking, and rg-accelerated. Added in later daemon versions — callers should tolerate a 404. */
   suggestFiles(workspace: string, input: { query: string; limit?: number }): Promise<{ items: Array<{ path: string; name: string; kind: FsKind; score: number; matchPositions: number[] }>; truncated: boolean }>;
+  /** Completion candidates across absolute roots without a session or a
+   *  registered workspace — POST /fs:suggest. The first root is primary: its
+   *  candidates come back relative, additional roots' candidates absolute. */
+  suggestFilesAtRoots(
+    roots: readonly string[],
+    input: { query: string; limit?: number; showHidden?: boolean },
+    opts?: { signal?: AbortSignal },
+  ): Promise<{ items: Array<{ path: string; name: string; kind: FsKind; score: number; matchPositions: number[] }>; truncated: boolean }>;
   grepFiles(sessionId: string, input: { pattern: string; regex?: boolean; caseSensitive?: boolean }): Promise<{ files: Array<{ path: string; matches: Array<{ line: number; col: number; text: string; before: string[]; after: string[] }> }>; filesScanned: number; truncated: boolean; elapsedMs: number }>;
   getGitStatus(sessionId: string, paths?: string[]): Promise<{ branch: string; ahead: number; behind: number; entries: Record<string, string>; additions: number; deletions: number; pullRequest: { number: number; state: string; url: string } | null }>;
   getFileDiff(sessionId: string, path: string): Promise<{ path: string; diff: string; truncated: boolean }>;
@@ -1416,11 +1619,33 @@ export interface OmnicodeWebApi {
   // Workspaces + daemon folder browser. /workspaces now ships and includes
   // derived workspaces (cwds with sessions that were never explicitly registered).
   listWorkspaces(): Promise<AppWorkspace[]>;
-  addWorkspace(input: { root: string; name?: string }): Promise<AppWorkspace>;
-  updateWorkspace(id: string, input: { name: string }): Promise<AppWorkspace>;
+  /** Register a workspace by root. `idempotencyKey` makes a retried create
+   *  safe: the daemon is idempotent on root, so a second call returns the same
+   *  workspace rather than creating a duplicate. */
+  addWorkspace(input: {
+    root: string;
+    name?: string;
+    additionalDirs?: string[];
+    idempotencyKey: string;
+    hostId?: string;
+  }): Promise<AppWorkspace>;
+  /** Patch a workspace. Both fields are optional: a rename sends `name`, a
+   *  multi-root edit sends `additionalDirs`. */
+  updateWorkspace(
+    id: string,
+    input: { name?: string; additionalDirs?: string[] },
+  ): Promise<AppWorkspace>;
+  /** Additional roots the workspace's project config declares for `root`
+   *  (`.omnicode/config.toml` [workspace] additional_dirs). */
+  getWorkspaceProjectConfigDirs(root: string): Promise<string[]>;
   deleteWorkspace(id: string): Promise<void>;
   browseFs(path?: string): Promise<FsBrowseResult>;
   getFsHome(): Promise<{ home: string; recentRoots: string[] }>;
+  /** Create a directory by absolute path — POST /fs:mkdir. */
+  mkdirFs(path: string): Promise<{ path: string }>;
+  /** Read a workspace/host file's bytes by absolute path with auth (the Blob
+   *  counterpart of readHostFileContent, for previews that decode media). */
+  readWorkspaceFileBlob(path: string): Promise<Blob>;
 
   // Models + providers — list/refresh are REAL endpoints; add/update/delete
   // follow design §4.1/§4.2 (POST /providers, PUT/DELETE /providers/{id}).
@@ -1464,7 +1689,10 @@ export interface OmnicodeWebApi {
 
   // Auth — REAL endpoints
   getAuth(): Promise<{
+    /** `models_ready`: a provider and a default model resolve. Aliased as
+        `ready` for the pre-existing consumers. */
     ready: boolean;
+    modelsReady: boolean;
     providersCount: number;
     defaultModel: string | null;
     managedProvider: { status: string } | null;
@@ -1485,6 +1713,97 @@ export interface OmnicodeWebApi {
       absent (older daemon), unreachable, or returns an unexpected payload —
       callers degrade to their own default. */
   getOAuthRegion(): Promise<OAuthRegion | null>;
+
+  // -------------------------------------------------------------------------
+  // Ported UI surface (kimi renderer compatibility layer).
+  //
+  // These members exist because the ported stores/composables are written
+  // against kimi's daemon client. Supported ones map onto real daemon routes;
+  // the rest degrade explicitly instead of silently doing nothing — see each
+  // member's daemon note in daemon/client.ts.
+  // -------------------------------------------------------------------------
+
+  /** Workspace-grouped session list (GET /api/v2/sessions?view=by_workspace). */
+  listSessionGroups(input?: ListSessionGroupsInput, options?: ReadRequestOptions): Promise<SessionGroupsPage>;
+  /** Turn-level file history: the files a turn changed, or 'unrecorded'. */
+  getTurnFileChanges(
+    sessionId: string,
+    turnNumber: number,
+    options?: ReadRequestOptions,
+  ): Promise<TurnFileHistoryChange[] | 'unrecorded'>;
+  /** A file's content at a turn's file-history checkpoint (null when absent). */
+  getTurnFileContent(
+    sessionId: string,
+    turnNumber: number,
+    path: string,
+    phase?: 'start' | 'end',
+  ): Promise<TurnFileHistoryContent | null>;
+  /** Re-read one session row from the daemon. */
+  reloadSession(sessionId: string): Promise<AppSession>;
+  /** Archive a session (the daemon has no hard delete). */
+  deleteSession(sessionId: string): Promise<{ deleted: true }>;
+  /** Abort whatever runs in the session. */
+  cancelSession(sessionId: string, options?: { agentId?: string; includeBackground?: boolean }): Promise<{ cancelled: boolean }>;
+  /** Submit a prompt that steers the active turn. */
+  steerPrompt(sessionId: string, input: PromptSubmission): Promise<PromptSubmitResult>;
+  /** Continue the last turn (no daemon route — rejects explicitly). */
+  continueSession(sessionId: string): Promise<{ continued: true }>;
+  /** No cross-client lock exists on this daemon: rejects with
+   *  `UnsupportedCapabilityError` (`sessionTakeover`). */
+  takeoverSessionLock(sessionId: string): Promise<void>;
+  /** Child-agent turns (no daemon route — rejects explicitly). */
+  getAgentTurns(
+    sessionId: string,
+    agentId: string,
+    input?: AgentTurnsQuery,
+    options?: ReadRequestOptions,
+  ): Promise<ConversationTurnsPage>;
+  /** Context-breakdown card summary. This daemon has no context-summary route:
+   *  rejects explicitly with a no-route error the UI reports as a degraded
+   *  card. */
+  getSessionContextSummary(
+    sessionId: string,
+    agentId?: string,
+    options?: ReadRequestOptions,
+  ): Promise<SessionContextSummary>;
+  /** Git status for several roots, one fs:git_status call per root. */
+  getGitStatusBatch(sessionId: string, input: { roots: string[]; includePullRequest?: boolean }, options?: ReadRequestOptions): Promise<GitStatusBatchResult>;
+  /** Pull-request state per root (no daemon route — returns nulls). */
+  getPullRequestBatch(sessionId: string, input: { roots: string[] }, options?: ReadRequestOptions): Promise<PullRequestBatchResult>;
+
+  getWorkspaceTrust(workspaceId: string, options?: ReadRequestOptions): Promise<{ trusted: boolean }>;
+  trustWorkspace(workspaceId: string): Promise<{ trusted: boolean }>;
+  /** Register an extra directory under a workspace. */
+  setWorkspacePrimary(id: string, path: string): Promise<AppWorkspace>;
+
+  getMcpAuthStatuses(options?: { cwd?: string }): Promise<AppMcpAuthStatus[]>;
+  beginMcpAuth(locator: AppMcpServerLocator, options?: { cwd?: string }): Promise<AppMcpAuthBeginResult>;
+  completeMcpAuth(input: { flowId: string; timeoutMs?: number; signal?: AbortSignal }): Promise<null>;
+  cancelMcpAuth(flowId: string): Promise<null>;
+  resetMcpAuth(locator: AppMcpServerLocator, options?: { cwd?: string }): Promise<null>;
+
+  getPluginInfo(pluginId: string, locale?: string): Promise<AppPluginCapabilities>;
+  previewPlugin(input: { marketplaceId: string; expectedVersion?: string; expectedSha256?: string; locale?: string }): Promise<AppPluginCapabilities>;
+
+  /** Named client config blob (no daemon route — resolves null). */
+  getClientConfig(name: string, options?: ReadRequestOptions): Promise<unknown>;
+
+  /** Turn ratings are a kimi-managed feature this daemon does not host
+   *  (`sessionRating` capability is false). */
+  evaluateSessionRating(sessionId: string, turnId: string): Promise<AppSessionRatingOffer | null>;
+  /** Rejects with `UnsupportedCapabilityError` (`sessionRating`). */
+  reportSessionRating(sessionId: string, report: AppSessionRatingReport): Promise<void>;
+
+  /** SSH hosts are not part of this daemon (`remoteHosts` is false); the read
+   *  lists return empty and every mutating/connection call rejects with
+   *  `UnsupportedCapabilityError`. */
+  listHosts(): Promise<AppHost[]>;
+  listHostSshConfig(): Promise<AppSshConfigHosts>;
+  connectHost(hostId: string): Promise<AppHostTestResult>;
+  testHost(input: { host: string; identityFile?: string; remoteBin?: string }): Promise<AppHostTestResult>;
+  putHost(input: { id?: string; host: string; name?: string; identityFile?: string; remoteBin?: string; enabled?: boolean }): Promise<AppHost>;
+  deleteHost(hostId: string): Promise<void>;
+  copyProvidersToHost(hostId: string): Promise<AppProviderCopyResult>;
 }
 
 /** Server-side account region, resolved by the daemon (env override →
@@ -1555,6 +1874,7 @@ export interface ManagedUserInfo {
   region: string;
   userLevel: number;
   userLevelName: string;
+  goodsVersion?: number;
   domain: number;
   domainName: string;
   globalId?: string;
@@ -1572,3 +1892,384 @@ export interface ManagedUserInfo {
 export type ManagedUserInfoResult =
   | { kind: 'ok'; userInfo: ManagedUserInfo }
   | { kind: 'error'; message: string; status?: number };
+
+// ---------------------------------------------------------------------------
+// Ported kimi UI contracts (additive; the adapted OmnicodeWebApi above is the
+// live surface). Types the ported stores/composables reference but this client
+// does not implement yet live here so their shapes stay documented.
+// ---------------------------------------------------------------------------
+
+export type SessionActivity = 'idle' | 'turn' | 'background';
+
+export type SessionsSort = 'updated_at_desc' | 'updated_at_asc' | 'created_at_desc';
+
+export interface GitStatusEntry {
+  branch: string;
+  ahead: number;
+  behind: number;
+  entries: Record<string, string>;
+  additions: number;
+  deletions: number;
+  pullRequest: { number: number; state: string; url: string } | null;
+}
+
+export interface GitStatusQuery {
+  root?: string;
+  paths?: string[];
+  includePullRequest?: boolean;
+}
+
+export interface GitBatchError {
+  code: number;
+  msg: string;
+}
+
+export interface GitStatusBatchResult {
+  results: Record<string, GitStatusEntry>;
+  errors: Record<string, GitBatchError>;
+}
+
+export interface PullRequestBatchResult {
+  results: Record<string, GitStatusEntry['pullRequest']>;
+  errors: Record<string, GitBatchError>;
+}
+
+export interface ListSessionsInput extends PageRequest {
+  workspaceId?: string;
+  workspaceIds?: string[];
+  busy?: boolean;
+  activities?: SessionActivity[];
+  updatedAfter?: string;
+  updatedBefore?: string;
+  archived?: boolean | 'all';
+  hasPrompt?: boolean;
+  query?: string;
+  localOnly?: boolean;
+  sort?: SessionsSort;
+  include?: 'git';
+  pageToken?: string;
+  page?: number;
+}
+
+export interface SessionsPage extends Page<AppSession> {
+  nextPageToken: string | null;
+  total: number;
+  unavailableHosts?: string[];
+}
+
+export interface SessionGroup {
+  workspaceId: string;
+  sessions: AppSession[];
+  total: number;
+}
+
+export interface SessionGroupsPage {
+  groups: SessionGroup[];
+  hasMore: boolean;
+  nextPageToken: string | null;
+  total: number;
+  unavailableHosts?: string[];
+}
+
+export interface ListSessionGroupsInput {
+  groupPageSize?: number;
+  hasPrompt?: boolean;
+  workspaceIds?: string[];
+  busy?: boolean;
+  activities?: SessionActivity[];
+  archived?: boolean | 'all';
+  sort?: SessionsSort;
+  include?: 'git';
+  pageSize?: number;
+  pageToken?: string;
+  page?: number;
+}
+
+export interface SessionIdProjection {
+  id: string;
+  archived: boolean;
+  host_id?: string;
+}
+
+export interface ListSessionIdsInput {
+  workspaceIds?: string[];
+  busy?: boolean;
+  activities?: SessionActivity[];
+  updatedAfter?: string;
+  updatedBefore?: string;
+  archived?: boolean | 'all';
+  hasPrompt?: boolean;
+  sort?: SessionsSort;
+  pageSize?: number;
+  pageToken?: string;
+  page?: number;
+}
+
+export interface SessionIdsPage {
+  items: SessionIdProjection[];
+  hasMore: boolean;
+  nextPageToken: string | null;
+  total: number;
+  unavailableHosts?: string[];
+}
+
+export interface BatchSessionResult {
+  id: string;
+  ok: boolean;
+  error?: { code: number; message: string };
+}
+
+export interface BatchSessionResponse {
+  results: BatchSessionResult[];
+  succeeded: number;
+  failed: number;
+}
+
+export interface AppSkillActivationOptions {
+  metadata?: Record<string, unknown>;
+  skillPath?: string;
+  promptId?: string;
+}
+
+export type InteractionOutcome = ApprovalDecision | 'answered' | 'dismissed';
+
+export interface InteractionRespondResult {
+  outcome: InteractionOutcome;
+  endedAt: string;
+}
+
+export type AppSessionRatingSurvey = 'session' | 'long_context';
+
+export type AppSessionRatingResponse = 'bad' | 'fine' | 'good';
+
+export interface AppSessionRatingOffer {
+  appearanceId: string;
+  survey: AppSessionRatingSurvey;
+}
+
+export type AppSessionRatingView =
+  | { phase: 'closed' }
+  | (AppSessionRatingOffer & { phase: 'open' })
+  | (AppSessionRatingOffer & { phase: 'pending' | 'thanks'; response: AppSessionRatingResponse });
+
+export type AppSessionRatingReport =
+  | { op: 'shown' | 'abandon'; appearanceId: string }
+  | { op: 'respond'; appearanceId: string; response: AppSessionRatingResponse | 'dismissed' };
+
+export interface AppAgentState {
+  status: 'idle' | 'running' | 'ended';
+  compacting: boolean;
+  model?: string;
+  thinking?: string;
+  permissionMode?: 'manual' | 'yolo' | 'auto';
+  planMode: boolean;
+  swarmMode: boolean;
+  towerMode: boolean;
+}
+
+export interface AppAgentUsage {
+  contextTokens: number;
+  contextLimit?: number;
+}
+
+export interface AppTodoItem {
+  title: string;
+  status: 'pending' | 'in_progress' | 'done';
+}
+
+export const GOAL_OBJECTIVE_MAX_LENGTH = 4000;
+
+export interface TurnFileHistoryChange {
+  path: string;
+  status: 'added' | 'modified' | 'deleted';
+  additions: number;
+  deletions: number;
+  binary?: boolean;
+  oversize?: boolean;
+}
+
+export interface TurnFileHistoryContent {
+  version: number;
+  content?: string;
+  binary?: boolean;
+}
+
+export interface AgentTurnsQuery {
+  beforeOrdinal?: number;
+  pageSize?: number;
+}
+
+export interface TaskCommandResult {
+  code: number;
+  msg?: string;
+}
+
+export interface AppProviderCopyResult {
+  providers: string[];
+}
+
+export interface AppCapabilityInstallOptions {
+  stopRunningProcesses?: boolean;
+}
+
+export type AppPluginOrigin = 'marketplace' | 'custom' | 'unknown';
+
+export interface AppPluginSkillInfo {
+  name: string;
+  displayName?: string;
+  description?: string;
+}
+
+export interface AppPluginMcpServerInfo {
+  name: string;
+  displayName?: string;
+  description?: string;
+  iconUrl?: string;
+  runtimeName: string;
+  enabled: boolean;
+  transport: 'stdio' | 'http' | 'sse';
+  command?: string;
+  args?: string[];
+  cwd?: string;
+  url?: string;
+  envKeys?: string[];
+  headerKeys?: string[];
+}
+
+export interface AppPluginCapabilities {
+  skills: AppPluginSkillInfo[];
+  mcpServers: AppPluginMcpServerInfo[];
+}
+
+export type AppMcpAuthState =
+  | 'not-applicable'
+  | 'bearer-token'
+  | 'oauth-required'
+  | 'oauth-authorized'
+  | 'oauth-expired'
+  | 'unavailable';
+
+export interface AppMcpAuthStatus {
+  name: string;
+  authStatus: AppMcpAuthState;
+}
+
+export type AppMcpServerLocator =
+  | { source: 'global'; name: string }
+  | { source: 'plugin'; pluginId: string; serverName: string };
+
+export type AppMcpAuthBeginResult =
+  | { status: 'authorization-required'; flowId: string; authorizationUrl: string }
+  | { status: 'already-authorized' };
+
+export interface MediaBlobOptions {
+  prefixBytes?: number;
+  signal?: AbortSignal;
+}
+
+export interface ReadRequestOptions {
+  background?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface RemoteControlStatus {
+  enabled: boolean;
+  state: 'off' | 'starting' | 'on' | 'stopping';
+  url?: string;
+  device_id?: string;
+  device_name?: string;
+  error?: string;
+  conflict?: {
+    pid: number;
+    local_origin: string;
+    device_id: string;
+    url: string;
+    started_at: number;
+  };
+}
+
+export interface QuotaEntry {
+  usedRatio: number;
+  resetAt?: string;
+}
+
+export interface ManagedQuota {
+  usages: {
+    limit5h?: QuotaEntry;
+    limit7d?: QuotaEntry;
+    monthTotal?: QuotaEntry;
+    monthCode?: QuotaEntry;
+  };
+  extraUsage: BoosterWallet | null;
+}
+
+export type ManagedQuotaResult =
+  | { kind: 'ok'; quota: ManagedQuota }
+  | { kind: 'error'; message: string; status?: number };
+
+export const MANAGED_KIMI_CODE_PROVIDER_ID = 'managed:omnicode-code';
+
+export interface SessionContextGroup {
+  role: string;
+  count: number;
+  tokens: number;
+}
+
+export interface SessionContextSummary {
+  session_id: string;
+  agent_id: string;
+  captured_at: number;
+  model?: string;
+  tokens: {
+    used: number;
+    max?: number;
+  };
+  groups: SessionContextGroup[];
+}
+
+export type SessionContextItemSegment = 'thinking' | 'reply' | 'tool_call';
+
+export interface SessionContextItemSummary {
+  id: string;
+  role: string;
+  segment?: SessionContextItemSegment;
+  name?: string;
+  sequence?: number;
+  preview: string;
+  tokens: number;
+  has_media: boolean;
+}
+
+export interface SessionContextItemsResponse {
+  summary: SessionContextSummary;
+  tools: SessionContextItemSummary[];
+  items: SessionContextItemSummary[];
+  total: number;
+  has_more: boolean;
+}
+
+export interface SessionContextItemPart {
+  kind: 'text' | 'think' | 'definition' | 'function' | 'media';
+  text?: string;
+  name?: string;
+  tokens?: number;
+  data?: unknown;
+}
+
+export interface SessionContextItemDetail {
+  id: string;
+  role: string;
+  segment?: SessionContextItemSegment;
+  name?: string;
+  sequence?: number;
+  tokens: number;
+  has_media: boolean;
+  parts: SessionContextItemPart[];
+  raw: unknown;
+}
+
+export interface AuthResult {
+  modelsReady: boolean;
+  providersCount: number;
+  managedProvider: { status: string } | null;
+}

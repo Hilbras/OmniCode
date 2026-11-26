@@ -23,4 +23,5 @@ export default {
   archivedBack: 'Back',
   viewFlat: 'Flat',
   viewGrouped: 'By workspace',
+  towerModeSub: 'Tower mode',
 } as const;

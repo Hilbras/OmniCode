@@ -3,10 +3,15 @@
 // the 'file' slot of the shared right-side detail layer. The translator is
 // injected — see UseFilePreviewOptions.
 
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue';
 import { isDaemonApiError, isFileTooLargeError } from '@hilbras/app-core/api';
 import type { Translator } from '@hilbras/app-core/contracts';
-import { pathRelativeTo } from '@hilbras/app-core/lib';
+import {
+  isAbsoluteLocalPath,
+  normalizeRelativePath,
+  pathRelativeTo,
+  resolveLocalPath,
+} from '@hilbras/app-core/lib';
 import type { FileData, FilePreviewRequest } from '@hilbras/app-core/client';
 
 /** The slice of the app's client composable this preview needs (structural —
@@ -16,6 +21,9 @@ export interface FilePreviewClient {
   getFileDownloadUrl(path: string): string | null;
   readHostFileContent(path: string): Promise<FileData>;
   readFileContent(path: string): Promise<FileData | null>;
+  /** Byte read for media previews (the base64 fs:read path truncates). Optional
+      so a client without it still previews text via readFileContent. */
+  readWorkspaceFileBlob?(path: string): Promise<Blob | null>;
   openWorkspaceFile(path: string, line?: number): Promise<boolean>;
   revealWorkspaceFile(path: string): Promise<boolean>;
 }
@@ -28,11 +36,25 @@ function isNotFoundError(err: unknown): boolean {
   return isDaemonApiError(err) && err.code === FS_PATH_NOT_FOUND;
 }
 
-// A tool-reported absolute path: POSIX (`/x`), a Windows drive (`C:\x`/`C:/x`),
-// or a UNC share (`\\host\x`). The daemon's global fs:content takes these as-is;
-// anything else is workspace-relative and stays on the session fs:read path.
-function isAbsoluteToolPath(path: string): boolean {
-  return path.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(path) || path.startsWith('\\\\');
+/** Which occupant currently owns the shared right-side detail layer. */
+export type DetailTarget = 'file' | 'diff' | 'turn-diff' | 'compaction' | 'agent' | 'btw';
+
+const MEDIA_PREVIEW_MIME: Readonly<Record<string, string>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.avif': 'image/avif',
+  '.pdf': 'application/pdf',
+};
+
+function mediaMimeForPath(path: string): string | undefined {
+  const match = /\.[^./\\]+$/.exec(path);
+  if (match === null) return undefined;
+  return MEDIA_PREVIEW_MIME[match[0].toLowerCase()];
 }
 
 // Lexically normalize an absolute path — resolve "." and ".." segments without
@@ -55,18 +77,20 @@ function normalizeAbsolutePath(path: string): string {
   return drive ? `${drive}/${out.join('/')}` : `/${out.join('/')}`;
 }
 
-/** Which occupant currently owns the shared right-side detail layer. */
-export type DetailTarget = 'file' | 'diff' | 'turn-diff' | 'compaction' | 'agent' | 'btw';
-
 export interface UseFilePreviewOptions {
   client: FilePreviewClient;
-  detailTarget: Ref<DetailTarget | null>;
+  /** The shared detail layer's current occupant. FilesPanel renders its own
+      in-panel preview (no shared layer), so it omits this. */
+  detailTarget?: Ref<DetailTarget | null>;
   /** Translator for the error strings (the app's vue-i18n `t`). */
   t: Translator;
+  /** Tree root the preview is opened from. When it differs from the client's
+      cwd, normalized paths are made root-relative and turned back into
+      absolute paths before any client read. */
+  root?: Ref<string | undefined>;
 }
 
-export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOptions) {
-
+export function useFilePreview({ client, detailTarget, t, root }: UseFilePreviewOptions) {
   const previewTarget = ref<FilePreviewRequest | null>(null);
   const previewFile = ref<FileData | null>(null);
   const previewLoading = ref(false);
@@ -75,13 +99,61 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
   // the download URL so it matches the server's relative-path contract even when
   // the user opened the preview from an absolute path in the chat.
   const previewNormalizedPath = ref<string | null>(null);
+  // Incremented after a fetch settles, so a staleness tracker can tell a
+  // completed load from an in-flight one (and refresh from a fresh open).
+  const previewLoadedSeq = ref(0);
+  const previewLoadStartedSeq = ref(0);
+  const previewRefreshing = ref(false);
+  // The root the open preview was normalized against; root changes at open
+  // time only, so a background tree-root switch cannot re-base an open file.
+  const previewRoot = ref('');
   // Incremented on every openFilePreview call so a slower earlier request can't
   // overwrite the result of a later one (request-sequence guard).
   let previewRequestSeq = 0;
 
+  // Media previews decode through a blob URL; revoke the previous one on every
+  // replace and on scope teardown.
+  const previewMediaUrl = ref<string | null>(null);
+  let previewObjectUrl: string | null = null;
+
+  function setMediaBlob(blob: Blob | null): void {
+    if (previewObjectUrl !== null) {
+      if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    if (blob !== null && typeof URL.createObjectURL === 'function') {
+      previewObjectUrl = URL.createObjectURL(blob);
+    }
+    previewMediaUrl.value = previewObjectUrl;
+  }
+
+  if (getCurrentScope() !== undefined) {
+    onScopeDispose(() => {
+      previewRequestSeq += 1;
+      setMediaBlob(null);
+    });
+  }
+
+  function trimTrailingSlash(path: string): string {
+    return path.length > 1 ? path.replace(/\/+$/, '') : path;
+  }
+
+  function currentRoot(): string {
+    return previewRoot.value || client.status.value.cwd;
+  }
+
+  // The path a client read/download/open call takes: root-relative paths are
+  // re-anchored when the preview root is not the session cwd.
+  function toClientPath(path: string): string {
+    const cwd = client.status.value.cwd;
+    const previewCwd = currentRoot();
+    if (!previewCwd || previewCwd === cwd || isAbsoluteLocalPath(path)) return path;
+    return `${trimTrailingSlash(previewCwd)}/${path}`;
+  }
+
   const previewDownloadUrl = computed(() => {
     const path = previewNormalizedPath.value;
-    return path ? client.getFileDownloadUrl(path) : null;
+    return path ? client.getFileDownloadUrl(toClientPath(path)) : null;
   });
   // Open-in-editor / reveal go through the session-relative fs:open/:reveal, so
   // they only work for a file inside the workspace (previewNormalizedPath set);
@@ -89,31 +161,24 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
   const previewExternalActions = computed(
     () => previewTarget.value !== null && previewNormalizedPath.value !== null,
   );
+  // The path to show in the header: the target's absolute form, resolved
+  // against the root the preview was opened from.
+  const previewAbsolutePath = computed(() => {
+    const target = previewTarget.value;
+    if (!target) return null;
+    const normalized = previewNormalizedPath.value;
+    if (normalized === null) return target.path;
+    const previewCwd = currentRoot();
+    return previewCwd ? resolveLocalPath(previewCwd, normalized) : normalized;
+  });
 
-  function trimTrailingSlash(path: string): string {
-    return path.length > 1 ? path.replace(/\/+$/, '') : path;
-  }
-
-  // The workspace-relative form of an in-cwd absolute path, or null when the
-  // file lives outside the active workspace (no servable download URL then).
+  // The workspace-relative form of an in-root absolute path, or null when the
+  // file lives outside the active tree root (no servable download URL then).
   function workspaceRelativePath(absPath: string): string | null {
-    const relative = pathRelativeTo(absPath, client.status.value.cwd);
+    const relative = pathRelativeTo(absPath, currentRoot());
     if (relative === null || relative.split(/[\\/]+/).includes('..')) return null;
     const rel = normalizeRelativePath(relative);
     return rel || null;
-  }
-
-  function normalizeRelativePath(path: string): string {
-    const out: string[] = [];
-    for (const part of path.split(/[\\/]+/)) {
-      if (!part || part === '.') continue;
-      if (part === '..') {
-        out.pop();
-        continue;
-      }
-      out.push(part);
-    }
-    return out.join('/');
   }
 
   function normalizePreviewPath(inputPath: string): { path: string } | { error: string } {
@@ -126,7 +191,7 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
       return { error: t('filePreview.errors.outsideWorkspace') };
     }
 
-    const cwd = trimTrailingSlash(client.status.value.cwd);
+    const cwd = trimTrailingSlash(currentRoot());
     if (raw.startsWith('/')) {
       if (!cwd || (raw !== cwd && !raw.startsWith(`${cwd}/`))) {
         return { error: t('filePreview.errors.outsideWorkspace') };
@@ -147,13 +212,75 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
     return path ? { path } : { error: t('filePreview.errors.emptyPath') };
   }
 
-  async function openFilePreview(target: FilePreviewRequest): Promise<void> {
+  function settleLoadingState(preserve: boolean): void {
+    if (preserve) previewRefreshing.value = false;
+    else previewLoading.value = false;
+  }
+
+  // Best-effort blob for a client without readWorkspaceFileBlob: the base64
+  // fs:read payload decoded into a typed Blob for the object URL.
+  function fileDataToBlob(file: FileData): Blob {
+    if (file.encoding !== 'base64') return new Blob([file.content], { type: file.mime });
+    const binary = atob(file.content);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return new Blob([bytes], { type: file.mime });
+  }
+
+  async function openMediaPreview(
+    path: string,
+    mime: string,
+    requestSeq: number,
+    preserve: boolean,
+  ): Promise<void> {
+    try {
+      let blob: Blob | null = null;
+      const clientPath = toClientPath(path);
+      if (client.readWorkspaceFileBlob !== undefined) {
+        blob = await client.readWorkspaceFileBlob(clientPath);
+      } else {
+        const file = await client.readFileContent(clientPath);
+        blob = file === null ? null : fileDataToBlob(file);
+      }
+      if (requestSeq !== previewRequestSeq) return;
+      if (blob !== null) {
+        setMediaBlob(blob);
+        previewFile.value = {
+          path,
+          content: '',
+          encoding: 'base64',
+          mime,
+          isBinary: true,
+          size: blob.size,
+        };
+        previewLoadedSeq.value += 1;
+      } else if (!preserve) {
+        previewError.value = t('filePreview.errors.loadFailed');
+      }
+    } catch (err) {
+      if (requestSeq !== previewRequestSeq) return;
+      if (!preserve) {
+        previewError.value = isNotFoundError(err)
+          ? t('filePreview.errors.notFound')
+          : t('filePreview.errors.loadFailed');
+      }
+    } finally {
+      if (requestSeq === previewRequestSeq) settleLoadingState(preserve);
+    }
+  }
+
+  async function openFilePreview(
+    target: FilePreviewRequest,
+    opts?: { preserveCurrent?: boolean },
+  ): Promise<void> {
     // Clicking the link for the already-open file toggles the panel closed.
     // Inline content is part of the identity: a NEW plan written to the same
     // path is a different request, not a toggle of the old preview.
     const current = previewTarget.value;
     if (
-      detailTarget.value === 'file' &&
+      detailTarget?.value === 'file' &&
       current &&
       current.path === target.path &&
       current.line === target.line &&
@@ -163,12 +290,20 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
       return;
     }
     const requestSeq = ++previewRequestSeq;
-    detailTarget.value = 'file';
-    previewFile.value = null;
-    previewError.value = null;
-    previewLoading.value = true;
+    const preserve = opts?.preserveCurrent === true && previewFile.value !== null;
+    if (!preserve) previewRoot.value = root?.value ?? client.status.value.cwd;
+    if (preserve) {
+      previewRefreshing.value = true;
+    } else {
+      previewFile.value = null;
+      previewError.value = null;
+      previewLoading.value = true;
+      previewRefreshing.value = false;
+      setMediaBlob(null);
+    }
+    if (detailTarget) detailTarget.value = 'file';
     previewTarget.value = target;
-    previewNormalizedPath.value = null;
+    if (!preserve) previewNormalizedPath.value = null;
 
     // Inline content (e.g. the plan file, which lives outside the workspace
     // root and the daemon can't serve): render directly, no fetch. Keep
@@ -176,6 +311,7 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
     // a path the daemon cannot serve.
     if (typeof target.content === 'string') {
       previewLoading.value = false;
+      previewRefreshing.value = false;
       previewFile.value = {
         path: target.path,
         content: target.content,
@@ -187,23 +323,26 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
       return;
     }
 
+    previewLoadStartedSeq.value += 1;
+
     // A parent-relative path ("../shared/x.ts") has no absolute form yet —
-    // resolve it against the cwd, normalized, so the absolute-path branch
-    // below sorts it correctly: "src/../a.ts" stays in-cwd and keeps the
+    // resolve it against the root, normalized, so the absolute-path branch
+    // below sorts it correctly: "src/../a.ts" stays in-root and keeps the
     // session read path; only a path that genuinely escapes ("../../x") lands
     // in the host-read branch.
-    if (!isAbsoluteToolPath(target.path) && target.path.split(/[\\/]+/).includes('..')) {
-      const cwd = trimTrailingSlash(client.status.value.cwd);
+    if (!isAbsoluteLocalPath(target.path) && target.path.split(/[\\/]+/).includes('..')) {
+      const cwd = trimTrailingSlash(currentRoot());
       if (cwd) target = { ...target, path: normalizeAbsolutePath(`${cwd}/${target.path}`) };
     }
 
-    // Absolute path. An in-workspace file relativizes and falls through to the
+    // Absolute path. An in-root file relativizes and falls through to the
     // session path below (which also serves its download URL / open / reveal).
     // A genuinely-external file reads via the daemon's global fs:content —
     // previewing is a local read-only action, so it is not confined to the
     // workspace (workspace-level trust gating is handled separately).
-    if (isAbsoluteToolPath(target.path)) {
+    if (isAbsoluteLocalPath(target.path)) {
       target = { ...target, path: normalizeAbsolutePath(target.path) };
+      previewTarget.value = target;
       const relPath = workspaceRelativePath(target.path);
       if (relPath !== null) {
         target = { ...target, path: relPath };
@@ -220,17 +359,20 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
             isBinary: result.isBinary,
             size: result.size,
           };
+          previewLoadedSeq.value += 1;
         } catch (err) {
           if (requestSeq !== previewRequestSeq) return;
-          previewError.value = isNotFoundError(err)
-            ? t('filePreview.errors.notFound')
-            : isFileTooLargeError(err)
-              ? t('filePreview.errors.tooLarge')
-              : err instanceof Error
-                ? err.message
-                : t('filePreview.errors.loadFailed');
+          if (!preserve) {
+            previewError.value = isNotFoundError(err)
+              ? t('filePreview.errors.notFound')
+              : isFileTooLargeError(err)
+                ? t('filePreview.errors.tooLarge')
+                : err instanceof Error
+                  ? err.message
+                  : t('filePreview.errors.loadFailed');
+          }
         } finally {
-          if (requestSeq === previewRequestSeq) previewLoading.value = false;
+          if (requestSeq === previewRequestSeq) settleLoadingState(preserve);
         }
         return;
       }
@@ -239,19 +381,27 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
     const normalized = normalizePreviewPath(target.path);
     if ('error' in normalized) {
       previewLoading.value = false;
+      previewRefreshing.value = false;
       previewError.value = normalized.error;
       return;
     }
     previewNormalizedPath.value = normalized.path;
 
+    const mediaMime = mediaMimeForPath(normalized.path);
+    if (mediaMime !== undefined) {
+      await openMediaPreview(normalized.path, mediaMime, requestSeq, preserve);
+      return;
+    }
+
     try {
-      const result = await client.readFileContent(normalized.path);
+      const result = await client.readFileContent(toClientPath(normalized.path));
       // A newer openFilePreview started while this one was in flight — discard
       // the stale result so the right-side panel shows the latest file.
       if (requestSeq !== previewRequestSeq) return;
       if (result) {
         previewFile.value = { ...result, path: result.path || normalized.path };
-      } else {
+        previewLoadedSeq.value += 1;
+      } else if (!preserve) {
         // readFileContent swallows daemon failures into null — show the error
         // state instead of a misleading 0-byte "empty file" (the cause is
         // already logged in readFileContent).
@@ -261,15 +411,15 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
       if (requestSeq !== previewRequestSeq) return;
       // readFileContent rethrows fs.path_not_found — the file was renamed or
       // deleted after the turn touched it, which is not a read failure.
-      previewError.value = isNotFoundError(err)
-        ? t('filePreview.errors.notFound')
-        : err instanceof Error
-          ? err.message
-          : t('filePreview.errors.loadFailed');
-    } finally {
-      if (requestSeq === previewRequestSeq) {
-        previewLoading.value = false;
+      if (!preserve) {
+        previewError.value = isNotFoundError(err)
+          ? t('filePreview.errors.notFound')
+          : err instanceof Error
+            ? err.message
+            : t('filePreview.errors.loadFailed');
       }
+    } finally {
+      if (requestSeq === previewRequestSeq) settleLoadingState(preserve);
     }
   }
 
@@ -280,30 +430,42 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
     previewFile.value = null;
     previewError.value = null;
     previewLoading.value = false;
+    previewRefreshing.value = false;
+    setMediaBlob(null);
   }
 
   function closeFilePreview(): void {
     resetFilePreview();
-    if (detailTarget.value === 'file') detailTarget.value = null;
+    if (detailTarget?.value === 'file') detailTarget.value = null;
+  }
+
+  /** Re-read the open file — keeps the current content on screen while the
+   *  refreshed bytes are in flight (a failed refresh keeps the old preview). */
+  function refreshFilePreview(): void {
+    const target = previewTarget.value;
+    if (!target || previewRefreshing.value) return;
+    void openFilePreview(target, { preserveCurrent: true });
   }
 
   // Close the preview when the user switches to another detail panel
   // (useDetailPanel only flips detailTarget and does not call closeFilePreview),
   // so an in-flight request can't populate a hidden panel.
-  watch(detailTarget, (target, oldTarget) => {
-    if (oldTarget === 'file' && target !== 'file') resetFilePreview();
-  });
+  if (detailTarget) {
+    watch(detailTarget, (target, oldTarget) => {
+      if (oldTarget === 'file' && target !== 'file') resetFilePreview();
+    });
+  }
 
   function openPreviewInEditor(): void {
     const path = previewFile.value?.path ?? previewTarget.value?.path;
     if (!path) return;
-    void client.openWorkspaceFile(path, previewTarget.value?.line);
+    void client.openWorkspaceFile(toClientPath(path), previewTarget.value?.line);
   }
 
   function revealPreviewFile(): void {
     const path = previewFile.value?.path ?? previewTarget.value?.path;
     if (!path) return;
-    void client.revealWorkspaceFile(path);
+    void client.revealWorkspaceFile(toClientPath(path));
   }
 
   return {
@@ -311,10 +473,17 @@ export function useFilePreview({ client, detailTarget, t }: UseFilePreviewOption
     previewFile,
     previewLoading,
     previewError,
+    previewNormalizedPath,
+    previewLoadedSeq,
+    previewLoadStartedSeq,
+    previewRefreshing,
     previewDownloadUrl,
     previewExternalActions,
+    previewAbsolutePath,
+    previewMediaUrl,
     openFilePreview,
     closeFilePreview,
+    refreshFilePreview,
     openPreviewInEditor,
     revealPreviewFile,
   };

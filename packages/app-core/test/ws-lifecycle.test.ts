@@ -46,17 +46,34 @@ class FakeWebSocket {
 function makeHandlers(): DaemonEventSocketHandlers & {
   states: boolean[];
   replayCompletions: number[];
+  gaps: Array<{
+    sessionId: string;
+    terminalId: string;
+    gap: { oldestSeq: number; currentSeq: number };
+  }>;
+  errors: Array<{ code: number; msg: string; fatal: boolean }>;
 } {
   const states: boolean[] = [];
   const replayCompletions: number[] = [];
+  const gaps: Array<{
+    sessionId: string;
+    terminalId: string;
+    gap: { oldestSeq: number; currentSeq: number };
+  }> = [];
+  const errors: Array<{ code: number; msg: string; fatal: boolean }> = [];
   return {
     states,
     replayCompletions,
+    gaps,
+    errors,
     onWireEvent: () => {},
     onResync: () => {},
     onConnectionState: (connected) => states.push(connected),
     onReplayComplete: () => replayCompletions.push(Date.now()),
-    onError: () => {},
+    onError: (code, msg, fatal) => errors.push({ code, msg, fatal }),
+    onTerminalReplayGap: (sessionId, terminalId, gap) => {
+      gaps.push({ sessionId, terminalId, gap });
+    },
   };
 }
 
@@ -184,5 +201,73 @@ describe('DaemonEventSocket reconnect + staleness', () => {
     expect(socket.health().open).toBe(true);
     first.readyState = FakeWebSocket.CLOSING;
     expect(socket.health().open).toBe(false);
+  });
+
+  it('surfaces a terminal replay gap and resumes from the announced current sequence', () => {
+    const handlers = makeHandlers();
+    const socket = new DaemonEventSocket({ wsUrl: WS_URL, clientId: CLIENT_ID, handlers });
+    socket.connect();
+    const first = FakeWebSocket.instances[0]!;
+    first.emitMessage(SERVER_HELLO);
+
+    socket.terminalAttach('s1', 'term_1');
+    const attach = JSON.parse(first.sent.at(-1)!) as { id: string; payload: unknown };
+    expect(attach.payload).toEqual({
+      session_id: 's1',
+      terminal_id: 'term_1',
+    });
+
+    first.emitMessage({
+      type: 'ack',
+      id: attach.id,
+      code: 0,
+      msg: 'success',
+      payload: {
+        attached: true,
+        replayed: 3,
+        oldest_seq: 7,
+        current_seq: 9,
+        gap: { oldest_seq: 7, current_seq: 9 },
+      },
+    });
+
+    expect(handlers.gaps).toEqual([
+      { sessionId: 's1', terminalId: 'term_1', gap: { oldestSeq: 7, currentSeq: 9 } },
+    ]);
+
+    socket.reconnect();
+    const second = FakeWebSocket.instances[1]!;
+    second.emitMessage(SERVER_HELLO);
+    const reattach = second.sent
+      .map((raw) => JSON.parse(raw) as { type: string; payload: { since_seq?: number } })
+      .find((frame) => frame.type === 'terminal_attach');
+    expect(reattach?.payload.since_seq).toBe(9);
+  });
+
+  it('surfaces a failed terminal attach ack with the daemon error code', () => {
+    const handlers = makeHandlers();
+    const socket = new DaemonEventSocket({ wsUrl: WS_URL, clientId: CLIENT_ID, handlers });
+    socket.connect();
+    const first = FakeWebSocket.instances[0]!;
+    first.emitMessage(SERVER_HELLO);
+
+    socket.terminalAttach('s1', 'term_missing');
+    const attach = JSON.parse(first.sent.at(-1)!) as { id: string };
+    first.emitMessage({
+      type: 'ack',
+      id: attach.id,
+      code: 40414,
+      msg: 'terminal term_missing does not exist in session s1',
+      payload: {},
+    });
+
+    expect(handlers.errors).toEqual([
+      {
+        code: 40414,
+        msg: 'terminal term_missing does not exist in session s1',
+        fatal: false,
+      },
+    ]);
+    expect(handlers.gaps).toEqual([]);
   });
 });

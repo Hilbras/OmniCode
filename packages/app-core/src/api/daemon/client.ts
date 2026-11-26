@@ -19,6 +19,7 @@ import type {
   ImportCustomRegistryInput,
   ImportCustomRegistryResult,
   ProviderRefreshResult,
+  AppCapabilityInstallOptions,
   AppCapabilityStatus,
   AppCatalogCreateInput,
   AppCatalogDownload,
@@ -55,19 +56,23 @@ import type {
   PromptSubmission,
   PromptSubmitResult,
   QuestionResponse,
+  SessionsPage,
+  SessionContextSummary,
   SessionPlan,
   SessionPlanQuery,
   SessionTranscriptPage,
   SessionTranscriptQuery,
+  TaskCommandResult,
   UpdateProviderInput,
   UpdateProviderResult,
+  UiCapabilities,
   V2SessionIdsPage,
   V2SessionGroupsPage,
   V2SessionsPage,
   V2BatchSessionResponse,
 } from '../types';
 import { DaemonHttpClient, FORK_TIMEOUT_MS, type RestQuery } from './http';
-import { FileTooLargeError, isDaemonApiError } from '../errors';
+import { FileTooLargeError, isDaemonApiError, unsupportedCapability } from '../errors';
 import type { AgentProjector } from './projector';
 
 // Cap for host-side preview reads (readHostFileContent): the body is decoded
@@ -83,6 +88,10 @@ const OAUTH_REGION_PROBE_TIMEOUT_MS = 5_000;
 // Envelope code for request-schema validation failures (kap-server
 // error-codes.ts); used to detect servers that predate a request field.
 const VALIDATION_FAILED_CODE = 40001;
+
+// Plugin archives can be large and the daemon verifies/extracts them inline;
+// match the vendor's 3-minute install budget.
+const PLUGIN_INSTALL_TIMEOUT_MS = 180_000;
 import {
   toAppCatalogProvider,
   toAppConfig,
@@ -93,6 +102,7 @@ import {
   toAppModel,
   toAppProvider,
   toAppSession,
+  toAppSessionFromV2,
   toAppTask,
   toWireApprovalResponse,
   toWireMessageContent,
@@ -102,6 +112,27 @@ import {
   wireEventSeq,
   wireEventSessionId,
 } from './mappers';
+import type {
+  AgentTurnsQuery,
+  AppHost,
+  AppHostTestResult,
+  AppMcpAuthBeginResult,
+  AppMcpAuthStatus,
+  AppMcpServerLocator,
+  AppPluginCapabilities,
+  AppProviderCopyResult,
+  AppSessionRatingOffer,
+  AppSessionRatingReport,
+  AppSshConfigHosts,
+  ConversationTurnsPage,
+  GitStatusBatchResult,
+  ListSessionGroupsInput,
+  PullRequestBatchResult,
+  ReadRequestOptions,
+  SessionGroupsPage,
+  TurnFileHistoryChange,
+  TurnFileHistoryContent,
+} from '../types';
 import type {
   WireAuthResult,
   WireTask,
@@ -114,6 +145,7 @@ import type {
   WireFsBrowseResult,
   WireFsEntry,
   WireFsHomeResult,
+  WireFsMkdirResult,
   WireGoalSnapshot,
   WireImportCatalogProviderRequest,
   WireImportCatalogProviderResult,
@@ -132,6 +164,7 @@ import type {
   WireProviderDetail,
   WireProviderRefreshResult,
   WireSession,
+  WireSessionsPage,
   WireSessionAbortResult,
   WireSessionPlansResponse,
   WireSessionWarning,
@@ -252,6 +285,8 @@ interface WireMeta {
   server_version: string;
   server_id: string;
   started_at: string;
+  /** The daemon user's home directory; newer v2 servers only. */
+  home_dir?: string;
   capabilities: Record<string, boolean>;
   open_in_apps?: string[];
   dangerous_bypass_auth?: boolean;
@@ -423,7 +458,6 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
   private readonly http: DaemonHttpClient;
   private readonly httpV2: DaemonHttpClient;
   private readonly tracer: Tracer;
-
   constructor(private readonly opts: DaemonOmnicodeWebApiOptions) {
     this.tracer = opts.tracer ?? noopTracer;
     this.http = new DaemonHttpClient({
@@ -455,6 +489,7 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     serverVersion: string;
     serverId: string;
     startedAt: string;
+    homeDir: string;
     capabilities: Record<string, boolean>;
     openInApps: string[];
     dangerousBypassAuth: boolean;
@@ -472,12 +507,21 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       serverVersion: data.server_version,
       serverId: data.server_id,
       startedAt: data.started_at,
+      homeDir: data.home_dir ?? '',
       capabilities: data.capabilities,
       openInApps: Array.isArray(data.open_in_apps) ? data.open_in_apps : [],
       dangerousBypassAuth: data.dangerous_bypass_auth === true,
       experimentalFlags: data.experimental_flags ?? {},
       backend: data.backend === 'v2' ? 'v2' : 'v1',
       webTitle: data.web_title ?? '',
+    };
+  }
+
+  uiCapabilities(): UiCapabilities {
+    return {
+      sessionTakeover: false,
+      sessionRating: false,
+      remoteHosts: false,
     };
   }
 
@@ -493,7 +537,7 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       archivedOnly?: boolean;
       excludeEmpty?: boolean;
     },
-  ): Promise<Page<AppSession>> {
+  ): Promise<SessionsPage> {
     const query: Record<string, string | number | boolean | undefined> = {
       before_id: input?.beforeId,
       after_id: input?.afterId,
@@ -506,10 +550,15 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       // ignores unknown query params until then, so this is safe to always send.
       workspace_id: input?.workspaceId,
     };
-    const data = await this.http.get<WirePage<WireSession>>('/sessions', query);
+    const data = await this.http.get<WireSessionsPage>('/sessions', query);
     return {
       items: data.items.map(toAppSession),
       hasMore: data.has_more,
+      // v1 servers report neither field; the cursor is null (id-cursor paging)
+      // and the total falls back to the page length.
+      nextPageToken: data.next_page_token ?? null,
+      total: data.total ?? data.items.length,
+      unavailableHosts: data.unavailable_hosts,
     };
   }
 
@@ -1251,10 +1300,17 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     );
   }
 
-  async installCapability(capabilityId: string): Promise<AppCapabilityStatus> {
+  async installCapability(
+    capabilityId: string,
+    options?: AppCapabilityInstallOptions,
+  ): Promise<AppCapabilityStatus> {
+    const body: Record<string, unknown> = {};
+    if (options?.stopRunningProcesses !== undefined) {
+      body['stop_running_processes'] = options.stopRunningProcesses;
+    }
     return this.http.post<AppCapabilityStatus>(
       `/capabilities/${encodeURIComponent(capabilityId)}:install`,
-      {},
+      body,
     );
   }
 
@@ -1278,8 +1334,28 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     return data.entries ?? [];
   }
 
-  async installPlugin(source: string): Promise<AppPluginSummary> {
-    return this.http.post<AppPluginSummary>('/plugins', { source });
+  async installPlugin(
+    input: string | { marketplaceId: string; expectedVersion?: string; expectedSha256?: string },
+  ): Promise<AppPluginSummary> {
+    // The daemon installs from a source string, so a marketplace request has
+    // to resolve the catalog entry first. Version/sha expectations are part of
+    // the contract but the daemon verifies its own catalog copy.
+    const source =
+      typeof input === 'string' ? input : await this.marketplaceSource(input.marketplaceId);
+    return this.http.post<AppPluginSummary>(
+      '/plugins',
+      { source },
+      { timeoutMs: PLUGIN_INSTALL_TIMEOUT_MS },
+    );
+  }
+
+  private async marketplaceSource(marketplaceId: string): Promise<string> {
+    const entries = await this.listPluginMarketplace();
+    const entry = entries.find((candidate) => candidate.id === marketplaceId);
+    if (entry === undefined) {
+      throw new Error(`plugin marketplace entry not found: ${marketplaceId}`);
+    }
+    return entry.source;
   }
 
   async setPluginEnabled(pluginId: string, enabled: boolean): Promise<{ ok: true }> {
@@ -1428,6 +1504,39 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     };
   }
 
+  async suggestFilesAtRoots(
+    roots: readonly string[],
+    input: { query: string; limit?: number; showHidden?: boolean },
+    opts?: { signal?: AbortSignal },
+  ): Promise<{
+    items: Array<{
+      path: string;
+      name: string;
+      kind: 'file' | 'directory' | 'symlink';
+      score: number;
+      matchPositions: number[];
+    }>;
+    truncated: boolean;
+  }> {
+    const body: Record<string, unknown> = { roots: [...roots], query: input.query };
+    if (input.limit !== undefined) body['limit'] = input.limit;
+    if (input.showHidden !== undefined) body['show_hidden'] = input.showHidden;
+    // The wire shape is identical to fs:suggest (fsSuggestItemSchema).
+    const data = await this.http.post<WireSearchFilesResult>('/fs:suggest', body, {
+      signal: opts?.signal,
+    });
+    return {
+      items: data.items.map((item) => ({
+        path: item.path,
+        name: item.name,
+        kind: item.kind,
+        score: item.score,
+        matchPositions: item.match_positions,
+      })),
+      truncated: data.truncated,
+    };
+  }
+
   async grepFiles(
     sessionId: string,
     input: { pattern: string; regex?: boolean; caseSensitive?: boolean },
@@ -1563,9 +1672,21 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
    * PRESUMED — POST /api/v1/workspaces { root, name? }. Throws on error (e.g.
    * path not found) so the caller can surface it to the user.
    */
-  async addWorkspace(input: { root: string; name?: string }): Promise<AppWorkspace> {
-    const body: Record<string, unknown> = { root: input.root };
+  async addWorkspace(input: {
+    root: string;
+    name?: string;
+    additionalDirs?: string[];
+    idempotencyKey: string;
+    hostId?: string;
+  }): Promise<AppWorkspace> {
+    const body: Record<string, unknown> = {
+      root: input.root,
+      // The daemon is idempotent on root; the key rides along so a retried
+      // create is safe against any future server-side dedupe.
+      idempotency_key: input.idempotencyKey,
+    };
     if (input.name !== undefined) body['name'] = input.name;
+    if (input.additionalDirs !== undefined) body['additional_dirs'] = input.additionalDirs;
     const data = await this.http.post<WireWorkspace>('/workspaces', body);
     return toAppWorkspace(data);
   }
@@ -1579,15 +1700,34 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
   }
 
   /**
-   * Rename a workspace (display name only).
-   * PATCH /api/v1/workspaces/:id { name }. On error this throws.
+   * Patch a workspace: rename (`name`) and/or replace its additional roots
+   * (`additionalDirs`). PATCH /api/v1/workspaces/:id. On error this throws.
    */
-  async updateWorkspace(id: string, input: { name: string }): Promise<AppWorkspace> {
+  async updateWorkspace(
+    id: string,
+    input: { name?: string; additionalDirs?: string[] },
+  ): Promise<AppWorkspace> {
+    const body: Record<string, unknown> = {};
+    if (input.name !== undefined) body['name'] = input.name;
+    if (input.additionalDirs !== undefined) body['additional_dirs'] = input.additionalDirs;
     const data = await this.http.patch<WireWorkspace>(
       `/workspaces/${encodeURIComponent(id)}`,
-      { name: input.name },
+      body,
     );
     return toAppWorkspace(data);
+  }
+
+  /**
+   * Additional roots declared by the workspace project config for `root`.
+   * GET /api/v1/workspaces/project-config-dirs?root=. Older daemons lack the
+   * route; the caller degrades on the 404.
+   */
+  async getWorkspaceProjectConfigDirs(root: string): Promise<string[]> {
+    const data = await this.http.get<{ additional_dirs: string[] }>(
+      '/workspaces/project-config-dirs',
+      { root },
+    );
+    return data.additional_dirs ?? [];
   }
 
   /**
@@ -1623,6 +1763,18 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     } catch {
       return { home: '', recentRoots: [] };
     }
+  }
+
+  /** Create a directory by absolute path — POST /fs:mkdir. */
+  async mkdirFs(path: string): Promise<{ path: string }> {
+    const data = await this.http.post<WireFsMkdirResult>('/fs:mkdir', { path });
+    return { path: data.path };
+  }
+
+  /** Read a file's bytes by absolute path through the global fs:content route
+   *  (auth attached, so a bare Blob URL cannot 401 in <img>/<video>). */
+  async readWorkspaceFileBlob(path: string): Promise<Blob> {
+    return this.http.getBlob('/fs:content', { path });
   }
 
   // -------------------------------------------------------------------------
@@ -1803,6 +1955,7 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       yolo: 'yolo',
       defaultPermissionMode: 'default_permission_mode',
       defaultPlanMode: 'default_plan_mode',
+      autoSessionTitle: 'auto_session_title',
       permission: 'permission',
       hooks: 'hooks',
       services: 'services',
@@ -1830,15 +1983,20 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
 
   async getAuth(): Promise<{
     ready: boolean;
+    modelsReady: boolean;
     providersCount: number;
     defaultModel: string | null;
     managedProvider: { status: string } | null;
   }> {
     const data = await this.http.get<WireAuthResult>('/auth');
+    // Live servers report `models_ready`; `ready` is the older field and the
+    // historical app-facing name for the same signal.
+    const modelsReady = data.models_ready ?? data.ready ?? false;
     return {
-      ready: data.ready,
+      ready: modelsReady,
+      modelsReady,
       providersCount: data.providers_count,
-      defaultModel: data.default_model,
+      defaultModel: data.default_model ?? null,
       managedProvider: data.managed_provider
         ? { status: data.managed_provider.status }
         : null,
@@ -2145,6 +2303,10 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
         handlers.onTerminalExit?.(sessionId, terminalId, exitCode);
       },
 
+      onTerminalReplayGap: (sessionId, terminalId, gap) => {
+        handlers.onTerminalReplayGap?.(sessionId, terminalId, gap);
+      },
+
       onTranscriptReset: (sessionId, agentId, snapshot, seq) => {
         handlers.onTranscriptReset?.(sessionId, agentId, snapshot, seq);
       },
@@ -2156,6 +2318,26 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     });
 
     socket.connect();
+
+    // Task stop/detach live on REST, not the WS control channel; the
+    // connection exposes them so the ported task store keeps one seam.
+    const runTaskCommand = async (
+      sessionId: string,
+      taskId: string,
+      action: 'cancel' | 'detach',
+    ): Promise<TaskCommandResult> => {
+      try {
+        await this.http.post<unknown>(
+          `/sessions/${encodeURIComponent(sessionId)}/tasks/${encodeURIComponent(taskId)}:${action}`,
+        );
+        return { code: 0 };
+      } catch (error) {
+        if (isDaemonApiError(error)) {
+          return { code: error.code ?? -1, msg: error.message };
+        }
+        return { code: -1, msg: error instanceof Error ? error.message : String(error) };
+      }
+    };
 
     return {
       subscribe(sessionId: string, cursor?: { seq: number; epoch?: string }): void {
@@ -2176,6 +2358,26 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
         // forgotten, deleted, or WS-LRU-evicted) actually releases the memory.
         // A later re-subscribe rebuilds via resync/seedSnapshot as usual.
         projector.forgetSession(sessionId);
+      },
+      subscribeConversation(): void {
+        // No conversation-feed WS channel on this daemon: the transcript
+        // stream is the live source. Kept as an explicit no-op so the ported
+        // conversation pool can hold its expected seam.
+      },
+      unsubscribeConversation(): void {},
+      watchTaskOutput(): void {
+        // Task output is read over REST; there is no WS output channel.
+      },
+      unwatchTaskOutput(): void {},
+      stopTask(sessionId: string, _agentId: string, taskId: string): Promise<TaskCommandResult> {
+        return runTaskCommand(sessionId, taskId, 'cancel');
+      },
+      backgroundTask(
+        sessionId: string,
+        _agentId: string,
+        taskId: string,
+      ): Promise<TaskCommandResult> {
+        return runTaskCommand(sessionId, taskId, 'detach');
       },
       subscribeTranscript(sessionId: string, agentId: string, sinceSeq?: number): void {
         socket.subscribeTranscript(sessionId, agentId, sinceSeq);
@@ -2255,6 +2457,12 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     return {
       subscribe: () => {},
       unsubscribe: () => {},
+      subscribeConversation: () => {},
+      unsubscribeConversation: () => {},
+      watchTaskOutput: () => {},
+      unwatchTaskOutput: () => {},
+      stopTask: async () => ({ code: -1, msg: 'transcript channel has no task commands' }),
+      backgroundTask: async () => ({ code: -1, msg: 'transcript channel has no task commands' }),
       subscribeTranscript: (sessionId, agentId, sinceSeq) =>
         socket.subscribeTranscript(sessionId, agentId, sinceSeq),
       unsubscribeTranscript: (sessionId, agentIds) =>
@@ -2272,6 +2480,308 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       close: () => socket.close(),
     };
   }
+
+  // -------------------------------------------------------------------------
+  // Ported UI surface (kimi renderer compatibility layer)
+  //
+  // Supported members map onto real daemon routes. Members the daemon does not
+  // host degrade in the open: lists return empty, nullable reads return null,
+  // and operations that would otherwise look successful reject with a message
+  // naming the missing capability.
+  // -------------------------------------------------------------------------
+
+  async listSessionGroups(
+    input?: ListSessionGroupsInput,
+    _options?: ReadRequestOptions,
+  ): Promise<SessionGroupsPage> {
+    const page = await this.listSessionGroupsV2({
+      groupPageSize: input?.groupPageSize,
+      hasPrompt: input?.hasPrompt,
+      workspaceIds: input?.workspaceIds,
+      archived: input?.archived === 'all' ? undefined : input?.archived,
+      pageSize: input?.pageSize,
+      pageToken: input?.pageToken,
+    });
+    return {
+      groups: page.groups.map((group) => ({
+        workspaceId: group.workspace.id,
+        sessions: group.sessions.map(toAppSessionFromV2),
+        total: group.total,
+      })),
+      hasMore: page.hasMore,
+      nextPageToken: page.nextPageToken,
+      total: page.total,
+    };
+  }
+
+  async getTurnFileChanges(
+    sessionId: string,
+    turnNumber: number,
+    _options?: ReadRequestOptions,
+  ): Promise<TurnFileHistoryChange[] | 'unrecorded'> {
+    const data = await this.http.get<{
+      changes: TurnFileHistoryChange[];
+      recorded: boolean;
+    }>(`/sessions/${encodeURIComponent(sessionId)}/file-history/changes`, {
+      turn_id: turnNumber,
+    });
+    return data.recorded ? data.changes : 'unrecorded';
+  }
+
+  async getTurnFileContent(
+    sessionId: string,
+    turnNumber: number,
+    path: string,
+    phase?: 'start' | 'end',
+  ): Promise<TurnFileHistoryContent | null> {
+    const data = await this.http.get<{ content: TurnFileHistoryContent | null }>(
+      `/sessions/${encodeURIComponent(sessionId)}/file-history/content`,
+      { turn_id: turnNumber, path, phase },
+    );
+    return data.content;
+  }
+
+  async reloadSession(sessionId: string): Promise<AppSession> {
+    return this.getSession(sessionId);
+  }
+
+  /** The daemon has no hard delete; archiving is the closest supported action
+      and is what the admin view's delete affordance means here. */
+  async deleteSession(sessionId: string): Promise<{ deleted: true }> {
+    await this.archiveSession(sessionId);
+    return { deleted: true };
+  }
+
+  async cancelSession(
+    sessionId: string,
+    _options?: { agentId?: string; includeBackground?: boolean },
+  ): Promise<{ cancelled: boolean }> {
+    const data = await this.abortSession(sessionId);
+    return { cancelled: data.aborted };
+  }
+
+  /** Steer = submit a prompt into the active turn (same route the TUI uses). */
+  async steerPrompt(sessionId: string, input: PromptSubmission): Promise<PromptSubmitResult> {
+    return this.submitPrompt(sessionId, input);
+  }
+
+  async continueSession(_sessionId: string): Promise<{ continued: true }> {
+    throw unsupported('continueSession', 'POST /sessions/{id}:continue');
+  }
+
+  async takeoverSessionLock(_sessionId: string): Promise<void> {
+    throw unsupportedCapability('sessionTakeover', 'takeoverSessionLock');
+  }
+
+  async getAgentTurns(
+    _sessionId: string,
+    _agentId: string,
+    _input?: AgentTurnsQuery,
+    _options?: ReadRequestOptions,
+  ): Promise<ConversationTurnsPage> {
+    throw unsupported('getAgentTurns', 'GET /sessions/{id}/agents/{agentId}/turns');
+  }
+
+  async getSessionContextSummary(
+    _sessionId: string,
+    _agentId?: string,
+    _options?: ReadRequestOptions,
+  ): Promise<SessionContextSummary> {
+    throw unsupported('getSessionContextSummary', 'GET /sessions/{id}/context');
+  }
+
+  async getGitStatusBatch(
+    sessionId: string,
+    input: { roots: string[]; includePullRequest?: boolean },
+    _options?: ReadRequestOptions,
+  ): Promise<GitStatusBatchResult> {
+    const results: GitStatusBatchResult['results'] = {};
+    const errors: GitStatusBatchResult['errors'] = {};
+    // `fs:git_status` reports the session's own working tree; there is no
+    // per-root probe. Answer for the session's root and name the gap for the
+    // others instead of silently omitting them.
+    let sessionRoot: string | undefined;
+    try {
+      sessionRoot = (await this.getSession(sessionId)).cwd;
+    } catch {
+      sessionRoot = undefined;
+    }
+    let status: GitStatusBatchResult['results'][string] | undefined;
+    if (sessionRoot !== undefined) {
+      try {
+        status = await this.getGitStatus(sessionId);
+      } catch (error) {
+        errors[sessionRoot] = { code: 0, msg: error instanceof Error ? error.message : String(error) };
+      }
+    }
+    for (const root of input.roots) {
+      if (root === sessionRoot && status !== undefined) results[root] = status;
+      else if (errors[root] === undefined) {
+        errors[root] = {
+          code: 0,
+          msg: 'per-root git status is not supported by this daemon',
+        };
+      }
+    }
+    return { results, errors };
+  }
+
+  async getPullRequestBatch(
+    sessionId: string,
+    input: { roots: string[] },
+    options?: ReadRequestOptions,
+  ): Promise<PullRequestBatchResult> {
+    const batch = await this.getGitStatusBatch(sessionId, input, options);
+    const results: PullRequestBatchResult['results'] = {};
+    for (const [root, entry] of Object.entries(batch.results)) {
+      results[root] = entry.pullRequest;
+    }
+    return { results, errors: batch.errors };
+  }
+
+  async getWorkspaceTrust(
+    workspaceId: string,
+    _options?: ReadRequestOptions,
+  ): Promise<{ trusted: boolean }> {
+    return this.http.get<{ trusted: boolean }>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/trust`,
+    );
+  }
+
+  async trustWorkspace(workspaceId: string): Promise<{ trusted: boolean }> {
+    return this.http.post<{ trusted: boolean }>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/trust`,
+      {},
+    );
+  }
+
+  /** The daemon registers extra directories via `add-dir`; there is no
+      "primary path" switch, so this adds the directory and returns the row. */
+  async setWorkspacePrimary(id: string, path: string): Promise<AppWorkspace> {
+    await this.http.post(`/workspaces/${encodeURIComponent(id)}/add-dir`, { path });
+    const rows = await this.listWorkspaces();
+    const found = rows.find((row) => row.id === id);
+    if (found === undefined) throw new Error(`workspace ${id} is not registered`);
+    return found;
+  }
+
+  async getMcpAuthStatuses(options?: { cwd?: string }): Promise<AppMcpAuthStatus[]> {
+    return this.httpV2.get<AppMcpAuthStatus[]>('/mcp/auth-statuses', { cwd: options?.cwd });
+  }
+
+  async beginMcpAuth(
+    locator: AppMcpServerLocator,
+    options?: { cwd?: string },
+  ): Promise<AppMcpAuthBeginResult> {
+    const path =
+      options?.cwd === undefined
+        ? '/mcp/auth::begin'
+        : `/mcp/auth::begin?cwd=${encodeURIComponent(options.cwd)}`;
+    return this.httpV2.post<AppMcpAuthBeginResult>(path, locator);
+  }
+
+  async completeMcpAuth(input: {
+    flowId: string;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+  }): Promise<null> {
+    await this.httpV2.post<null>('/mcp/auth::complete', {
+      flowId: input.flowId,
+      timeoutMs: input.timeoutMs,
+    });
+    return null;
+  }
+
+  async cancelMcpAuth(flowId: string): Promise<null> {
+    await this.httpV2.post<null>('/mcp/auth::cancel', { flowId });
+    return null;
+  }
+
+  async resetMcpAuth(locator: AppMcpServerLocator, options?: { cwd?: string }): Promise<null> {
+    const path =
+      options?.cwd === undefined
+        ? '/mcp/auth::reset'
+        : `/mcp/auth::reset?cwd=${encodeURIComponent(options.cwd)}`;
+    await this.httpV2.post<null>(path, locator);
+    return null;
+  }
+
+  async getPluginInfo(_pluginId: string, _locale?: string): Promise<AppPluginCapabilities> {
+    throw unsupported('getPluginInfo', 'GET /plugins/{id}/info');
+  }
+
+  async previewPlugin(_input: {
+    marketplaceId: string;
+    expectedVersion?: string;
+    expectedSha256?: string;
+    locale?: string;
+  }): Promise<AppPluginCapabilities> {
+    throw unsupported('previewPlugin', 'marketplace plugin preview');
+  }
+
+  async getClientConfig(_name: string, _options?: ReadRequestOptions): Promise<unknown> {
+    throw unsupported('getClientConfig', 'GET /config/{name}');
+  }
+
+  async evaluateSessionRating(
+    _sessionId: string,
+    _turnId: string,
+  ): Promise<AppSessionRatingOffer | null> {
+    throw unsupportedCapability('sessionRating', 'evaluateSessionRating');
+  }
+
+  async reportSessionRating(
+    _sessionId: string,
+    _report: AppSessionRatingReport,
+  ): Promise<void> {
+    throw unsupportedCapability('sessionRating', 'reportSessionRating');
+  }
+
+  async listHosts(): Promise<AppHost[]> {
+    return [];
+  }
+
+  async listHostSshConfig(): Promise<AppSshConfigHosts> {
+    return { configPath: '', exists: false, hosts: [] };
+  }
+
+  async connectHost(_hostId: string): Promise<AppHostTestResult> {
+    throw unsupportedCapability('remoteHosts', 'connectHost');
+  }
+
+  async testHost(_input: {
+    host: string;
+    identityFile?: string;
+    remoteBin?: string;
+  }): Promise<AppHostTestResult> {
+    throw unsupportedCapability('remoteHosts', 'testHost');
+  }
+
+  async putHost(_input: {
+    id?: string;
+    host: string;
+    name?: string;
+    identityFile?: string;
+    remoteBin?: string;
+    enabled?: boolean;
+  }): Promise<AppHost> {
+    throw unsupportedCapability('remoteHosts', 'putHost');
+  }
+
+  async deleteHost(_hostId: string): Promise<void> {
+    throw unsupportedCapability('remoteHosts', 'deleteHost');
+  }
+
+  async copyProvidersToHost(_hostId: string): Promise<AppProviderCopyResult> {
+    throw unsupportedCapability('remoteHosts', 'copyProvidersToHost');
+  }
+}
+
+function unsupported(operation: string, route: string): Error {
+  return new Error(
+    `[app-core] ${operation} is not supported by this daemon (no ${route}); ` +
+      'the feature is hidden or degrades in the UI.',
+  );
 }
 
 function toProviderRefreshResult(data: WireProviderRefreshResult): ProviderRefreshResult {

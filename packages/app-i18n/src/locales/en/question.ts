@@ -7,4 +7,6 @@ export default {
   minimize: 'Minimize',
   expand: 'Expand',
   hint: '↑↓ to choose · Enter to confirm',
+  otherLabel: 'Other',
+  otherPlaceholder: 'Share your thoughts…',
 } as const;

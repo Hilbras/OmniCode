@@ -1287,7 +1287,7 @@ export class TelegramConnectorService implements ITelegramConnectorService {
     callback: NonNullable<TelegramUpdate['callback_query']>,
   ): Promise<void> {
     const data = callback.data ?? '';
-    const [kind, id, action, questionIndex, optionIndex] = data.split(':');
+    const [kind, id, action, questionIndex] = data.split(':');
     const chatId = callback.message?.chat.id;
     if (chatId === undefined) return;
     if (!(await this.isAllowed(chatId))) {

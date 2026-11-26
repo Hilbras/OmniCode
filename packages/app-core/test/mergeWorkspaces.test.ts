@@ -5,7 +5,15 @@ import { mergeWorkspaces, type MergeWorkspacesInput } from '../src/lib/mergeWork
 import { workspaceRootKey } from '../src/lib/rootKey';
 
 function ws(root: string, extra: Partial<AppWorkspace> = {}): AppWorkspace {
-  return { id: `wd_${root}`, root, name: root, sessionCount: 0, ...extra };
+  return {
+    id: `wd_${root}`,
+    root,
+    name: root,
+    kind: 'managed',
+    additionalDirs: [],
+    sessionCount: 0,
+    ...extra,
+  };
 }
 
 function input(overrides: Partial<MergeWorkspacesInput>): MergeWorkspacesInput {

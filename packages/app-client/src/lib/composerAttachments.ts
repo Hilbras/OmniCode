@@ -7,8 +7,40 @@
 // DOM-free so node tests can drive it.
 
 import { attachmentKeyFor, newAttId, nextAttachmentSeq, normalizeAttachmentPath, type AttachmentEntry } from '@hilbras/app-composer/attachmentMeta';
+import { nextAttachmentMediaOrdinal } from '@hilbras/app-composer/features/attachment';
 import type { TurnAttachment } from '@hilbras/app-core/client';
+import { isModelSupportedImageMime } from '@hilbras/app-core/lib';
 import type { PromptAttachment } from '../client/types';
+
+export type AttachmentInputSource = 'drop' | 'picker' | 'paste-editor' | 'paste-composer' | 'screenshot';
+
+export function insertsAttachmentReference(
+  kind: 'file' | 'image' | 'video',
+  source: AttachmentInputSource,
+  enabled = false,
+): boolean {
+  return kind === 'file' || (enabled && kind === 'image' && source === 'paste-editor');
+}
+
+export function attachmentKind(mime: string): 'image' | 'video' | 'file' {
+  const base = mime.split(';', 1)[0]!.trim().toLowerCase();
+  if (isModelSupportedImageMime(base)) return 'image';
+  if (base.startsWith('video/')) return 'video';
+  return 'file';
+}
+
+export function mediaReorderTargetIndex(
+  orderedIds: readonly string[],
+  mediaIds: readonly string[],
+  attId: string,
+  to: number,
+): number | null {
+  const from = mediaIds.indexOf(attId);
+  const targetId = mediaIds[to];
+  if (from === -1 || targetId === undefined || from === to) return null;
+  const fullIndex = orderedIds.indexOf(targetId);
+  return fullIndex === -1 ? null : fullIndex;
+}
 
 /** The plan for one incoming file: which attId its pill gets, the registry
  *  entry to upsert (null when an existing entry is reused by key), and
@@ -30,6 +62,10 @@ export interface FileAttachmentPlan {
    *  interrupted — re-dropping a file whose pill went dead must not stay
    *  dead. A ready or in-flight entry is left alone. */
   startUpload: boolean;
+  /** True when the same key now addresses DIFFERENT bytes (size/mtime
+   *  mismatch): the entry keeps its identity but its remote file identity
+   *  must be cleared before the restart upload. */
+  resetRemoteIdentity: boolean;
 }
 
 /** Plan a file pill for a dropped/picked/pasted file. A path-backed file
@@ -57,15 +93,24 @@ export interface FileAttachmentPlan {
  *  instead. */
 export function planFileAttachment(
   entries: readonly AttachmentEntry[],
-  args: { name: string; size: number; path: string | null; mediaType?: string; lastModified?: number; seq?: number },
+  args: {
+    name: string;
+    size: number;
+    path: string | null;
+    mediaType?: string;
+    lastModified?: number;
+    seq?: number;
+    kind?: 'file' | 'image' | 'video';
+  },
 ): FileAttachmentPlan {
+  const kind = args.kind ?? 'file';
   const path = args.path === null ? undefined : normalizeAttachmentPath(args.path);
   if (path !== undefined) {
-    const key = attachmentKeyFor({ kind: 'file', path, attId: '' });
+    const key = attachmentKeyFor({ kind, path, attId: '' });
     // A mid-upload version change mints a SECOND entry on the same key (see
     // below) — prefer the newest same-key entry so a later re-drop compares
     // versions against the latest upload, not the stale first one.
-    const existing = entries.findLast((entry) => entry.key === key);
+    const existing = entries.findLast((entry) => entry.key === key && entry.kind === kind);
     if (existing) {
       // Version check (see the header note). A missing marker can't prove a
       // change — only a RECORDED mismatch counts (an entry restored from a
@@ -90,13 +135,14 @@ export function planFileAttachment(
           startUpload:
             !existing.uploading &&
             (versionChanged || existing.error !== undefined || existing.fileId === undefined),
+          resetRemoteIdentity: versionChanged,
         };
       }
     }
   } else {
     let candidates = entries.filter(
       (entry) =>
-        entry.kind === 'file' &&
+        entry.kind === kind &&
         entry.path === undefined &&
         entry.error !== undefined &&
         !entry.uploading &&
@@ -107,15 +153,18 @@ export function planFileAttachment(
       const byMtime = candidates.filter((entry) => entry.lastModified === args.lastModified);
       if (byMtime.length === 1) candidates = byMtime;
     }
-    if (candidates.length === 1) return { attId: candidates[0]!.attId, entry: null, startUpload: true };
+    if (candidates.length === 1) {
+      return { attId: candidates[0]!.attId, entry: null, startUpload: true, resetRemoteIdentity: false };
+    }
   }
   const attId = newAttId();
+  const media = kind === 'image' || kind === 'video';
   return {
     attId,
     entry: {
       attId,
-      key: attachmentKeyFor({ kind: 'file', path, attId }),
-      kind: 'file',
+      key: attachmentKeyFor({ kind, path, attId }),
+      kind,
       name: args.name,
       size: args.size,
       mediaType: args.mediaType,
@@ -123,11 +172,13 @@ export function planFileAttachment(
       // A batch-pre-assigned stamp (routeFiles) wins so one batch's files
       // and media interleave by selection order; otherwise stamp now.
       seq: args.seq ?? nextAttachmentSeq(),
+      mediaOrdinal: media ? nextAttachmentMediaOrdinal(entries) : undefined,
       path,
       refCount: 1,
       uploading: true,
     },
     startUpload: true,
+    resetRemoteIdentity: false,
   };
 }
 
@@ -198,6 +249,70 @@ export function buildFileSubmitPayload(
   return { promptAttachments, rewriteAttIds };
 }
 
+/** The pill-flow submit assembly: like buildFileSubmitPayload, but it also
+ *  carries media pills and returns the per-family attIds the composer needs
+ *  for its caret/link bookkeeping. */
+export function buildSubmitPayload(
+  orderedAttIds: readonly string[],
+  entries: readonly AttachmentEntry[],
+  opts?: { sessionId?: string },
+): { promptAttachments: PromptAttachment[]; fileAttIds: string[]; mediaAttIds: string[] } {
+  const byAttId = new Map(entries.map((entry) => [entry.attId, entry]));
+  const promptAttachments: PromptAttachment[] = [];
+  const fileAttIds: string[] = [];
+  const mediaAttIds: string[] = [];
+  for (const attId of orderedAttIds) {
+    const entry = byAttId.get(attId);
+    if (!entry) continue;
+    if (entry.kind === 'folder') continue;
+    if (entry.uploading || entry.error !== undefined || entry.fileId === undefined) continue;
+    if (opts !== undefined && entry.sessionId !== undefined && entry.sessionId !== opts.sessionId) continue;
+    promptAttachments.push({
+      clientId: entry.attId,
+      fileId: entry.fileId,
+      kind: entry.kind,
+      sessionId: entry.sessionId,
+      name: entry.name,
+      mediaType: entry.mediaType,
+      size: entry.size,
+      ...(entry.mediaOrdinal === undefined ? {} : { mediaOrdinal: entry.mediaOrdinal }),
+    });
+    if (entry.kind === 'file') fileAttIds.push(attId);
+    else mediaAttIds.push(attId);
+  }
+  return { promptAttachments, fileAttIds, mediaAttIds };
+}
+
+export function mergePatchedDraftEntries(
+  persisted: readonly AttachmentEntry[],
+  attId: string,
+  patch: Partial<Omit<AttachmentEntry, 'attId' | 'key' | 'refCount'>>,
+  storeEntry: AttachmentEntry | undefined,
+): AttachmentEntry[] {
+  const next = applyEntryPatch(persisted, attId, patch);
+  if (storeEntry !== undefined && !next.some((entry) => entry.attId === attId)) next.push(storeEntry);
+  return next;
+}
+
+export function snapshotAttachmentEntries(entries: readonly AttachmentEntry[]): AttachmentEntry[] {
+  return entries.map((entry) => ({
+    ...entry,
+    previewUrl: undefined,
+    uploadProgress: undefined,
+  }));
+}
+
+export function retainAttachmentsForDeparture(
+  entries: readonly AttachmentEntry[],
+  referencedAttIds: readonly string[],
+): AttachmentEntry[] {
+  const referenced = new Set(referencedAttIds);
+  return entries.filter(
+    (entry) =>
+      entry.kind === 'image' || entry.kind === 'video' || referenced.has(entry.attId),
+  );
+}
+
 /** The send gate's pill verdict over the doc-referenced entries (the
  *  registry is doc-reconciled, so every entry IS referenced). All three
  *  flags block submission:
@@ -220,12 +335,14 @@ export function buildFileSubmitPayload(
 export function pillSubmitBlockers(
   entries: readonly AttachmentEntry[],
   docAttIds?: readonly string[],
+  opts?: { sessionId?: string },
 ): { uploading: boolean; errored: boolean; missing: boolean } {
   let uploading = false;
   let errored = false;
   for (const entry of entries) {
     if (entry.uploading) uploading = true;
     if (entry.error !== undefined) errored = true;
+    if (opts !== undefined && entry.sessionId !== undefined && entry.sessionId !== opts.sessionId) errored = true;
   }
   let missing = false;
   if (docAttIds !== undefined) {

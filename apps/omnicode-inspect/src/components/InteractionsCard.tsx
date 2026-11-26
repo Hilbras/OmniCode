@@ -7,7 +7,7 @@
  * is clicked.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useConnection } from '../connection';
 import {
@@ -17,6 +17,7 @@ import {
   listPendingApprovals,
   listPendingQuestions,
   type QuestionAnswerWire,
+  type QuestionItemWire,
   type QuestionWire,
 } from '../interactions/api';
 import { ActionButton, Badge, ErrorLine, JsonView } from '../ui';
@@ -34,13 +35,31 @@ export function InteractionsCard({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState<unknown>(null);
   const api = { baseUrl, token: config.token, sessionId };
 
+  // A response for a session that is no longer rendered must never populate
+  // this card. The session pane also remounts the card per session; this guard
+  // covers direct prop changes.
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
+  const requestSeq = useRef(0);
+  useEffect(() => {
+    requestSeq.current += 1;
+    setPending([]);
+    setError(null);
+  }, [sessionId]);
+
+  const isCurrentSession = (): boolean => sessionRef.current === sessionId;
+
   const reload = async () => {
+    const requestedSession = sessionId;
+    const seq = ++requestSeq.current;
+    const stale = (): boolean => requestedSession !== sessionRef.current || seq !== requestSeq.current;
     try {
       setError(null);
       const [approvals, questions] = await Promise.all([
         listPendingApprovals(api),
         listPendingQuestions(api),
       ]);
+      if (stale()) return;
       setPending([
         ...approvals.map((p) => ({
           id: p.approval_id,
@@ -58,32 +77,36 @@ export function InteractionsCard({ sessionId }: { sessionId: string }) {
         })),
       ]);
     } catch (error) {
+      if (stale()) return;
       setError(error);
     }
   };
 
   const decide = async (id: string, decision: 'approved' | 'rejected') => {
+    if (!isCurrentSession()) return;
     try {
       await decideApproval(api, id, decision);
-      await reload();
+      if (isCurrentSession()) await reload();
     } catch (error) {
-      setError(error);
+      if (isCurrentSession()) setError(error);
     }
   };
   const answer = async (id: string, answers: Readonly<Record<string, QuestionAnswerWire>>) => {
+    if (!isCurrentSession()) return;
     try {
       await answerQuestion(api, id, answers, 'click');
-      await reload();
+      if (isCurrentSession()) await reload();
     } catch (error) {
-      setError(error);
+      if (isCurrentSession()) setError(error);
     }
   };
   const dismiss = async (id: string) => {
+    if (!isCurrentSession()) return;
     try {
       await dismissQuestion(api, id);
-      await reload();
+      if (isCurrentSession()) await reload();
     } catch (error) {
-      setError(error);
+      if (isCurrentSession()) setError(error);
     }
   };
 
@@ -150,6 +173,51 @@ export function InteractionsCard({ sessionId }: { sessionId: string }) {
   );
 }
 
+interface QuestionDraft {
+  readonly single?: string;
+  readonly multi?: readonly string[];
+  readonly other?: string;
+  readonly skipped?: boolean;
+}
+
+type QuestionDrafts = Readonly<Record<string, QuestionDraft>>;
+
+/** One question's answer, or null while the draft is still incomplete. */
+function draftAnswer(
+  question: QuestionItemWire,
+  draft: QuestionDraft | undefined,
+): QuestionAnswerWire | null {
+  if (draft?.skipped === true) return { kind: 'skipped' };
+  const other = draft?.other?.trim() ?? '';
+  if (question.multi_select === true) {
+    const selected = draft?.multi ?? [];
+    if (selected.length > 0 && other !== '') {
+      return { kind: 'multi_with_other', option_ids: selected, other_text: other };
+    }
+    if (other !== '') return { kind: 'other', text: other };
+    if (selected.length > 0) return { kind: 'multi', option_ids: selected };
+    return null;
+  }
+  if (other !== '') return { kind: 'other', text: other };
+  if (draft?.single !== undefined) return { kind: 'single', option_id: draft.single };
+  return null;
+}
+
+/** Build the complete answer record for a multi-question request. */
+function completeAnswers(
+  questions: readonly QuestionItemWire[],
+  drafts: QuestionDrafts,
+): { answers: Record<string, QuestionAnswerWire>; missing: readonly string[] } {
+  const answers: Record<string, QuestionAnswerWire> = {};
+  const missing: string[] = [];
+  for (const question of questions) {
+    const answer = draftAnswer(question, drafts[question.id]);
+    if (answer === null) missing.push(question.id);
+    else answers[question.id] = answer;
+  }
+  return { answers, missing };
+}
+
 function QuestionView({
   wire,
   onAnswer,
@@ -159,35 +227,102 @@ function QuestionView({
   onAnswer: (answers: Readonly<Record<string, QuestionAnswerWire>>) => void;
   onDismiss: () => void;
 }) {
+  const [drafts, setDrafts] = useState<QuestionDrafts>({});
+  // A one-question, single-select request keeps its old click-to-answer
+  // behavior; everything else collects a draft and submits one record.
+  const singleImmediate = wire.questions.length === 1 && wire.questions[0]?.multi_select !== true;
+
+  const setDraft = (questionId: string, update: (current: QuestionDraft | undefined) => QuestionDraft) => {
+    setDrafts((current) => ({ ...current, [questionId]: update(current[questionId]) }));
+  };
+
+  const chooseSingle = (question: QuestionItemWire, optionId: string) => {
+    if (singleImmediate) {
+      onAnswer({ [question.id]: { kind: 'single', option_id: optionId } });
+      return;
+    }
+    setDraft(question.id, () => ({ single: optionId }));
+  };
+
+  const toggleMulti = (question: QuestionItemWire, optionId: string) => {
+    setDraft(question.id, (current) => {
+      const selected = current?.multi ?? [];
+      return {
+        ...current,
+        skipped: false,
+        multi: selected.includes(optionId)
+          ? selected.filter((id) => id !== optionId)
+          : [...selected, optionId],
+      };
+    });
+  };
+
+  const chooseOther = (question: QuestionItemWire) => {
+    const raw = window.prompt(question.other_label ?? question.question);
+    if (raw === null) return;
+    setDraft(question.id, (current) => ({ ...current, single: undefined, other: raw, skipped: false }));
+  };
+
+  const toggleSkip = (question: QuestionItemWire) => {
+    setDraft(question.id, (current) => ({ skipped: current?.skipped !== true }));
+  };
+
+  const { answers, missing } = completeAnswers(wire.questions, drafts);
+
   return (
     <>
-      {wire.questions.map((q) => (
-        <div key={q.id} className="mb-1.5">
-          <div className="mb-1 text-[11px] text-neutral-300">{q.question}</div>
-          <div className="flex flex-wrap gap-1.5">
-            {q.options.map((opt) => (
-              <ActionButton
-                key={opt.id}
-                onClick={() => onAnswer({ [q.id]: { kind: 'single', option_id: opt.id } })}
-              >
-                {opt.label}
+      {wire.questions.map((q) => {
+        const draft = drafts[q.id];
+        return (
+          <div key={q.id} className="mb-2">
+            <div className="mb-1 text-[11px] text-neutral-300">{q.question}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {q.multi_select === true
+                ? q.options.map((opt) => (
+                    <label
+                      key={opt.id}
+                      className="flex items-center gap-1 rounded border border-neutral-700 px-2 py-1 text-[11px] text-neutral-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={draft?.multi?.includes(opt.id) === true}
+                        onChange={() => toggleMulti(q, opt.id)}
+                      />
+                      {opt.label}
+                    </label>
+                  ))
+                : q.options.map((opt) => (
+                    <ActionButton
+                      key={opt.id}
+                      active={draft?.single === opt.id}
+                      onClick={() => chooseSingle(q, opt.id)}
+                    >
+                      {opt.label}
+                    </ActionButton>
+                  ))}
+              {q.allow_other === false ? null : (
+                <ActionButton
+                  active={(draft?.other?.trim() ?? '') !== ''}
+                  onClick={() => chooseOther(q)}
+                >
+                  {q.other_label ?? 'Other...'}
+                </ActionButton>
+              )}
+              <ActionButton active={draft?.skipped === true} onClick={() => toggleSkip(q)}>
+                {draft?.skipped === true ? 'Skipped' : 'Skip'}
               </ActionButton>
-            ))}
-            {q.allow_other === false ? null : (
-              <ActionButton
-                onClick={() => {
-                  const raw = window.prompt(q.question);
-                  if (raw !== null) onAnswer({ [q.id]: { kind: 'other', text: raw } });
-                }}
-              >
-                Other…
-              </ActionButton>
-            )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
       {wire.questions.length === 0 ? <JsonView data={wire} /> : null}
-      <div className="mt-1.5">
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <ActionButton disabled={missing.length > 0} onClick={() => onAnswer(answers)}>
+          Submit answers
+        </ActionButton>
+        {missing.length > 0 ? (
+          <span className="text-[10px] text-neutral-500">{missing.length} unanswered</span>
+        ) : null}
         <ActionButton danger onClick={onDismiss}>
           Dismiss
         </ActionButton>

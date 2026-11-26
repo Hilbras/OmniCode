@@ -15,6 +15,7 @@ import type {
   ThinkingLevel,
 } from '@hilbras/app-core/api';
 import type { ConnectionState, PermissionMode } from '@hilbras/app-core/client/types';
+import type { ComposerDocumentSnapshot } from '@hilbras/app-composer/model';
 
 export interface GitStatusEntry {
   branch: string;
@@ -32,6 +33,8 @@ export interface GitStatusEntry {
     name/mediaType/size feed the wire file shape (the server's file-store meta
     stays authoritative, so a chip reloaded from history may omit them). */
 export type PromptAttachment = {
+  /** Client-side pill identity, carried through submit/queue/restore. */
+  clientId?: string;
   fileId: string;
   kind: 'image' | 'video' | 'file';
   /** Set for media restored from a session transcript. The file id then
@@ -40,19 +43,53 @@ export type PromptAttachment = {
   name?: string;
   mediaType?: string;
   size?: number;
+  /** 1-based media position among the prompt's image/video attachments. */
+  mediaOrdinal?: number;
 };
+
+/** A skill selected in the composer, carried with the prompt so the daemon
+    activates it for the submitted turn. */
+export interface PromptSkillActivation {
+  name: string;
+  path?: string;
+  args?: string;
+}
+
+/** A prompt ready to submit: the text plus the rich-text snapshot, uploaded
+    attachments and skill selections that travel with it. */
+export interface PromptEnvelope {
+  text: string;
+  snapshot?: ComposerDocumentSnapshot;
+  attachments: PromptAttachment[];
+  skills: PromptSkillActivation[];
+}
+
+/** The caller-supplied half of a prompt envelope: attachments and skills are
+    optional and normalized to empty arrays when the envelope is created. */
+export interface PromptEnvelopeContent {
+  text: string;
+  snapshot?: ComposerDocumentSnapshot;
+  attachments?: PromptAttachment[];
+  skills?: PromptSkillActivation[];
+}
 
 /** A prompt waiting for the session to go idle. Keeps the uploaded
     fileIds so attachments survive queueing (not just the text). The id keys
     the per-entry flush failure budget locally (assigned at enqueue). */
-interface QueuedPrompt {
+export interface QueuedPrompt {
   text: string;
+  snapshot?: ComposerDocumentSnapshot;
   attachments?: PromptAttachment[];
+  skills?: PromptSkillActivation[];
   id?: string;
   /** The pre-rewrite draft for edit-reload (selection quote pills revive
       from their link form) — the queued `text` stays the daemon-bound wire
       form and is never touched by editing. */
   editText?: string;
+  kind?: 'prompt' | 'compact';
+  instruction?: string;
+  enqueuedAt?: number;
+  compactRetries?: number;
 }
 
 /** Membership of the signed-in managed account: 'member' or 'free' once

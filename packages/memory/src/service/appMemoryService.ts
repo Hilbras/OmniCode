@@ -97,6 +97,7 @@ export class AppMemoryService extends Disposable implements IMemoryService {
       now,
       ownsStore: true,
       readEvidence: (ref) => readProjectFile(fs, bootstrap.cwd, ref),
+      reranker: new LexicalMemoryReranker({ relevanceWeight: 0.2 }),
     });
     this.maintenance = new MemoryMaintenanceScheduler({
       memory: this.delegate,

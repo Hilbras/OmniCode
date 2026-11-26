@@ -1,7 +1,7 @@
 // apps/omnicode-web/src/components/chat/tool-calls/toolRegistry.ts
 import type { Component } from 'vue';
 import type { ToolCall } from '@hilbras/app-core/client/types';
-import { normalizeToolName } from '@hilbras/app-components';
+import { normalizeToolName } from '../../lib/toolMeta';
 import AgentTool from './AgentTool.vue';
 import AskUserTool from './AskUserTool.vue';
 import BashTool from './BashTool.vue';

@@ -25,5 +25,11 @@ export default {
     loggedInHint: 'Your model service is ready to use',
     finish: 'Finish',
     skip: 'Skip for now',
+    kimiTitle: 'Sign in with Kimi',
+    kimiHint: 'Ready out of the box with Kimi membership benefits',
+    kimiCnTitle: 'Kimi Code',
+    kimiCnHint: 'Sign in with your kimi.com account',
+    kimiOverseasTitle: 'Kimi Code',
+    kimiOverseasHint: 'Sign in with your kimi.ai account',
   },
 } as const;

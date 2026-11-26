@@ -14,4 +14,6 @@ export default {
   errorBoundaryRetry: 'Try again',
   /** defineAsyncComponent errorComponent (e.g. the design-system overlay). */
   asyncLoadFailed: 'Failed to load. Close this view and try again.',
+  decrease: 'Decrease',
+  increase: 'Increase',
 } as const;

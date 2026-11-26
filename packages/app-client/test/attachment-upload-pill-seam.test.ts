@@ -154,10 +154,10 @@ describe('insertFileAttachment seam', () => {
     att.handleFileInputChange(inputEvent([pdfFile()]));
 
     expect(insertFileAttachment).toHaveBeenCalledOnce();
-    const [file, path, at] = insertFileAttachment.mock.calls[0]!;
+    const [file, path, context] = insertFileAttachment.mock.calls[0]!;
     expect((file as File).name).toBe('a.pdf');
     expect(path).toBe('/abs/a.pdf');
-    expect(at).toBeUndefined();
+    expect(context).toEqual({ source: 'picker' });
     // Handled as a pill — the chip strip stays empty.
     expect(att.attachments.value).toHaveLength(0);
   });
@@ -214,7 +214,10 @@ describe('insertFileAttachment seam', () => {
     att.handleDrop(dropEvent([pdfFile()], { clientX: 120, clientY: 48 }));
 
     expect(insertFileAttachment).toHaveBeenCalledOnce();
-    expect(insertFileAttachment.mock.calls[0]![2]).toEqual({ clientX: 120, clientY: 48 });
+    expect(insertFileAttachment.mock.calls[0]![2]).toEqual({
+      source: 'drop',
+      at: { clientX: 120, clientY: 48 },
+    });
     expect(att.attachments.value).toHaveLength(0);
   });
 
@@ -230,9 +233,9 @@ describe('insertFileAttachment seam', () => {
 
     expect(insertFileAttachment).toHaveBeenCalledTimes(3);
     expect(insertFileAttachment.mock.calls.map((call) => [call[0].name, call[2]])).toEqual([
-      ['a.pdf', { clientX: 120, clientY: 48 }],
-      ['b.pdf', undefined],
-      ['c.pdf', undefined],
+      ['a.pdf', { source: 'drop', at: { clientX: 120, clientY: 48 } }],
+      ['b.pdf', { source: 'drop' }],
+      ['c.pdf', { source: 'drop' }],
     ]);
   });
 
@@ -245,8 +248,8 @@ describe('insertFileAttachment seam', () => {
     att.handleDrop(dropEvent([pdfFile('a.pdf'), pdfFile('b.pdf')], { clientX: 120, clientY: 48 }));
 
     expect(insertFileAttachment.mock.calls.map((call) => call[2])).toEqual([
-      { clientX: 120, clientY: 48 },
-      { clientX: 120, clientY: 48 },
+      { source: 'drop', at: { clientX: 120, clientY: 48 } },
+      { source: 'drop', at: { clientX: 120, clientY: 48 } },
     ]);
     // The declined file fell back to the chip path.
     expect(att.attachments.value).toHaveLength(1);
@@ -259,7 +262,7 @@ describe('insertFileAttachment seam', () => {
     paste([pdfFile()]);
 
     expect(insertFileAttachment).toHaveBeenCalledOnce();
-    expect(insertFileAttachment.mock.calls[0]![2]).toBeUndefined();
+    expect(insertFileAttachment.mock.calls[0]![2]).toEqual({ source: 'paste-editor' });
     expect(att.attachments.value).toHaveLength(0);
   });
 

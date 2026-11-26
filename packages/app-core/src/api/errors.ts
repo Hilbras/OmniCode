@@ -1,6 +1,8 @@
 // apps/omnicode-web/src/api/errors.ts
 // DaemonApiError, DaemonNetworkError, and type guard.
 
+import type { UiCapability } from './types';
+
 export class DaemonApiError extends Error {
   /** The numeric envelope code. Undefined when the daemon answered with a
       non-envelope error (e.g. an old server's bare fastify 404). */
@@ -97,6 +99,42 @@ export class FileTooLargeError extends Error {
   }
 }
 
+/** A public method names an operation this daemon does not host. Distinct from
+ *  a transport failure: retrying cannot succeed, and the UI should hide the
+ *  action (see `OmnicodeWebApi.uiCapabilities()`). */
+export class UnsupportedCapabilityError extends Error {
+  readonly code = 'UNSUPPORTED_CAPABILITY' as const;
+  readonly capability: UiCapability;
+  readonly operation: string;
+
+  constructor(capability: UiCapability, operation: string) {
+    super(
+      `[app-core] ${operation} requires the ${capability} capability, which this daemon does not host`,
+    );
+    this.name = 'UnsupportedCapabilityError';
+    this.capability = capability;
+    this.operation = operation;
+  }
+}
+
+export function unsupportedCapability(
+  capability: UiCapability,
+  operation: string,
+): UnsupportedCapabilityError {
+  return new UnsupportedCapabilityError(capability, operation);
+}
+
+export function isUnsupportedCapabilityError(error: unknown): error is UnsupportedCapabilityError {
+  return (
+    error instanceof UnsupportedCapabilityError ||
+    (typeof error === 'object' &&
+      error !== null &&
+      (error as { name?: unknown }).name === 'UnsupportedCapabilityError' &&
+      (error as { code?: unknown }).code === 'UNSUPPORTED_CAPABILITY' &&
+      typeof (error as { capability?: unknown }).capability === 'string')
+  );
+}
+
 export function isDaemonApiError(error: unknown): error is DaemonApiError {
   return (
     error instanceof DaemonApiError ||
@@ -154,4 +192,28 @@ export const V2_PAGE_TOKEN_MISMATCH_CODE = 40922;
 
 export function isPageTokenMismatchError(error: unknown): boolean {
   return isDaemonApiError(error) && error.code === V2_PAGE_TOKEN_MISMATCH_CODE;
+}
+
+/** kap-server ErrorCode.SESSION_BUSY: another turn already holds the session.
+ *  This daemon is single-writer, so "busy" is the only occupancy signal it
+ *  reports — kimi's separate stale/occupied codes have no counterpart. */
+export const SESSION_BUSY_CODE = 40901;
+
+export function isSessionOccupiedError(error: unknown): boolean {
+  return isDaemonApiError(error) && error.code === SESSION_BUSY_CODE;
+}
+
+/** Always false here: the daemon does not distinguish a stale session row from
+    any other missing/archived one. Kept so ported call sites keep one branch. */
+export function isSessionStaleError(error: unknown): boolean {
+  return isDaemonApiError(error) && error.code === 40401;
+}
+
+/** The daemon reports busy-ness without naming the holding client. */
+export function sessionOccupiedHolderClient(_error: unknown): string | undefined {
+  return undefined;
+}
+
+export function sessionOccupiedHolderDisplayName(_error: unknown): string | undefined {
+  return undefined;
 }

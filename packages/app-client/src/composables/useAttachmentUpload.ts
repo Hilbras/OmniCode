@@ -28,6 +28,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { OmnicodeWebApi } from '@hilbras/app-core/api';
 import type { TurnAttachment } from '@hilbras/app-core/client';
 import { track } from '../contracts';
+import type { AttachmentInputSource } from '../lib/composerAttachments';
 import {
   attachmentDraftStorageKey,
   partitionDroppedItems,
@@ -90,6 +91,25 @@ export interface AttachmentUploadDeps {
       composer inserts them as in-document folder pills. Without the bridge
       a folder resolves to no path and is simply ignored. */
   insertFolderPaths?: (paths: string[]) => void;
+  /** Batch variant: the composer inserts MANY pills before the uploads
+      start, preserving one batch's selection order across files and media.
+      When supplied it supersedes the per-file seam. */
+  insertFileAttachments?: (
+    files: readonly { file: File; path: string | null }[],
+    context: {
+      source: AttachmentInputSource;
+      at?: { clientX: number; clientY: number };
+    },
+  ) => boolean[];
+  /** Paste target discriminator: the editor, the composer chrome, or ignore. */
+  pasteTarget?: () => 'editor' | 'composer' | 'ignore';
+  /** Adopt a persisted media chip as an in-document pill. */
+  adoptMediaAttachment?: (att: TurnAttachment) => void;
+  /** Whether the window-level drop listener is active (the composer view is
+      the visible surface). */
+  windowDrop?: () => boolean;
+  /** Whether the composer's drop surface is laid out and visible. */
+  dropSurfaceVisible?: () => boolean;
   /** Attachment-pill seam (a caller without it keeps exactly the old chip
       flow): a NON-MEDIA file (kind 'file') is offered to the composer's
       in-document attachment pills BEFORE the chip/upload-strip path. Return
@@ -104,7 +124,10 @@ export interface AttachmentUploadDeps {
   insertFileAttachment?: (
     file: File,
     path: string | null,
-    at?: { clientX: number; clientY: number },
+    context: {
+      source: AttachmentInputSource;
+      at?: { clientX: number; clientY: number };
+    },
     seq?: number,
   ) => boolean;
   /** LEGACY (transitional, safe to delete later): adoption of CHIP-ERA file
@@ -385,7 +408,7 @@ function mergeSettledDraft(sid: string, localId: string, draft: PersistedAttachm
 }
 
 export function useAttachmentUpload(deps: AttachmentUploadDeps) {
-  const { api, uploadImage, sessionId, insertFolderPaths, insertFileAttachment, adoptFileAttachment } = deps;
+  const { api, uploadImage, sessionId, insertFolderPaths, insertFileAttachment, insertFileAttachments, adoptFileAttachment } = deps;
 
   const attachmentsBySession = ref<Record<string, Attachment[]>>({});
   const attachments = computed(() => attachmentsBySession.value[sessionId() ?? ''] ?? []);
@@ -540,7 +563,7 @@ export function useAttachmentUpload(deps: AttachmentUploadDeps) {
     return '50mb+';
   }
 
-  async function addFiles(files: File[], via: 'drop' | 'click' | 'paste', seqs?: readonly number[]): Promise<void> {
+  async function addFiles(files: File[], via: 'drop' | 'click' | 'paste' = 'drop', seqs?: readonly number[]): Promise<void> {
     const upload = uploadImage();
     if (!upload) return;
     // Capture the session at upload time; async completion must update the same
@@ -636,8 +659,33 @@ export function useAttachmentUpload(deps: AttachmentUploadDeps) {
   function routeFiles(files: File[], via: 'drop' | 'click' | 'paste', at?: { clientX: number; clientY: number }): void {
     // No uploader means attaching is disabled entirely — same early-out as
     // addFiles, so the seam is never offered files it couldn't upload.
-    if (!insertFileAttachment || !uploadImage() || files.length === 0) {
+    if ((!insertFileAttachment && !insertFileAttachments) || !uploadImage() || files.length === 0) {
       void addFiles(files, via);
+      return;
+    }
+    const source: AttachmentInputSource = via === 'drop' ? 'drop' : via === 'click' ? 'picker' : 'paste-editor';
+    if (insertFileAttachments !== undefined) {
+      const context = { source, ...(at === undefined ? {} : { at }) };
+      const accepted = insertFileAttachments(
+        files.map((file) => ({ file, path: resolveFilePath(file) })),
+        context,
+      );
+      const rest: File[] = [];
+      const restSeqs: number[] = [];
+      files.forEach((file, index) => {
+        if (accepted[index] === true) {
+          track('attachment_added', {
+            via,
+            kind: attachmentKind(file.type),
+            size_bucket: attachmentSizeBucket(file.size),
+            count: Math.min(files.length, 100),
+          });
+          return;
+        }
+        rest.push(file);
+        restSeqs.push(nextAttachmentSeq());
+      });
+      void addFiles(rest, via, restSeqs);
       return;
     }
     const rest: File[] = [];
@@ -656,7 +704,12 @@ export function useAttachmentUpload(deps: AttachmentUploadDeps) {
         restSeqs.push(seq);
         continue;
       }
-      if (insertFileAttachment(file, resolveFilePath(file), seamTaken ? undefined : at, seq)) {
+      if (insertFileAttachment!(
+        file,
+        resolveFilePath(file),
+        { source, ...(seamTaken || at === undefined ? {} : { at }) },
+        seq,
+      )) {
         seamTaken = true;
         // Mirror addFiles' per-file event so the pill path stays visible in
         // the same metric (the chip path tracks inside addFiles).
@@ -1252,6 +1305,7 @@ export function useAttachmentUpload(deps: AttachmentUploadDeps) {
     clearAfterSubmit,
     clearAttachments,
     loadAttachments,
+    addFiles,
     adoptStoredFileDrafts,
   };
 }

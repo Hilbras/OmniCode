@@ -14,11 +14,12 @@ export interface Kaos {
   readonly name: string;
 
   /**
-   * OS / shell probe describing the target environment. Populated by the
-   * concrete Kaos implementation (e.g. `detectEnvironmentFromNode()` for
-   * `LocalKaos`, a remote probe for `SSHKaos`).
+   * OS / shell probe describing the target environment, when the backend can
+   * observe it. `LocalKaos` supplies a local probe; backends that cannot probe
+   * the remote environment (currently `SSHKaos`) return `undefined` rather
+   * than exposing a throwing getter.
    */
-  readonly osEnv: Environment;
+  readonly osEnv: Environment | undefined;
 
   // ── Path operations (sync) ──────────────────────────────────────────
 

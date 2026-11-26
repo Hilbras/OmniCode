@@ -43,4 +43,5 @@ export default {
   copyCommand: '复制命令',
   copyOutput: '复制输出',
   copyAll: '复制全部',
+  toBackground: '转后台',
 } as const;

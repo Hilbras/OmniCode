@@ -25,6 +25,7 @@ export class ProcessTask implements AgentTask {
   readonly kind = 'process' as const;
   readonly idPrefix = 'bash';
   private exitCode: number | null = null;
+  private cleanupError: string | undefined;
 
   constructor(
     readonly proc: ProcessHandle,
@@ -70,6 +71,9 @@ export class ProcessTask implements AgentTask {
       sink.signal.removeEventListener('abort', requestStop);
       await this.disposeProcess();
     }
+    if (this.cleanupError !== undefined && settlement.stopReason === undefined) {
+      settlement = { ...settlement, stopReason: `process cleanup failed: ${this.cleanupError}` };
+    }
     await sink.settle(settlement);
   }
 
@@ -97,7 +101,8 @@ export class ProcessTask implements AgentTask {
   private async disposeProcess(): Promise<void> {
     try {
       await this.proc.dispose();
-    } catch {
+    } catch (error) {
+      this.cleanupError = errorMessage(error);
     } finally {
       this.release?.();
       this.release = undefined;
@@ -187,6 +192,7 @@ function observeProcessStream(
 
 export interface ProcessTaskResult {
   readonly exitCode: number | null;
+  readonly cleanupError?: string;
 }
 
 export function createProcessExecutor(
@@ -220,13 +226,13 @@ export function createProcessExecutor(
       const exitCode = await proc.wait();
       await waitForStreamDrain(streamDrained);
       signal.removeEventListener('abort', requestStop);
-      await disposeProcess(proc);
+      const cleanupError = await disposeProcess(proc);
       if (signal.aborted) throw signal.reason;
       if (exitCode !== 0) {
         const err = new ProcessExitError(exitCode);
         throw err;
       }
-      return { exitCode };
+      return cleanupError === undefined ? { exitCode } : { exitCode, cleanupError };
     } catch (error: unknown) {
       await waitForStreamDrainSettled(streamDrained);
       signal.removeEventListener('abort', requestStop);
@@ -279,8 +285,13 @@ function observeProcessStreamRaw(
   });
 }
 
-async function disposeProcess(proc: ProcessHandle): Promise<void> {
-  try { await proc.dispose(); } catch {   }
+async function disposeProcess(proc: ProcessHandle): Promise<string | undefined> {
+  try {
+    await proc.dispose();
+    return undefined;
+  } catch (error) {
+    return errorMessage(error);
+  }
 }
 
 function createPrematureCloseError(): Error {

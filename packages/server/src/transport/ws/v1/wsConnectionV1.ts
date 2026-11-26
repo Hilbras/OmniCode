@@ -1,4 +1,15 @@
 import {
+  Error2,
+  ErrorCodes as CoreErrorCodes,
+  ISessionManager,
+  ISessionTerminalService,
+  isError2,
+  resumeSessionById,
+  type ISessionScopeHandle,
+  type Scope,
+} from '@hilbras/omnicode-core';
+import type { TerminalFrame } from '@hilbras/omnicode-engine/os/interface/terminal';
+import {
   detachGrades,
   transcriptSubscribeV2PayloadSchema,
   type TranscriptGradeSpec,
@@ -7,10 +18,16 @@ import { ulid } from 'ulid';
 import type { RawData, WebSocket } from 'ws';
 
 import {
+  terminalAttachPayloadSchema,
+  terminalClosePayloadSchema,
+  terminalDetachPayloadSchema,
+  terminalInputPayloadSchema,
+  terminalResizePayloadSchema,
   unsubscribeV2PayloadSchema,
   WS_PROTOCOL_VERSION,
   type SessionCursor,
 } from '../../../protocol/ws-control';
+import { ErrorCode } from '../../../protocol/error-codes';
 import type { CredentialValidator } from '../../../services/auth/credentials';
 import type { IConnectionRegistry } from '../connectionRegistry';
 import { buildAck, buildPing, buildResyncRequired, buildServerHello } from './protocol';
@@ -45,6 +62,7 @@ interface InboundFrame {
 
 export interface WsConnectionV1Options {
   readonly socket: WebSocket;
+  readonly core: Scope;
   readonly broadcaster: SessionEventBroadcaster;
   readonly connectionRegistry: IConnectionRegistry;
   readonly validateCredential?: CredentialValidator;
@@ -56,6 +74,8 @@ export interface WsConnectionV1Options {
   readonly maxBatchSize?: number;
   readonly highWaterMarkBytes?: number;
   readonly heartbeatIntervalMs?: number;
+  readonly terminalsEnabled?: boolean;
+  readonly terminalPolicy?: 'loopback' | 'any';
 }
 
 export class WsConnectionV1 implements BroadcastTarget {
@@ -65,6 +85,7 @@ export class WsConnectionV1 implements BroadcastTarget {
   readonly userAgent: string | null;
 
   private readonly socket: WebSocket;
+  private readonly core: Scope;
   private readonly broadcaster: SessionEventBroadcaster;
   private readonly validateCredential?: CredentialValidator;
   private readonly maxBufferSize: number;
@@ -72,11 +93,20 @@ export class WsConnectionV1 implements BroadcastTarget {
   private readonly maxBatchSize: number;
   private readonly highWaterMarkBytes: number;
   private readonly heartbeatIntervalMs: number;
+  private readonly terminalsEnabled: boolean;
+  private readonly terminalPolicy: 'loopback' | 'any';
   private readonly logger?: JournalLogger;
 
   private closed = false;
   private gotClientHello = false;
   readonly subscriptions = new Map<string, SessionSubscription>();
+  private readonly attachedTerminals = new Map<string, Set<string>>();
+  private readonly terminalServices = new Map<
+    string,
+    { handle: ISessionScopeHandle; service: ISessionTerminalService }
+  >();
+  private terminalServiceResolutionCount = 0;
+  private terminalServiceCacheHits = 0;
   private controlQueue: Promise<void> = Promise.resolve();
 
   private outbound: unknown[] = [];
@@ -93,6 +123,7 @@ export class WsConnectionV1 implements BroadcastTarget {
     this.remoteAddress = opts.remoteAddress;
     this.userAgent = opts.userAgent;
     this.socket = opts.socket;
+    this.core = opts.core;
     this.broadcaster = opts.broadcaster;
     this.validateCredential = opts.validateCredential;
     this.logger = opts.logger;
@@ -101,6 +132,8 @@ export class WsConnectionV1 implements BroadcastTarget {
     this.maxBatchSize = opts.maxBatchSize ?? DEFAULT_MAX_BATCH_SIZE;
     this.highWaterMarkBytes = opts.highWaterMarkBytes ?? DEFAULT_HIGH_WATER_MARK_BYTES;
     this.heartbeatIntervalMs = opts.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+    this.terminalsEnabled = opts.terminalsEnabled ?? true;
+    this.terminalPolicy = opts.terminalPolicy ?? 'loopback';
 
     this.socket.on('message', (data: RawData) => this.onMessage(data));
     this.socket.on('close', () => this.onClose());
@@ -129,6 +162,24 @@ export class WsConnectionV1 implements BroadcastTarget {
 
   get subscriptionSessionIds(): readonly string[] {
     return Array.from(this.subscriptions.keys()).toSorted();
+  }
+
+  get terminalServiceResolutions(): number {
+    return this.terminalServiceResolutionCount;
+  }
+
+  get terminalServiceCacheHitCount(): number {
+    return this.terminalServiceCacheHits;
+  }
+
+  get cachedTerminalSessionCount(): number {
+    return this.terminalServices.size;
+  }
+
+  get attachedTerminalCount(): number {
+    let count = 0;
+    for (const terminals of this.attachedTerminals.values()) count += terminals.size;
+    return count;
   }
 
   send(envelope: EventEnvelope, delivery: BroadcastDelivery = 'subscription'): void {
@@ -164,6 +215,21 @@ export class WsConnectionV1 implements BroadcastTarget {
         return;
       case 'unsubscribe':
         this.enqueueControl(() => this.onUnsubscribe(frame));
+        return;
+      case 'terminal_attach':
+        this.enqueueControl(() => this.onTerminalAttach(frame));
+        return;
+      case 'terminal_detach':
+        this.enqueueControl(() => this.onTerminalDetach(frame));
+        return;
+      case 'terminal_input':
+        this.enqueueControl(() => this.onTerminalInput(frame));
+        return;
+      case 'terminal_resize':
+        this.enqueueControl(() => this.onTerminalResize(frame));
+        return;
+      case 'terminal_close':
+        this.enqueueControl(() => this.onTerminalClose(frame));
         return;
       default:
         return;
@@ -323,6 +389,179 @@ export class WsConnectionV1 implements BroadcastTarget {
         resync_required: [],
       }),
     );
+  }
+
+  private terminalControlAllowed(): boolean {
+    if (!this.terminalsEnabled) return false;
+    if (this.terminalPolicy === 'any') return true;
+    return isLoopbackAddress(this.remoteAddress);
+  }
+
+  private rejectTerminalControl(id: string): boolean {
+    if (this.terminalControlAllowed()) return false;
+    this.sendImmediateFrame(
+      buildAck(
+        id,
+        ErrorCode.TERMINAL_REMOTE_FORBIDDEN,
+        'terminal control is not available for this connection',
+        {},
+      ),
+    );
+    return true;
+  }
+
+  private async resolveTerminalService(sessionId: string): Promise<ISessionTerminalService> {
+    const sessions = this.core.accessor.get(ISessionManager);
+    const cached = this.terminalServices.get(sessionId);
+    if (cached !== undefined && sessions.get(sessionId) === cached.handle) {
+      this.terminalServiceCacheHits += 1;
+      return cached.service;
+    }
+    const session = await resumeSessionById(this.core.accessor, sessionId);
+    if (session === undefined) {
+      this.terminalServices.delete(sessionId);
+      throw new Error2(CoreErrorCodes.SESSION_NOT_FOUND, `session ${sessionId} does not exist`);
+    }
+    const service = session.accessor.get(ISessionTerminalService);
+    this.terminalServices.set(sessionId, { handle: session, service });
+    this.terminalServiceResolutionCount += 1;
+    return service;
+  }
+
+  private terminalFailure(id: string, error: unknown): void {
+    let code: ErrorCode = ErrorCode.VALIDATION_FAILED;
+    if (isError2(error)) {
+      if (error.code === CoreErrorCodes.TERMINAL_NOT_FOUND) code = ErrorCode.TERMINAL_NOT_FOUND;
+      else if (error.code === CoreErrorCodes.SESSION_NOT_FOUND) code = ErrorCode.SESSION_NOT_FOUND;
+    }
+    const msg = error instanceof Error ? error.message : 'terminal operation failed';
+    this.sendImmediateFrame(buildAck(id, code, msg, {}));
+  }
+
+  private pushTerminalFrame(frame: TerminalFrame): void {
+    const envelope: EventEnvelope = {
+      type: frame.type,
+      seq: frame.seq,
+      session_id: frame.session_id,
+      terminal_id: frame.terminal_id,
+      timestamp: frame.timestamp,
+      payload: frame.payload,
+    };
+    this.sendImmediateFrame(envelope);
+  }
+
+  private async onTerminalAttach(frame: InboundFrame): Promise<void> {
+    const id = frame.id ?? '';
+    if (this.rejectTerminalControl(id)) return;
+    const parsed = terminalAttachPayloadSchema.safeParse(frame.payload ?? {});
+    if (!parsed.success) {
+      this.sendImmediateFrame(buildAck(id, ErrorCode.VALIDATION_FAILED, 'invalid payload', {}));
+      return;
+    }
+    const { session_id: sid, terminal_id: tid, since_seq } = parsed.data;
+    try {
+      const service = await this.resolveTerminalService(sid);
+      const { replayed, oldest_seq, current_seq, gap } = await service.attach(
+        tid,
+        { id: this.id, send: (terminalFrame) => this.pushTerminalFrame(terminalFrame) },
+        { sinceSeq: since_seq },
+      );
+      if (this.closed) {
+        service.detach(tid, this.id);
+        return;
+      }
+      let attached = this.attachedTerminals.get(sid);
+      if (attached === undefined) {
+        attached = new Set();
+        this.attachedTerminals.set(sid, attached);
+      }
+      attached.add(tid);
+      this.sendImmediateFrame(
+        buildAck(id, 0, 'success', {
+          attached: true,
+          replayed,
+          oldest_seq,
+          current_seq,
+          ...(gap === undefined ? {} : { gap }),
+        }),
+      );
+    } catch (error) {
+      this.terminalFailure(id, error);
+    }
+  }
+
+  private async onTerminalDetach(frame: InboundFrame): Promise<void> {
+    const id = frame.id ?? '';
+    if (this.rejectTerminalControl(id)) return;
+    const parsed = terminalDetachPayloadSchema.safeParse(frame.payload ?? {});
+    if (!parsed.success) {
+      this.sendImmediateFrame(buildAck(id, ErrorCode.VALIDATION_FAILED, 'invalid payload', {}));
+      return;
+    }
+    const { session_id: sid, terminal_id: tid } = parsed.data;
+    try {
+      const service = await this.resolveTerminalService(sid);
+      service.detach(tid, this.id);
+      this.attachedTerminals.get(sid)?.delete(tid);
+      this.sendImmediateFrame(buildAck(id, 0, 'success', { detached: true }));
+    } catch (error) {
+      this.terminalFailure(id, error);
+    }
+  }
+
+  private async onTerminalInput(frame: InboundFrame): Promise<void> {
+    const id = frame.id ?? '';
+    if (this.rejectTerminalControl(id)) return;
+    const parsed = terminalInputPayloadSchema.safeParse(frame.payload ?? {});
+    if (!parsed.success) {
+      this.sendImmediateFrame(buildAck(id, ErrorCode.VALIDATION_FAILED, 'invalid payload', {}));
+      return;
+    }
+    const { session_id: sid, terminal_id: tid, data } = parsed.data;
+    try {
+      const service = await this.resolveTerminalService(sid);
+      await service.write(tid, data);
+      this.sendImmediateFrame(buildAck(id, 0, 'success', { accepted: true }));
+    } catch (error) {
+      this.terminalFailure(id, error);
+    }
+  }
+
+  private async onTerminalResize(frame: InboundFrame): Promise<void> {
+    const id = frame.id ?? '';
+    if (this.rejectTerminalControl(id)) return;
+    const parsed = terminalResizePayloadSchema.safeParse(frame.payload ?? {});
+    if (!parsed.success) {
+      this.sendImmediateFrame(buildAck(id, ErrorCode.VALIDATION_FAILED, 'invalid payload', {}));
+      return;
+    }
+    const { session_id: sid, terminal_id: tid, cols, rows } = parsed.data;
+    try {
+      const service = await this.resolveTerminalService(sid);
+      await service.resize(tid, cols, rows);
+      this.sendImmediateFrame(buildAck(id, 0, 'success', { resized: true }));
+    } catch (error) {
+      this.terminalFailure(id, error);
+    }
+  }
+
+  private async onTerminalClose(frame: InboundFrame): Promise<void> {
+    const id = frame.id ?? '';
+    if (this.rejectTerminalControl(id)) return;
+    const parsed = terminalClosePayloadSchema.safeParse(frame.payload ?? {});
+    if (!parsed.success) {
+      this.sendImmediateFrame(buildAck(id, ErrorCode.VALIDATION_FAILED, 'invalid payload', {}));
+      return;
+    }
+    const { session_id: sid, terminal_id: tid } = parsed.data;
+    try {
+      const service = await this.resolveTerminalService(sid);
+      await service.close(tid);
+      this.attachedTerminals.get(sid)?.delete(tid);
+      this.sendImmediateFrame(buildAck(id, 0, 'success', { closed: true }));
+    } catch (error) {
+      this.terminalFailure(id, error);
+    }
   }
 
   private async attachSession(
@@ -486,7 +725,31 @@ export class WsConnectionV1 implements BroadcastTarget {
     this.outbound = [];
     this.broadcaster.removeGlobalTarget(this);
     for (const sid of this.subscriptions.keys()) this.broadcaster.unsubscribe(sid, this);
+    void this.controlQueue
+      .then(() => this.detachAllTerminals())
+      .catch(() => {})
+      .finally(() => {
+        this.terminalServices.clear();
+      });
   }
+
+  private async detachAllTerminals(): Promise<void> {
+    for (const sid of this.attachedTerminals.keys()) {
+      try {
+        const service = await this.resolveTerminalService(sid);
+        service.detachAllForSink(this.id);
+      } catch {}
+    }
+    this.attachedTerminals.clear();
+  }
+}
+
+function isLoopbackAddress(address: string | null): boolean {
+  if (address === null) return false;
+  const value = address.trim().toLowerCase();
+  if (value === 'localhost' || value === '::1') return true;
+  if (value.startsWith('127.')) return true;
+  return value.startsWith('::ffff:127.');
 }
 
 function asStringArray(value: unknown): string[] {

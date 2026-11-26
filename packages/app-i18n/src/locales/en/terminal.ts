@@ -12,4 +12,12 @@ export default {
   empty: 'No terminal yet — click to start one',
   processExited: '[process exited]',
   processExitedWithCode: '[process exited with code {code}]',
+  closeRunningTitle: 'Close running terminals?',
+  closeRunningMessage: 'The following tabs still have running programs. Closing will terminate them:',
+  closeRunningConfirm: 'Terminate and close',
+  closeUnknown: 'Could not determine process status',
+  dropToOpen: 'Drop to open in the bottom terminal panel',
+  moveToRightPanel: 'Move to Right Panel',
+  moveToBottomPanel: 'Move to Bottom Panel',
+  outputTruncated: '[Earlier background output was truncated; showing the latest output]',
 } as const;

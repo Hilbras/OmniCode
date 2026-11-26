@@ -22,9 +22,11 @@ vi.stubGlobal('localStorage', {
 });
 
 import type { AppSession, OmnicodeWebApi } from '@hilbras/app-core/api';
-import { loadPinnedSessions } from '@hilbras/app-core/lib';
+import { loadPinnedSessions, pinnedWorkspaceKey } from '@hilbras/app-core/lib';
 import { resetOmnicodeClientDeps, setOmnicodeClientDeps } from '../src/client/deps';
+import { pinnedOrderStore } from '../src/stores/pinnedOrder';
 import { sessionsStore } from '../src/stores/sessions';
+import { workspacesStore } from '../src/stores/workspaces';
 
 function makeSession(id: string, updatedAt: string): AppSession {
   return { id, title: `Session ${id}`, createdAt: updatedAt, updatedAt, cwd: '/workspace' } as AppSession;
@@ -186,5 +188,23 @@ describe('facade bridge (rawState accessors → store)', () => {
     expect(freshSessionsStore().pinnedSessionIds).toEqual(['a']);
     client.togglePinSession('a');
     expect(freshSessionsStore().pinnedSessionIds).toEqual([]);
+  });
+});
+
+describe('workspace pinning and the combined pinned order', () => {
+  it('syncs a workspace pin into the pinned order and removes it on unpin', () => {
+    const pinned = pinnedOrderStore();
+    pinned.removeKeys([...pinned.pinnedOrder]);
+    const workspaces = workspacesStore();
+    for (const id of [...workspaces.pinnedWorkspaceIds]) workspaces.unpinWorkspace(id);
+
+    const key = pinnedWorkspaceKey('ws-1');
+    workspaces.pinWorkspace('ws-1');
+    expect(workspaces.pinnedWorkspaceIds).toContain('ws-1');
+    expect(pinned.pinnedOrder).toContain(key);
+
+    workspaces.unpinWorkspace('ws-1');
+    expect(workspaces.pinnedWorkspaceIds).not.toContain('ws-1');
+    expect(pinned.pinnedOrder).not.toContain(key);
   });
 });

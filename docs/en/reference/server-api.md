@@ -1484,7 +1484,7 @@ On success, `data` is `{ ok: true }`.
 
 ### Terminals
 
-PTY terminal endpoints; mounted only on loopback binds (a non-loopback bind skips them unless `--allow-remote-terminals` is passed). Terminal input, output, and resize flow over WebSocket `terminal_*` frames — the REST surface manages the terminal lifecycle only.
+PTY terminal endpoints; mounted only on loopback binds. Terminal control is loopback-only by policy: a non-loopback bind does not register these routes, and WebSocket `terminal_*` control from a non-loopback peer is refused. Embedders that start the server directly can opt in with the `allowRemoteTerminals` option (behind TLS or an authenticating proxy). Terminal input, output, and resize flow over WebSocket `terminal_*` frames — the REST surface manages the terminal lifecycle only.
 
 | Method and path | Description |
 | --- | --- |
@@ -2450,6 +2450,15 @@ Clients send JSON frames `{ "type", "id"?, "payload" }`; every request frame get
 | `subscribe_v2` | `{ session_id, transcript, transcript_since? }` | Subscribe to transcript streams (the only transcript channel); `transcript` sets per-agent grades |
 | `unsubscribe_v2` | `{ session_id, agent_ids? }` | Detach transcript streams; omitting `agent_ids` means the whole session |
 | `client_hello` | `{ client_id }` | Handshake frame; the remaining fields are legacy compatibility |
+
+### Terminal frames
+
+Terminal control uses five client frames: `terminal_attach` (`{ session_id, terminal_id, since_seq? }`), `terminal_detach`, `terminal_input` (`{ ..., data }`), `terminal_resize` (`{ ..., cols, rows }`), and `terminal_close`. On success the attach ack is `{ attached: true, replayed, oldest_seq, current_seq, gap? }`.
+
+- `seq` is a per-terminal domain, not a connection domain: `terminal_output` and `terminal_exit` share one strictly increasing sequence, so two interleaved terminals can both start at 1.
+- Server frames carry top-level `terminal_id`; clients must filter on it.
+- `oldest_seq` / `current_seq` describe the retained range. When evicted output leaves a hole after `since_seq`, `gap: { oldest_seq, current_seq }` is present — reattach from `current_seq` or resync deliberately instead of assuming the replay was complete.
+- An unknown terminal id fails with `40414`. A non-loopback peer fails with `40302` unless the server was started with the `allowRemoteTerminals` option.
 
 ### Events
 

@@ -262,20 +262,23 @@ CLI `test/tui/commands` suite.
 
 ### W3 — Pre-trust spawn invariant (B1)
 
-- [ ] W3.1 Move `resolveCommandPath` from
+- [x] W3.1 Move `resolveCommandPath` from
       `apps/omnicode-cli/src/utils/process/resolve-command.ts` into
       `packages/Kaos/src/` (pure Node, no new dependencies — Kaos is a leaf),
       export it from `@hilbras/omnicode-kaos`, re-export through the SDK barrel
       (the sandbox surface is the precedent), and reduce the CLI module to a
       re-export. Move/extend its tests to Kaos.
-- [ ] W3.2 Audit every host that spawns external commands before workspace
+      Closed by `unified-runtime-hardening-plan.md` D1 / commit `092a97e25`.
+- [x] W3.2 Audit every host that spawns external commands before workspace
       trust: ACP host, `packages/server` (verify the `fileLaunch.ts` fix from
       the closed plan still routes every launch through argv arrays and
       resolved paths), vis server, inspect, mobile. Each host either routes
       through the kernel helper or documents in its `AGENTS.md` why it cannot
       spawn pre-trust.
-- [ ] W3.3 Align the docs: root `AGENTS.md` hard-law wording and
+      Closed by the D1 host audit; no additional pre-trust bare spawn was found.
+- [x] W3.3 Align the docs: root `AGENTS.md` hard-law wording and
       `packages/Kaos/AGENTS.md` disclaimer describe the same ownership.
+      Closed by D1 documentation alignment.
 
 Verify: `pnpm --filter @hilbras/omnicode-kaos test`;
 `pnpm check:architecture` (leaf export added);
@@ -291,19 +294,23 @@ exports with the reason recorded here.
       `verificationGate.ts` → `verifyGoalCompletion`, enabled by default
       (`OMNICODE_GOAL_VERIFIER=0` disables). The stale guide note that
       produced this finding is corrected; no change needed.
-- [ ] W4.2 (B3) Expose the curator lifecycle or close it: either a read-only
+- [x] W4.2 (B3) Expose the curator lifecycle or close it: either a read-only
       host surface (CLI skills-browser action listing stale/archived/pinned,
       archive/pin behind explicit user action) or stop exporting the
       lifecycle modules as reachable and record the curator as usage-only.
-- [ ] W4.3 (B4) Wire `SessionLeaseService` into the session open path
+      Closed by owner decision D6 / `decision-record.md`: keep the usage-only
+      helper; revisit only when a real caller exists.
+- [x] W4.3 (B4) Wire `SessionLeaseService` into the session open path
       (`SessionManager`, or the API request handler's per-session access
       queue) with read-only/takeover behavior, or delete
       `sessionLease.ts` and its `runtime-primitives` export.
       Tests: concurrent acquire; stale-owner reclaim; release on close.
-- [ ] W4.4 (B5) Drain the input queue at step boundaries as the single
+      Verified already wired by `unified-runtime-hardening-plan.md` D2/D3.
+- [x] W4.4 (B5) Drain the input queue at step boundaries as the single
       mid-turn input path (fixed precedence `steer → tool_output → mail`),
       or unregister and delete `inputQueueService.ts`. The agent guide's rule
       stands either way: exactly one path for the same input.
+      Verified already drained by `unified-runtime-hardening-plan.md` D2/D3.
 
 Verify per wiring: `pnpm --filter @hilbras/omnicode-engine exec vitest run test/features/goal test/app/sessionManager test/agent/loop`;
 per deletion: `pnpm check:generated` after any manifest-affecting removal.
@@ -331,10 +338,11 @@ after script changes.
 
 ### W6 — Trap hardening (D1–D5)
 
-- [ ] W6.1 (D1) Tool-visibility guard: an engine test that enumerates
+- [x] W6.1 (D1) Tool-visibility guard: an engine test that enumerates
       registered `AgentToolContribution`s and asserts each appears in at
       least one profile allowlist or sits in a documented shrink-only hidden
       list with a reason. This makes the F23/F24 bug class mechanical.
+      Closed by `unified-runtime-hardening-plan.md` D4 / commit `86a0ad207`.
 - [ ] W6.2 (D2) Document the await-`disposeAsync()` rule in
       `packages/base/AGENTS.md` (exclusively-locked resources, the
       read-only-degradation failure mode). Decision: whether to add a
@@ -344,20 +352,23 @@ after script changes.
       fix the unknowns and go strict by default, or add an opt-in flag.
       Unknown-service resolution should not be a silent warning in shipped
       hosts.
-- [ ] W6.4 (D4) Measure the test graph precisely: whether `pnpm test` runs
+- [x] W6.4 (D4) Measure the test graph precisely: whether `pnpm test` runs
       `packages/tui`'s `node --test` script through turbo, and correct every
       doc that misstates it (root `AGENTS.md`, `scripts/AGENTS.md`, README).
       A reachability claim that survives only because nobody re-measured it is
       the failure mode `check:tests` exists to prevent.
+      Closed by `unified-runtime-hardening-plan.md` D5/D6 full-graph and preflight evidence.
 - [ ] W6.5 (D5) Document the `nonInteractive` drop of `dangerous-command-ask`
       in the engine permission docs (one paragraph; behavior unchanged).
-- [ ] W6.6 (D6) Land the base dependency declarations already in the working
+- [x] W6.6 (D6) Land the base dependency declarations already in the working
       tree as their own commit, then extend
       `scripts/check-deps-consistency.mjs` with the reverse rule: an external
       package imported anywhere in a package's `src` must be declared in that
       package's `package.json` (a phantom-dependency check), using the existing
       allowlist pattern for deliberate divergences. This turns the D6 fix into
       the guard that prevents the class.
+      Closed by the landed base declarations and `check:phantom-deps` guard;
+      the 2026-11-25 plan repairs the four new app-* violations under P1.6.
 
 Verify: the new guard test bites (a planted unlisted tool fails it);
 `pnpm check:agent-docs` after guide edits.

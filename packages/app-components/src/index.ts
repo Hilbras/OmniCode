@@ -22,7 +22,7 @@ export { default as FilterSelect } from './admin/FilterSelect.vue';
 export { default as MultiSelectMenu } from './admin/MultiSelectMenu.vue';
 export { default as SessionAdminMenu } from './admin/SessionAdminMenu.vue';
 export { default as SessionAdminPagination } from './admin/SessionAdminPagination.vue';
-export const SessionAdminTable = defineAsyncComponent(() => import('./admin/SessionAdminTable.vue'));
+export { SessionAdminTable } from './admin/SessionAdminTableAsync';
 export const ActivityNotice = defineAsyncComponent(() => import('./chat/ActivityNotice.vue'));
 export const ActivityRun = defineAsyncComponent(() => import('./chat/ActivityRun.vue'));
 export const AgentDetailPanel = defineAsyncComponent(() => import('./chat/AgentDetailPanel.vue'));
@@ -116,8 +116,105 @@ export * from './chat/tool-calls/toolRegistry';
 export * from './admin/pageItems';
 export * from './admin/formatAdminTime';
 export * from './admin/adminBatchToast';
-export * from './admin/useAnchoredMenu';
+export { useAnchoredMenu as useAdminAnchoredMenu } from './admin/useAnchoredMenu';
 export * from './lib/toolMeta';
 export * from './lib/activitySummary';
 export * from './lib/openInTarget';
 export { useDialogFocus } from './composables/useDialogFocus';
+export { default as AppToasts } from './AppToasts.vue';
+export * from './composer/browserReferences';
+export * from './chat/tool-calls/browserReceipts';
+export * from './chat/tool-calls/browserLive';
+export {
+  default as FilePreviewPanel,
+  type FilePreviewPanelPreview,
+  type FilePreviewPanelTree,
+} from './FilePreviewPanel.vue';
+export { default as FilesPanel } from './FilesPanel.vue';
+export { default as FileTree } from './FileTree.vue';
+export { default as FileTreeSidebar } from './FileTreeSidebar.vue';
+export { default as FileTreeSidebarFrame } from './FileTreeSidebarFrame.vue';
+export { default as OmnicodeWordmark } from './OmnicodeWordmark.vue';
+export { default as OmnicodeMascotPeek } from './OmnicodeMascotPeek.vue';
+export { default as SessionAdminView } from './admin/SessionAdminView.vue';
+export { default as AgentPanel } from './chat/AgentPanel.vue';
+export { isWideTableLayoutActive, useWideTableToc, WIDE_TABLE_MIN_WIDTH, type WideTableToc } from './chat/useWideTableToc';
+export { default as FileContextMenuHost } from './chat/FileContextMenuHost.vue';
+export {
+  openFileContextMenu,
+  closeFileContextMenu,
+  useFileContextMenuState,
+} from './chat/fileContextMenu';
+export { default as WorkspaceTrustDialog } from './chat/WorkspaceTrustDialog.vue';
+export { default as WorkspaceRecentSessions } from './chat/WorkspaceRecentSessions.vue';
+export { default as TableSelectionContextMenu } from './chat/TableSelectionContextMenu.vue';
+export { default as CronTool } from './chat/tool-calls/CronTool.vue';
+export { default as NotifyUserTool } from './chat/tool-calls/NotifyUserTool.vue';
+export { default as SelectToolsTool } from './chat/tool-calls/SelectToolsTool.vue';
+export {
+  default as Composer,
+  type ComposerCommandPayload,
+  type ComposerEmits,
+  type ComposerSteerPayload,
+  type ComposerSubmitPayload,
+} from './composer/Composer.vue';
+export { default as ContextComposition } from './composer/ContextComposition.vue';
+export { default as ContextSummaryBody } from './composer/ContextSummaryBody.vue';
+export { default as MentionMenu } from './composer/MentionMenu.vue';
+export { default as SlashMenu } from './composer/SlashMenu.vue';
+export { default as PastedTextDialog } from './dialogs/PastedTextDialog.vue';
+export { openPastedTextDialog, usePastedTextStats } from './dialogs/pastedTextDialog';
+export { default as ModelSwitchConfirmDialog } from './dialogs/ModelSwitchConfirmDialog.vue';
+export { default as WorkspaceEditDialog } from './dialogs/WorkspaceEditDialog.vue';
+export { default as AddProviderPage } from './settings/AddProviderPage.vue';
+export { default as BrowserTabTitleSetting } from './settings/BrowserTabTitleSetting.vue';
+export { default as FontSettingsPage } from './settings/FontSettingsPage.vue';
+export { default as FontSettingsRow } from './settings/FontSettingsRow.vue';
+export { default as SettingsSubpage } from './settings/SettingsSubpage.vue';
+export {
+  SettingsSubpageHostKey,
+  useSettingsSubpage,
+  type SettingsSubpage as SettingsSubpageState,
+  type SettingsSubpageHost,
+} from './settings/useSettingsSubpage';
+export {
+  FontPreviewBrandKey,
+  fontPreviewChrome,
+  type FontPreviewChrome,
+  type FontPreviewPlatform,
+} from './settings/fontPreviewChrome';
+export { default as ManagedProviderView } from './settings/ManagedProviderView.vue';
+export { ComposerNativeMenuHostKey } from './composer/nativeMenus';
+export { default as ProviderBrandIcon } from './settings/ProviderBrandIcon.vue';
+export { default as PluginsPanel } from './settings/PluginsPanel.vue';
+export { default as HostsPanel } from './settings/HostsPanel.vue';
+export * from './chat/turnFilePathIndex';
+export { planAdminBatchToast, undoBatchDirectionOf } from '@hilbras/app-client/client';
+export type { AdminBatchToastPlan, SessionAdminBatchDirection } from '@hilbras/app-client/client';
+export * from './admin/useSessionAdminBatch';
+export * from './composables/useAnchoredMenu';
+export { useFileStaleness, type FileStalenessTracker } from './composables/useFileStaleness';
+export { useFileTreePosition, type FileTreePosition } from './composables/useFileTreePosition';
+export {
+  useSessionDrag,
+  usePinnedDropTarget,
+  usePinnedListDrag,
+  usePinnedReturnTarget,
+  useWorkspaceReorder,
+  isSessionRowDrag,
+  isWorkspaceRowDrag,
+  type PinnedDragSession,
+} from './composables/useSessionDrag';
+export { default as WorkspaceMenu } from './sidebar/WorkspaceMenu.vue';
+export { default as SessionListPanel } from './sidebar/SessionListPanel.vue';
+export { default as WorkspaceDirectory } from './sidebar/WorkspaceDirectory.vue';
+export { default as WorkspaceHoverCard } from './sidebar/WorkspaceHoverCard.vue';
+export { useWorkspaceHoverCard } from './sidebar/useWorkspaceHoverCard';
+export { default as RcDeviceSwitcher } from './sidebar/RcDeviceSwitcher.vue';
+export { useWorkspaceRename } from './sidebar/useWorkspaceRename';
+export { browserApprovalPresentation } from './chat/tool-calls/browserToolPresentation';
+export { default as PanelContextMenu } from './panel/PanelContextMenu.vue';
+export { default as PanelTabLabel } from './panel/PanelTabLabel.vue';
+export { default as FontOptionPreview } from './settings/FontOptionPreview.vue';
+export { default as FontSettingsPreview } from './settings/FontSettingsPreview.vue';
+export { default as InspectorPane } from './panel/InspectorPane.vue';

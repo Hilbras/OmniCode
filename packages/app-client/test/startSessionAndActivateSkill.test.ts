@@ -106,7 +106,7 @@ function createWorkspaceState() {
     // Mirrors the real gated read: the session's own entry wins.
     resolveThinkingForPrompt: vi.fn(
       async (sessionId: string | null | undefined) =>
-        sessionId == null ? undefined : rawState.thinkingBySession[sessionId],
+        sessionId === null || sessionId === undefined ? undefined : rawState.thinkingBySession[sessionId],
     ),
     activateSkill: vi.fn(async () => true),
   };

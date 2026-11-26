@@ -94,7 +94,18 @@ export class WriteTool implements IWriteTool {
 
     try {
       const mode = args.mode ?? 'overwrite';
-      if (mode === 'append') {
+      const secureWrite = fs.secureWriteText;
+      if (secureWrite !== undefined) {
+        const outcome = await secureWrite.call(fs, safePath, args.content, mode);
+        if (outcome.status === 'unsupported') {
+          return {
+            isError: true,
+            output:
+              `Failed to write ${args.path}: this filesystem backend does not provide the ` +
+              `"${outcome.capability}" capability (${outcome.reason}).`,
+          };
+        }
+      } else if (mode === 'append') {
         await fs.appendText(safePath, args.content);
       } else {
         await fs.writeText(safePath, args.content);

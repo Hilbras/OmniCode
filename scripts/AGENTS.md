@@ -168,9 +168,9 @@ Non-goals:
   `packages/API/docs/wire-contract.md`, and the CLI's embedded vis web asset
   (`apps/omnicode-cli/src/generated/vis-web-asset.ts`). Six of them render in
   memory (or into a scratch dir), so the guard never rewrites the tree it is
-  checking; `gen:vis-asset` is the exception in shape, not in effect — it must run a
-  `vite build` of the vis web app (~4 s) to know what the current source produces,
-  then compares without writing. That build writes the untracked intermediate
+  checking. The CLI vis asset is intentionally untracked; on a clean checkout the
+  guard generates it once before comparing, then runs `gen:vis-asset --check`.
+  The check builds the vis web app (~4 s), writing the untracked intermediate
   `apps/omnicode-vis/web/dist-single/index.html`, which is why that path is ignored.
   Total cost about two minutes, mostly `tsc` over the engine source.
   `gen:contract-types` emits 1 126 declaration files for an external consumer, so

@@ -9,10 +9,16 @@
     "./client": "./src/client/index.ts",
     "./client/types": "./src/client/types.ts",
     "./contracts": "./src/contracts.ts",
+    "./conversation": "./src/conversation/index.ts",
     "./lib": "./src/lib/index.ts",
     "./lib/slashCommands": "./src/lib/slashCommands.ts",
     "./lib/skillCommandPrefix": "./src/lib/skillCommandPrefix.ts",
-    "./transcript": "./src/transcript/index.ts"
+    "./transcript": "./src/transcript/index.ts",
+    "./preview": "./src/lib/purePreview.ts",
+    "./browser-panel-state": "./src/client/browserPanelState.ts",
+    "./browser-reference": "./src/browserReference.ts",
+    "./native-menu": "./src/nativeMenu.ts",
+    "./shortcut-keys": "./src/lib/shortcutKeys.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

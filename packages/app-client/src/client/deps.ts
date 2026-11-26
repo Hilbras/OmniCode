@@ -36,6 +36,9 @@ export interface OmnicodeClientDeps {
   /** A workspace was deleted remotely — tear down the given sessions'
       terminals plus the workspace's draft terminal. Desktop-only. */
   onWorkspaceDestroyed?: (workspaceId: string, root: string, sessionIds: string[]) => void;
+  /** A session was forked — copy host-side side-channel state (browser receipts
+      on desktop; web leaves unset). */
+  onSessionForked?: (sourceSessionId: string, targetSessionId: string) => void | Promise<void>;
   /** Claim a pending entry-point intent for session_created attribution
       (desktop telemetry). Defaults to the caller's fallback. */
   consumeSessionIntent?: (fallback: SessionCreatedSource) => SessionCreatedSource;
@@ -118,6 +121,14 @@ export function getOmnicodeWebApi(): OmnicodeWebApi {
   return lazyApi;
 }
 
+/** Api handle for a workspace's host. This daemon serves exactly one local
+    host, so every hostId resolves to the same client; a non-local id fails
+    loudly instead of silently reading the wrong daemon. */
+export function getDeviceApi(hostId: string | undefined): OmnicodeWebApi {
+  if (hostId === undefined) return getOmnicodeWebApi();
+  throw new Error(`remote host "${hostId}" is not available on this daemon`);
+}
+
 export function t(key: string, params?: Record<string, unknown>): string {
   return cell.current.t(key, params);
 }
@@ -138,6 +149,13 @@ export function notifySessionDestroyed(sessionId: string): void {
   cell.current.onSessionDestroyed?.(sessionId);
 }
 
+export async function notifySessionForked(
+  sourceSessionId: string,
+  targetSessionId: string,
+): Promise<void> {
+  await cell.current.onSessionForked?.(sourceSessionId, targetSessionId);
+}
+
 export function notifyWorkspaceDestroyed(workspaceId: string, root: string, sessionIds: string[]): void {
   cell.current.onWorkspaceDestroyed?.(workspaceId, root, sessionIds);
 }
@@ -152,4 +170,17 @@ export function notifyPluginsShelfEvent(event: AppEvent): boolean {
   if (!cell.current.onPluginsShelfEvent) return false;
   cell.current.onPluginsShelfEvent(event);
   return true;
+}
+
+// "Archived sessions" settings page: the app registers one opener at bootstrap
+// (it owns routing/settings state); the admin surfaces call it without knowing
+// where the page lives.
+let archivedSettingsOpener: (() => void) | null = null;
+
+export function registerArchivedSettingsOpener(opener: () => void): void {
+  archivedSettingsOpener = opener;
+}
+
+export function openArchivedSettings(): void {
+  archivedSettingsOpener?.();
 }

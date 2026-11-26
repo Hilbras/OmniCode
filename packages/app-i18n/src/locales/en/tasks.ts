@@ -43,4 +43,5 @@ export default {
   copyCommand: 'Copy command',
   copyOutput: 'Copy output',
   copyAll: 'Copy all',
+  toBackground: 'To background',
 } as const;

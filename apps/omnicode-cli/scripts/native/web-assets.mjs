@@ -106,7 +106,7 @@ async function collectAssetRoot({
 
 export async function collectWebAssets({ appRoot, target }) {
   const buildCommand =
-    'pnpm --filter @hilbras/omnicode-web run build && pnpm --filter @hilbras/omnicode run build';
+    'pnpm --filter @hilbras/omnicode run prebuild && pnpm --filter @hilbras/omnicode run build';
   return collectAssetRoot({
     appRoot,
     target,

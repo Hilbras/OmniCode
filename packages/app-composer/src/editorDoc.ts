@@ -413,6 +413,8 @@ export function posToTextOffset(doc: PMNode, pos: number): number {
 
 export interface SkillMentionRef {
   name: string;
+  /** The skill's SKILL.md path when the mention pinned one. */
+  path?: string;
 }
 
 /** All skill mentions in the doc, in document order (the submit path activates
@@ -422,7 +424,8 @@ export function collectSkillMentions(doc: PMNode): SkillMentionRef[] {
   doc.forEach((para) => {
     para.forEach((child) => {
       if (!child.isText && child.type === composerSchema.nodes.mention && child.attrs.kind === 'skill') {
-        refs.push({ name: child.attrs.name as string });
+        const path = typeof child.attrs.path === 'string' && child.attrs.path !== '' ? child.attrs.path : undefined;
+        refs.push({ name: child.attrs.name as string, ...(path === undefined ? {} : { path }) });
       }
     });
   });

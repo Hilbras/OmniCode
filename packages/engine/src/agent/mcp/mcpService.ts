@@ -17,6 +17,7 @@ import { IAgentToolRegistryService } from '#/agent/toolRegistry/toolRegistry';
 import { LifecycleScope } from '#/app/scopes';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
 import { ErrorCodes, makeErrorPayload } from '#/errors';
+import { isRemoteMcpConfig } from '#/mcpCore/client-remote';
 import type { McpServerEntry } from '#/mcpCore/connection-manager';
 import { capabilityProjection } from '#/mcpCore/resourceSurface';
 import { qualifyMcpToolName } from '#/mcpCore/tool-naming';
@@ -240,11 +241,16 @@ export class AgentMcpService extends Service implements IAgentMcpService {
     const oauthService = this.oauthService;
     const serverUrl = this.getRemoteServerUrl(entry.name);
     if (oauthService === undefined || serverUrl === undefined) return;
+    const serverConfig = this.mcpHandle.connectionManager.configOf(entry.name);
     const tool = createMcpAuthTool({
       serverName: entry.name,
       serverUrl,
       oauthService,
       reconnect: (signal) => this.reconnect(entry.name, signal),
+      allowPrivateNetwork:
+        serverConfig !== undefined && isRemoteMcpConfig(serverConfig)
+          ? serverConfig.allowPrivateNetwork
+          : undefined,
     });
     const deferred = this.mcpHandle.connectionManager.configOf(entry.name)?.deferred === true;
     const disposable = this._register(

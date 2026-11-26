@@ -21,16 +21,27 @@ const GENERATED = [
     package: CLI,
     artifact: 'apps/omnicode-cli/src/generated/vis-web-asset.ts',
     script: 'gen:vis-asset',
+    generateIfMissing: true,
   },
 ];
 
 const failures = [];
 
-for (const { package: pkg, artifact, script } of GENERATED) {
+for (const { package: pkg, artifact, script, generateIfMissing = false } of GENERATED) {
   const regenerate = `pnpm --filter ${pkg} ${script}`;
   if (!existsSync(artifact)) {
-    failures.push(`${artifact} is missing — regenerate with ${regenerate}`);
-    continue;
+    if (!generateIfMissing) {
+      failures.push(`${artifact} is missing — regenerate with ${regenerate}`);
+      continue;
+    }
+    const generate = spawnSync('pnpm', ['--filter', pkg, 'run', script], { encoding: 'utf8' });
+    if (generate.status !== 0 || !existsSync(artifact)) {
+      const detail = `${generate.stdout ?? ''}${generate.stderr ?? ''}`.trim();
+      if (detail !== '') console.error(detail);
+      failures.push(`${artifact} is missing and could not be generated with ${regenerate}`);
+      continue;
+    }
+    console.log(`generated artifact was missing and has been generated: ${artifact}`);
   }
   const run = spawnSync('pnpm', ['--filter', pkg, 'run', script, '--', '--check'], {
     encoding: 'utf8',

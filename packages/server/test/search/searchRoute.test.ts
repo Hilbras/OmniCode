@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const previousSearchWorker = process.env['OMNICODE_SEARCH_WORKER'];
 process.env['OMNICODE_SEARCH_WORKER'] = '1';
 
 import { ISessionIndex, type SessionSummary } from '@hilbras/omnicode-core';
@@ -57,6 +58,11 @@ function stubSessionIndex(summaries: SessionSummary[]): ISessionIndex {
     remove: async () => {},
   };
 }
+
+afterAll(() => {
+  if (previousSearchWorker === undefined) delete process.env['OMNICODE_SEARCH_WORKER'];
+  else process.env['OMNICODE_SEARCH_WORKER'] = previousSearchWorker;
+});
 
 describe('server-v2 /api/v1/search', () => {
   let server: RunningServer | undefined;

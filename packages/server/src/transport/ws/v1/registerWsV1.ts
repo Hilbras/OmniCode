@@ -20,16 +20,18 @@ export interface RegisterWsV1Options {
   readonly maxBatchSize?: number;
   readonly highWaterMarkBytes?: number;
   readonly heartbeatIntervalMs?: number;
+  readonly terminalsEnabled?: boolean;
+  readonly terminalPolicy?: 'loopback' | 'any';
 }
 
 export function registerWsV1(core: Scope, opts: RegisterWsV1Options): WebSocketServer {
-  void core;
   const wss = new WebSocketServer({ noServer: true, handleProtocols: selectWsBearerProtocol });
   const { registry, broadcaster } = opts;
 
   wss.on('connection', (socket, req) => {
     const conn = new WsConnectionV1({
       socket,
+      core,
       broadcaster,
       connectionRegistry: registry,
       validateCredential: opts.validateCredential,
@@ -41,6 +43,8 @@ export function registerWsV1(core: Scope, opts: RegisterWsV1Options): WebSocketS
       maxBatchSize: opts.maxBatchSize,
       highWaterMarkBytes: opts.highWaterMarkBytes,
       heartbeatIntervalMs: opts.heartbeatIntervalMs,
+      terminalsEnabled: opts.terminalsEnabled,
+      terminalPolicy: opts.terminalPolicy,
     });
     socket.on('close', () => registry.remove(conn.id));
   });

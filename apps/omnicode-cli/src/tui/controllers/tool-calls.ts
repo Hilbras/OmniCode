@@ -21,7 +21,6 @@ import {
   type CatalogBrowserEntry,
 } from '../components/dialogs/catalog-browser';
 import { ToolOutputViewer } from '../components/dialogs/tool-output-viewer';
-import { UsagePanelComponent } from '../components/messages/usage-panel';
 import { extractKeyArgument } from '../components/messages/tool-call';
 import { isSpilledToolOutput } from '../components/messages/tool-renderers/types';
 import type { ColorToken } from '../theme';

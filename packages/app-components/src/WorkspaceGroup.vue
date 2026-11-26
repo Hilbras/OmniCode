@@ -82,13 +82,15 @@ const renameValueModel = computed<string>({
 // top of the blocked styling below.
 const pinnedDropHover = ref(false);
 
-const isPinnedDragActive = computed(() => props.pinnedDragSession != null);
+const isPinnedDragActive = computed(
+  () => props.pinnedDragSession !== null && props.pinnedDragSession !== undefined,
+);
 const isPinnedDropTarget = computed(
   () => props.pinnedDragSession?.workspaceId === props.group.workspace.id,
 );
 
 function onPinnedDragOver(event: DragEvent): void {
-  if (props.pinnedDragSession == null) return;
+  if (props.pinnedDragSession === null || props.pinnedDragSession === undefined) return;
   if (!isPinnedDropTarget.value) {
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
     return;
@@ -99,7 +101,7 @@ function onPinnedDragOver(event: DragEvent): void {
 }
 
 function onPinnedDrop(event: DragEvent): void {
-  if (props.pinnedDragSession == null || !isPinnedDropTarget.value) return;
+  if (props.pinnedDragSession === null || props.pinnedDragSession === undefined || !isPinnedDropTarget.value) return;
   event.preventDefault();
   pinnedDropHover.value = false;
   emit('dropPinnedSession', props.pinnedDragSession.id);

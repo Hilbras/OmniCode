@@ -228,7 +228,7 @@ describe('useMentionMenu — update', () => {
     expect(calls).toEqual([]);
     expect(mention.open.value).toBe(true); // rejected — menu NOT closed
     mention.select({ kind: 'skill', skill: { name: 'goal', description: '', path: '/s/goal/SKILL.md', source: 'builtin' } });
-    expect(calls).toEqual([{ kind: 'skill', name: 'goal' }]);
+    expect(calls).toEqual([{ kind: 'skill', name: 'goal', path: '/s/goal/SKILL.md' }]);
   });
 
   it('applies only the newest search when the same query is re-entered', async () => {
@@ -703,7 +703,7 @@ describe('useMentionMenu — pill insertion (insertMention dep)', () => {
       insertMention: (entry) => calls.push(entry),
     });
     mention.select({ kind: 'skill', skill: { name: 'goal', description: '', path: '/skills/goal/SKILL.md', source: 'builtin' } });
-    expect(calls).toEqual([{ kind: 'skill', name: 'goal' }]);
+    expect(calls).toEqual([{ kind: 'skill', name: 'goal', path: '/skills/goal/SKILL.md' }]);
   });
 
   it('does not fall back to text splicing when insertMention is present', () => {

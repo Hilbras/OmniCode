@@ -19,6 +19,10 @@ const ROOT = process.cwd();
 // Runners that are not a package `test` script, and where they are configured.
 const NON_PACKAGE_RUNNERS = [
   { prefix: '.agents/skills/', reason: 'runs through the root `check:skills` script' },
+  {
+    prefix: 'apps/omnicode-cli/skills/',
+    reason: 'runs through the root `check:skills` script',
+  },
 ];
 
 // Files known to execute nowhere, each with the reason measured at the time. Enforce
@@ -31,8 +35,11 @@ const TEST_GLOBS = [
   'packages/*/test/**/*.test.{ts,tsx,mts,cts,mjs,cjs}',
   'packages/*/src/**/*.test.{ts,tsx}',
   'apps/*/test/**/*.test.{ts,tsx,mjs,cjs}',
-  'apps/*/*/test/**/*.test.{ts,tsx}',
+  'apps/*/src/**/*.test.{ts,tsx,mjs,cjs}',
+  'apps/*/*/test/**/*.test.{ts,tsx,mjs,cjs}',
+  'apps/*/*/src/**/*.test.{ts,tsx,mjs,cjs}',
   '.agents/skills/**/*.test.cjs',
+  'apps/*/skills/**/*.test.cjs',
 ];
 
 const CONFIG_NAMES = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `vitest.config.${ext}`);

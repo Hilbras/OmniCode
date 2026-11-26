@@ -22,8 +22,11 @@
      gates the whole mechanism: with the summary off the row never renders
      and the items stay expanded inline, exactly like an opened run.
 
-     TODO(P2): hover preview — folded and idle, lingering ~400ms floats a
-     mini list of the latest 4 items (prototype v1-log-card.html ?peek). -->
+     Folded and idle, lingering ~400ms over the row floats a decorative mini
+     list of the latest 4 items (prototype v1-log-card.html ?peek). It is a
+     pointer affordance layered on the same content the button expands:
+     aria-hidden, pointer-events: none, dismissed on focus, Escape, pointer
+     leave, and any state change that unfolds or restarts the run. -->
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { Icon } from '@hilbras/app-ui';
@@ -31,12 +34,13 @@ import { PinScrollKey } from '@hilbras/app-client/contracts';
 import { useActivityRunFolding } from '@hilbras/app-client/composables';
 import ThinkingBlock from './ThinkingBlock.vue';
 import ToolCall from './ToolCall.vue';
-import { formatDuration, toolStackKey } from '@hilbras/app-components';
-import type { ActivityItem } from '@hilbras/app-components';
+import { formatDuration, toolStackKey } from '../chatTurnRendering';
+import type { ActivityItem } from '../chatTurnRendering';
 import type { FilePreviewRequest, OpenMediaRequest } from '@hilbras/app-core/client/types';
-import { summarizeActivity, summarizeLive } from '@hilbras/app-components';
-import type { SummaryClause, SummaryTone } from '@hilbras/app-components';
-import { toolIconName } from '@hilbras/app-components';
+import { summarizeActivity, summarizeLive } from '../lib/activitySummary';
+import type { SummaryClause, SummaryTone } from '../lib/activitySummary';
+import { toolIconName } from '../lib/toolMeta';
+import { selectPreviewItems, useFoldedIdlePreview } from '../composables/useFoldedIdlePreview';
 
 const props = withDefaults(
   defineProps<{
@@ -91,6 +95,23 @@ const open = ref(runStatus.value === 'running');
 // disabled the row is not rendered at all.
 const { activityRunFolding } = useActivityRunFolding();
 const effectiveOpen = computed(() => props.forceOpen || !activityRunFolding.value || open.value);
+
+// The peek is only meaningful on the settled summary row: folded, idle, and
+// behind the same switch that renders the folded row at all. Keyboard users
+// expand the button for the full body; the preview itself is never focusable.
+const { visible: previewVisible, start: startPreview, hide: hidePreview } = useFoldedIdlePreview({
+  folded: computed(() => !effectiveOpen.value),
+  idle: computed(() => runStatus.value !== 'running'),
+  enabled: computed(() => activityRunFolding.value && !props.forceOpen),
+});
+const previewItems = computed(() => selectPreviewItems(props.items));
+
+function onPreviewEnter(event: PointerEvent): void {
+  // Touch/pen presses expand through click; a hover peek would only flash and
+  // compete with that, so mouse hover is the only trigger.
+  if (event.pointerType !== 'mouse') return;
+  startPreview();
+}
 
 const pinScroll = inject(PinScrollKey, () => {});
 const headEl = ref<HTMLElement | null>(null);
@@ -230,6 +251,10 @@ function isThinkingStreaming(item: ActivityItem): boolean {
       :class="{ 'is-static': forceOpen }"
       v-bind="forceOpen ? {} : { type: 'button', 'aria-expanded': effectiveOpen }"
       @click="toggle"
+      @pointerenter="onPreviewEnter"
+      @pointerleave="hidePreview"
+      @focus="hidePreview"
+      @keydown.esc="hidePreview"
     >
       <span
         class="ar-glyph"
@@ -251,6 +276,17 @@ function isThinkingStreaming(item: ActivityItem): boolean {
       </span>
       <Icon v-if="!forceOpen" class="ar-car" name="chevron-right" size="sm" aria-hidden="true" />
     </component>
+    <div v-if="previewVisible && previewItems.length > 0" class="ar-peek" aria-hidden="true">
+      <div v-for="item in previewItems" :key="itemKey(item)" class="ar-peek-row">
+        <Icon
+          class="ar-peek-icon"
+          :name="item.kind === 'thinking' ? 'thinking' : toolIconName(item.tool.name)"
+          size="sm"
+          aria-hidden="true"
+        />
+        <span class="ar-peek-text">{{ item.kind === 'thinking' ? item.thinking : item.tool.name }}</span>
+      </div>
+    </div>
     <div class="ar-body" :class="{ open: effectiveOpen }" :inert="!effectiveOpen">
       <div class="ar-body-inner">
         <template v-for="item in items" :key="itemKey(item)">
@@ -279,6 +315,7 @@ function isThinkingStreaming(item: ActivityItem): boolean {
 
 <style scoped>
 .activity-run {
+  position: relative;
   display: flex;
   flex-direction: column;
   animation: omnicode-card-in var(--duration-base) var(--ease-out);
@@ -385,6 +422,46 @@ function isThinkingStreaming(item: ActivityItem): boolean {
 }
 .activity-run.open .ar-car {
   transform: rotate(90deg);
+}
+
+/* Folded-idle hover peek: decorative only (aria-hidden, no pointer events), so
+   it never becomes a second interaction surface or steals the hover that keeps
+   it alive. Keyboard users open the row for the same items. */
+.ar-peek {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 180px;
+  max-width: min(420px, 100%);
+  padding: var(--space-1-5) var(--space-2);
+  border: var(--p-hairline) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-menu-bg, var(--color-surface-raised));
+  box-shadow: var(--shadow-menu, var(--shadow-sm));
+  pointer-events: none;
+  user-select: none;
+}
+.ar-peek-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--color-text-faint);
+}
+.ar-peek-icon {
+  flex: none;
+}
+.ar-peek-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
 }
 
 /* Expanded items: grid-rows animation; the quiet lines keep their own 4px

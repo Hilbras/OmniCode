@@ -10,6 +10,9 @@ import type { Writable } from 'node:stream';
 import { z } from 'zod';
 
 // @public (undocumented)
+export function activateOmnicodeBuiltIns(activation?: Partial<OmnicodeBuiltInActivation>): void;
+
+// @public (undocumented)
 export interface AddAdditionalDirInput {
     // (undocumented)
     readonly id: string;
@@ -189,6 +192,7 @@ export interface ApprovalRequest {
     readonly action: string;
     // (undocumented)
     readonly display: ToolInputDisplay;
+    readonly interactionId?: string | undefined;
     // (undocumented)
     readonly toolCallId: string;
     // (undocumented)
@@ -211,6 +215,9 @@ export interface ApprovalResponse {
 
 // @public (undocumented)
 export type ApprovalScope = 'session';
+
+// @public (undocumented)
+export function assertOmnicodeBuiltInsActivated(): void;
 
 // Warning: (ae-forgotten-export) The symbol "AssistantDeltaPayload" needs to be exported by the entry point index.d.ts
 //
@@ -1633,6 +1640,79 @@ export function inferWireType(entry: CatalogProviderEntry): ProviderType_2 | und
 // @public (undocumented)
 export function installGlobalProxyDispatcher(env?: Env, deps?: InstallProxyDeps): boolean;
 
+// Warning: (ae-forgotten-export) The symbol "AgentEvent2" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "interactionRequestSchema" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export class InteractionRequestEvent extends AgentEvent2<z.infer<typeof interactionRequestSchema>> {
+    // (undocumented)
+    static readonly durable = true;
+    // (undocumented)
+    static readonly observable = true;
+    // (undocumented)
+    static readonly schema: z.ZodObject<{
+        agentId: z.ZodString;
+        id: z.ZodString;
+        kind: z.ZodEnum<{
+            question: "question";
+            approval: "approval";
+            user_tool: "user_tool";
+        }>;
+        toolCallId: z.ZodOptional<z.ZodString>;
+        request: z.ZodUnknown;
+    }, z.core.$strip>;
+    // (undocumented)
+    static readonly type = "interaction.request";
+}
+
+// @public (undocumented)
+export interface InteractionRequestEvent {
+    // (undocumented)
+    readonly agentId: string;
+    // (undocumented)
+    readonly id: string;
+    // Warning: (ae-forgotten-export) The symbol "InteractionKind" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    readonly kind: InteractionKind;
+    // (undocumented)
+    readonly request: unknown;
+    // (undocumented)
+    readonly toolCallId?: string;
+    // (undocumented)
+    readonly type: 'interaction.request';
+}
+
+// Warning: (ae-forgotten-export) The symbol "interactionResolvedSchema" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export class InteractionResolvedEvent extends AgentEvent2<z.infer<typeof interactionResolvedSchema>> {
+    // (undocumented)
+    static readonly durable = true;
+    // (undocumented)
+    static readonly observable = true;
+    // (undocumented)
+    static readonly schema: z.ZodObject<{
+        agentId: z.ZodString;
+        id: z.ZodString;
+        response: z.ZodUnknown;
+    }, z.core.$strip>;
+    // (undocumented)
+    static readonly type = "interaction.resolved";
+}
+
+// @public (undocumented)
+export interface InteractionResolvedEvent {
+    // (undocumented)
+    readonly agentId: string;
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly response: unknown;
+    // (undocumented)
+    readonly type: 'interaction.resolved';
+}
+
 // @public
 export function intersectSandboxPathGrants(...sources: readonly SandboxPathGrants[]): SandboxPathGrants;
 
@@ -1901,6 +1981,9 @@ export type OAuthRefreshOutcome = {
 };
 
 // @public (undocumented)
+export const OMNICODE_BUILT_IN_PACKAGES: readonly ["tools", "addons", "memory"];
+
+// @public (undocumented)
 export const OMNICODE_ERROR_INFO: Record<OmnicodeErrorCode, OmnicodeErrorInfo>;
 
 // @public (undocumented)
@@ -2046,6 +2129,14 @@ export interface OmnicodeAuthSubmitFeedbackInput {
     // (undocumented)
     readonly version: string;
 }
+
+// @public (undocumented)
+export type OmnicodeBuiltInActivation = {
+    readonly [Package in OmnicodeBuiltInPackage]: () => void;
+};
+
+// @public (undocumented)
+export type OmnicodeBuiltInPackage = (typeof OMNICODE_BUILT_IN_PACKAGES)[number];
 
 // Warning: (ae-forgotten-export) The symbol "OmnicodeConfigSchema" needs to be exported by the entry point index.d.ts
 //
@@ -2624,7 +2715,9 @@ export type QuestionAnswers = Record<string, string | true>;
 export type QuestionBackgroundTaskInfo = QuestionTaskInfo;
 
 // @public (undocumented)
-export type QuestionHandler = (request: QuestionRequest) => MaybePromise<QuestionResult>;
+export type QuestionHandler = (request: QuestionRequest & {
+    readonly interactionId?: string | undefined;
+}) => MaybePromise<QuestionResult>;
 
 // @public (undocumented)
 export interface QuestionItem {
@@ -2722,6 +2815,9 @@ export interface RenameSessionInput {
     // (undocumented)
     readonly title: string;
 }
+
+// @public (undocumented)
+export function resetOmnicodeBuiltInsForTest(): void;
 
 // @public (undocumented)
 export function resolveAgentPath(path: string, baseDir: string, osHomeDir: string): string;
@@ -3521,11 +3617,13 @@ export abstract class SDKRpcClientBase {
     requestApproval(request: ApprovalRequest & {
         sessionId: string;
         agentId: string;
+        interactionId?: string;
     }): Promise<ApprovalResponse>;
     // (undocumented)
     requestQuestion(request: QuestionRequest & {
         sessionId: string;
         agentId: string;
+        interactionId?: string;
     }): Promise<QuestionResult>;
     // (undocumented)
     abstract resetGlobalMcpServerAuth(name: string, options?: {
@@ -4233,6 +4331,7 @@ export interface TelegramSettingsInput {
     readonly botToken?: string;
     // (undocumented)
     readonly mode?: TelegramMode;
+    readonly showMcpCalls?: boolean;
     // (undocumented)
     readonly webhookSecret?: string;
     // (undocumented)

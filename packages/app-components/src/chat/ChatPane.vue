@@ -36,8 +36,8 @@ import {
   turnHasOutput,
   turnToMarkdown,
   turnVisibleFinalText,
-} from '@hilbras/app-components';
-import type { AssistantFold, AssistantRenderBlock, TurnFileChange } from '@hilbras/app-components';
+} from '../chatTurnRendering';
+import type { AssistantFold, AssistantRenderBlock, TurnFileChange } from '../chatTurnRendering';
 
 const { t } = useI18n();
 

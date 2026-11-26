@@ -15,3 +15,10 @@ declare module '*.css' {
   const css: string;
   export default css;
 }
+
+// `?raw` imports: the bundled provider brand glyphs in
+// `settings/ProviderBrandIcon.vue`, inlined as SVG source for v-html.
+declare module '*.svg?raw' {
+  const svg: string;
+  export default svg;
+}

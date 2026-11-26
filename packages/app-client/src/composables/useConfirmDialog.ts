@@ -13,6 +13,8 @@ export type ConfirmOptions = {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: ConfirmVariant;
+  /** Which button the host focuses when the dialog opens. */
+  initialFocus?: 'confirm' | 'cancel';
   /** Async work started when the user confirms. While it runs, the dialog
    *  stays open with the confirm button in a loading state (cancel / Esc /
    *  overlay-click are suppressed), then closes and resolves true. A

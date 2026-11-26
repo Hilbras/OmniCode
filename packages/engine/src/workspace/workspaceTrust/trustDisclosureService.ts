@@ -43,7 +43,10 @@ const EMPTY_ACTIVATION: TrustGatedActivation = {
   instructionSources: EMPTY_INSTRUCTION_SOURCES,
 };
 
-const SKILL_DISCLOSURE_TIMEOUT_MS = 1000;
+// Cold starts can spend more than a second scanning large global skill
+// catalogs. The disclosure must stay bounded, but 1s produced a spurious
+// "still loading" warning on loaded machines.
+const SKILL_DISCLOSURE_TIMEOUT_MS = 5000;
 
 export class WorkspaceTrustDisclosureService implements IWorkspaceTrustDisclosure {
   declare readonly _serviceBrand: undefined;
@@ -157,7 +160,10 @@ export class WorkspaceTrustDisclosureService implements IWorkspaceTrustDisclosur
       this.agentProfilesLoader.ready,
       this.instructions.ready,
     ]);
-    if (!skillsReady) {
+    // A timeout with an already-populated catalog is not a disclosure gap: the
+// project sources below come from the loaded entries. Warn only when nothing
+// loaded, where the user really is missing skill inspection.
+    if (!skillsReady && this.skills.catalog.listSkills().length === 0) {
       warnings.push('Project skills are still loading; inspect the project skill directories.');
     }
     const projectRoot =
@@ -220,7 +226,7 @@ export class WorkspaceTrustDisclosureService implements IWorkspaceTrustDisclosur
     const mergeAllAvailableSkills =
       this.config.get<MergeAllAvailableSkillsConfig>(MERGE_ALL_AVAILABLE_SKILLS_SECTION) ?? true;
     return (await projectRoots(this.context.cwd, { mergeAllAvailableSkills }))
-      .map((root) => root.path)
+      .map((root) => `${root.path.replace(/[\\/]+$/, '')}/`)
       .toSorted();
   }
 

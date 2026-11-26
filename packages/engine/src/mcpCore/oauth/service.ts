@@ -29,6 +29,7 @@ export interface McpOAuthServiceOptions {
   readonly store: McpOAuthStore;
   readonly clientLabel?: string;
   readonly resolveClientName?: () => string | undefined;
+  readonly allowPrivateNetwork?: boolean;
   readonly log?: Logger;
   readonly scheduler?: McpOAuthScheduler;
   readonly authRequestTimeoutMs?: number;
@@ -46,6 +47,11 @@ export interface McpOAuthScheduler {
 
 export interface BeginAuthorizationOptions {
   readonly clientLabel?: string;
+  readonly allowPrivateNetwork?: boolean;
+}
+
+export interface McpOAuthProviderLookupOptions {
+  readonly allowPrivateNetwork?: boolean;
 }
 
 export interface BeginAuthorizationResult {
@@ -112,11 +118,13 @@ export class McpOAuthService {
   private readonly store: McpOAuthStore;
   private readonly clientLabel: string | undefined;
   private readonly resolveClientName: (() => string | undefined) | undefined;
+  private readonly defaultAllowPrivateNetwork: boolean | undefined;
   private readonly log: Logger;
   private readonly scheduler: McpOAuthScheduler;
   private readonly authRequestTimeoutMs: number;
   private readonly shutdownDrainTimeoutMs: number;
   private readonly providers = new Map<string, McpOAuthClientProvider>();
+  private readonly providerPolicies = new Map<string, boolean | undefined>();
   private readonly listeners = new Set<McpOAuthEventListener>();
   private readonly refreshes = new Map<string, Promise<void>>();
   private readonly refreshTimers = new Map<string, McpOAuthScheduledTask>();
@@ -129,6 +137,7 @@ export class McpOAuthService {
     this.store = options.store;
     this.clientLabel = options.clientLabel;
     this.resolveClientName = options.resolveClientName;
+    this.defaultAllowPrivateNetwork = options.allowPrivateNetwork;
     this.log = options.log ?? defaultLog;
     this.scheduler = options.scheduler ?? defaultScheduler;
     this.authRequestTimeoutMs = options.authRequestTimeoutMs ?? DEFAULT_AUTH_REQUEST_TIMEOUT_MS;
@@ -139,14 +148,34 @@ export class McpOAuthService {
     return this.shutdown();
   }
 
-  getProvider(serverName: string, serverUrl: string | URL): McpOAuthClientProvider {
+  getProvider(
+    serverName: string,
+    serverUrl: string | URL,
+    options: McpOAuthProviderLookupOptions = {},
+  ): McpOAuthClientProvider {
     const storeKey = mcpOAuthStoreKey(serverName, serverUrl);
+    const allowPrivateNetwork = this.resolveAllowPrivateNetwork(storeKey, options.allowPrivateNetwork);
     let provider = this.providers.get(storeKey);
     if (provider === undefined) {
-      provider = this.createProvider(serverName, serverUrl);
+      provider = this.createProvider(serverName, serverUrl, undefined, allowPrivateNetwork);
       this.providers.set(provider.storeKey, provider);
+      return provider;
+    }
+    if (this.providerPolicies.get(storeKey) !== allowPrivateNetwork) {
+      provider.setAllowPrivateNetwork(allowPrivateNetwork);
+      this.providerPolicies.set(storeKey, allowPrivateNetwork);
     }
     return provider;
+  }
+
+  private resolveAllowPrivateNetwork(
+    storeKey: string,
+    explicit: boolean | undefined,
+  ): boolean | undefined {
+    if (explicit !== undefined) return explicit;
+    const recorded = this.providerPolicies.get(storeKey);
+    if (recorded !== undefined) return recorded;
+    return this.defaultAllowPrivateNetwork;
   }
 
   async hasTokens(serverName: string, serverUrl: string | URL): Promise<boolean> {
@@ -187,14 +216,18 @@ export class McpOAuthService {
     );
   }
 
-  async refresh(serverName: string, serverUrl: string | URL): Promise<void> {
+  async refresh(
+    serverName: string,
+    serverUrl: string | URL,
+    options: McpOAuthProviderLookupOptions = {},
+  ): Promise<void> {
     const storeKey = mcpOAuthStoreKey(serverName, serverUrl);
     const existing = this.refreshes.get(storeKey);
     if (existing !== undefined) return existing;
     if (this.shuttingDown) {
       throw new Error2(ErrorCodes.MCP_OAUTH_FAILED, 'MCP OAuth service is shutting down');
     }
-    const task = this.refreshNow(serverName, serverUrl).finally(() => {
+    const task = this.refreshNow(serverName, serverUrl, options).finally(() => {
       this.refreshes.delete(storeKey);
     });
     this.refreshes.set(storeKey, task);
@@ -374,10 +407,11 @@ export class McpOAuthService {
     serverRef: { current: CallbackServer | undefined },
   ): Promise<SharedAuthorizationFlow> {
     const storeKey = mcpOAuthStoreKey(serverName, serverUrl);
+    const allowPrivateNetwork = this.resolveAllowPrivateNetwork(storeKey, options.allowPrivateNetwork);
     const provider =
       options.clientLabel === undefined
-        ? this.getProvider(serverName, serverUrl)
-        : this.createProvider(serverName, serverUrl, options.clientLabel);
+        ? this.getProvider(serverName, serverUrl, { allowPrivateNetwork })
+        : this.createProvider(serverName, serverUrl, options.clientLabel, allowPrivateNetwork);
     if (options.clientLabel !== undefined) {
       this.providers.set(provider.storeKey, provider);
     }
@@ -565,21 +599,25 @@ export class McpOAuthService {
   }
 
   forgetProvider(serverName: string, serverUrl: string | URL): void {
-    this.providers.delete(mcpOAuthStoreKey(serverName, serverUrl));
+    const storeKey = mcpOAuthStoreKey(serverName, serverUrl);
+    this.providers.delete(storeKey);
+    this.providerPolicies.delete(storeKey);
   }
 
   private createProvider(
     serverName: string,
     serverUrl: string | URL,
     clientLabel?: string,
+    allowPrivateNetwork?: boolean,
   ): McpOAuthClientProvider {
     const canonicalUrl = canonicalMcpOAuthResource(serverUrl);
-    return new McpOAuthClientProvider({
+    const provider = new McpOAuthClientProvider({
       serverName,
       serverUrl,
       store: this.store,
       clientLabel: clientLabel ?? this.clientLabel,
       clientName: this.resolveClientName?.(),
+      allowPrivateNetwork,
       now: () => this.scheduler.now(),
       track: (task) => {
         this.trackBackgroundTask(task);
@@ -606,9 +644,15 @@ export class McpOAuthService {
         this.emit({ type: 'tokens-invalidated', serverName, serverUrl: canonicalUrl, scope });
       },
     });
+    this.providerPolicies.set(provider.storeKey, allowPrivateNetwork);
+    return provider;
   }
 
-  private async refreshNow(serverName: string, serverUrl: string | URL): Promise<void> {
+  private async refreshNow(
+    serverName: string,
+    serverUrl: string | URL,
+    options: McpOAuthProviderLookupOptions,
+  ): Promise<void> {
     if (this.activeAuthorizations.has(mcpOAuthStoreKey(serverName, serverUrl))) return;
     const state = await this.tokenState(serverName, serverUrl);
     if (this.activeAuthorizations.has(mcpOAuthStoreKey(serverName, serverUrl))) return;
@@ -618,7 +662,7 @@ export class McpOAuthService {
         `MCP server "${serverName}" has no refreshable OAuth grant`,
       );
     }
-    const provider = this.getProvider(serverName, serverUrl);
+    const provider = this.getProvider(serverName, serverUrl, options);
     provider.resetFlow();
     try {
       const result = await auth(provider as OAuthClientProvider, {

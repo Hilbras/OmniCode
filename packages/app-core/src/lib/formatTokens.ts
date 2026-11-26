@@ -13,6 +13,18 @@ export function formatTokens(n: number): string {
   return String(n);
 }
 
+/** Token counts shown as estimates prefixed with "~" (context composition). */
+export function formatTokenEstimate(n: number): string {
+  return `~${formatTokens(n)}`;
+}
+
+/** A token slice's share of the total, as a percentage ("12.3%"). Values below
+    0.1% keep one significant beat instead of rounding to "0.0%". */
+export function formatTokenShare(tokens: number, total: number): string {
+  const pct = total > 0 ? (tokens / total) * 100 : 0;
+  return pct > 0 && pct < 0.1 ? '<0.1%' : `${pct.toFixed(1)}%`;
+}
+
 /** One decimal place, dropping a redundant ".0" ("1.0" → "1", "1.5" stays). */
 function trimDecimal(v: number): string {
   const s = v.toFixed(1);

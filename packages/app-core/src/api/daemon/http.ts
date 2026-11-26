@@ -59,6 +59,22 @@ function timeoutSignal(timeoutMs = REQUEST_TIMEOUT_MS): AbortSignal | undefined 
   }
 }
 
+/** Combine the request deadline with an optional caller cancellation signal. */
+function requestSignal(
+  timeoutMs: number,
+  signal?: AbortSignal,
+): AbortSignal | undefined {
+  const timeout = timeoutSignal(timeoutMs);
+  if (signal === undefined) return timeout;
+  if (timeout === undefined) return signal;
+  try {
+    return AbortSignal.any([timeout, signal]);
+  } catch {
+    // Very old runtimes without AbortSignal.any: keep caller cancellation.
+    return signal;
+  }
+}
+
 function encodeBase32(value: number, length: number): string {
   let out = '';
   let next = value;
@@ -223,9 +239,17 @@ export class DaemonHttpClient {
   async post<T>(
     path: string,
     body?: unknown,
-    opts?: { allowCodes?: number[]; timeoutMs?: number },
+    opts?: { allowCodes?: number[]; timeoutMs?: number; signal?: AbortSignal },
   ): Promise<T> {
-    return this.request<T>('POST', path, body, undefined, opts?.allowCodes, opts?.timeoutMs);
+    return this.request<T>(
+      'POST',
+      path,
+      body,
+      undefined,
+      opts?.allowCodes,
+      opts?.timeoutMs,
+      opts?.signal,
+    );
   }
 
   /** POST JSON and receive a raw ZIP. The request trace accepts a separate
@@ -482,6 +506,7 @@ export class DaemonHttpClient {
     query?: RestQuery,
     allowCodes: number[] = [],
     timeoutMs: number = REQUEST_TIMEOUT_MS,
+    signal?: AbortSignal,
   ): Promise<T> {
     // Build URL, appending query string (omit undefined values)
     let url = buildRestUrl(this.opts.origin, path, this.opts.restBasePath);
@@ -512,7 +537,7 @@ export class DaemonHttpClient {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: timeoutSignal(timeoutMs),
+        signal: requestSignal(timeoutMs, signal),
       });
     } catch (err) {
       this.tracer.restFailure?.({ method, path, requestId, phase: 'fetch', durationMs: Date.now() - startedAt, error: err });

@@ -12,6 +12,7 @@ export interface EventEnvelope {
   readonly volatile?: boolean;
   readonly offset?: number;
   readonly session_id?: string;
+  readonly terminal_id?: string;
   readonly timestamp: string;
   readonly payload: unknown;
 }

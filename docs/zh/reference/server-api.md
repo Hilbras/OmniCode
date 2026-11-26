@@ -1484,7 +1484,7 @@ schema 还接受共享消息格式中的 `tool_use`、`tool_result` 和 `thinkin
 
 ### 终端
 
-PTY 终端接口；仅在 loopback 绑定时挂载（非 loopback 绑定会跳过它们，除非传入 `--allow-remote-terminals`）。终端的输入、输出与尺寸调整经 WebSocket 的 `terminal_*` 帧传输——REST 侧只管理终端生命周期。
+PTY 终端接口；仅在 loopback 绑定时挂载。终端控制按策略仅限 loopback：非 loopback 绑定不会注册这些路由，来自非 loopback 对端的 WebSocket `terminal_*` 控制会被拒绝。直接启动服务的嵌入式调用方可使用 `allowRemoteTerminals` 选项显式放开（须置于 TLS 或认证代理之后）。终端的输入、输出与尺寸调整经 WebSocket 的 `terminal_*` 帧传输——REST 侧只管理终端生命周期。
 
 | 方法与路径 | 说明 |
 | --- | --- |
@@ -2450,6 +2450,15 @@ locator 寻址的目录（脱敏配置），外加对每个 OAuth 候选的批�
 | `subscribe_v2` | `{ session_id, transcript, transcript_since? }` | 订阅转录流（唯一的转录订阅通道），`transcript` 按 agent 指定粒度 |
 | `unsubscribe_v2` | `{ session_id, agent_ids? }` | 退订转录流；省略 `agent_ids` 表示整个会话 |
 | `client_hello` | `{ client_id }` | 握手帧，其余字段为遗留兼容 |
+
+### 终端帧
+
+终端控制使用五个客户端帧：`terminal_attach`（`{ session_id, terminal_id, since_seq? }`）、`terminal_detach`、`terminal_input`（`{ ..., data }`）、`terminal_resize`（`{ ..., cols, rows }`）与 `terminal_close`。成功时 attach 的 ack 为 `{ attached: true, replayed, oldest_seq, current_seq, gap? }`。
+
+- `seq` 是**每终端**的序列域，而非连接域：`terminal_output` 与 `terminal_exit` 共用同一个严格递增序列，因此两个交错终端都可以从 1 开始。
+- 服务端帧带顶层 `terminal_id`；客户端必须按它过滤。
+- `oldest_seq` / `current_seq` 描述当前保留范围。当被淘汰的输出在 `since_seq` 之后留下空洞时，ack 会带 `gap: { oldest_seq, current_seq }`——应从 `current_seq` 重新附加或主动 resync，不要假设回放完整。
+- 未知终端 id 返回 `40414`；非 loopback 对端在服务未启用 `allowRemoteTerminals` 时返回 `40302`。
 
 ### 事件
 

@@ -9,8 +9,8 @@ import { TestInstantiationService } from '@hilbras/omnicode-base/di/test';
 import { IAgentLifecycleService } from '#/session/agentLifecycle/agentLifecycle';
 import type { AgentContext } from '#/agent/agentContext/agentContext';
 import type { ContextMessage, PromptOrigin } from '#/agent/contextMemory/types';
-import { IRestGateway } from '#/app/gateway/gateway';
-import { RestGateway } from '#/app/gateway/gatewayService';
+import { IRestGateway, IWSGateway } from '#/app/gateway/gateway';
+import { RestGateway, WSGateway } from '#/app/gateway/gatewayService';
 import { stubAgentContext } from '../../agent/agentContext/stubs';
 import { ILogService } from '@hilbras/omnicode-base/log/log';
 import { ISessionManager } from '#/app/sessionManager/sessionManager';
@@ -148,5 +148,13 @@ describe('RestGateway', () => {
 
     expect(turn.signal.aborted).toBe(true);
     expect(turn.signal.reason).toBe('bye');
+  });
+});
+
+describe('WSGateway', () => {
+  it('rejects broadcast instead of silently discarding events', () => {
+    const gateway = new WSGateway();
+    gateway.connect('c1');
+    expect(() => gateway.broadcast('s1', { type: 'test' })).toThrow(/not implemented/);
   });
 });

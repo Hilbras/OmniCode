@@ -27,11 +27,18 @@ export async function startVisServer(
   const host = opts.host ?? resolveHost();
   const authToken = opts.authToken ?? resolveVisAuthToken(host);
   const homeDir = opts.homeDir ?? resolveOmnicodeCodeHome();
-  const app = await createApp({ authToken, homeDir, webAsset: opts.webAsset });
-  const port = opts.port ?? resolvePort();
+  let boundPort = opts.port ?? resolvePort();
+  const app = await createApp({
+    authToken,
+    homeDir,
+    webAsset: opts.webAsset,
+    bindHost: host,
+    bindPort: () => boundPort,
+  });
 
   return new Promise<StartedVisServer>((resolveStarted, rejectStarted) => {
-    const server = serve({ fetch: app.fetch, hostname: host, port }, (info) => {
+    const server = serve({ fetch: app.fetch, hostname: host, port: boundPort }, (info) => {
+      boundPort = info.port;
       resolveStarted({
         port: info.port,
         host,

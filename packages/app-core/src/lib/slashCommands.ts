@@ -4,6 +4,13 @@
 import Fuse, { type FuseResultMatch, type IFuseOptions } from 'fuse.js';
 import { pinyin } from 'pinyin-pro';
 import { SKILL_COMMAND_PREFIX, stripSkillPrefix } from './skillCommandPrefix';
+import {
+  replaceWithSourceMap,
+  sourceOffsetAfter,
+  sourceOffsetAt,
+  trimSpans,
+  type SourceMappedText,
+} from './sourceMappedText';
 
 export { SKILL_COMMAND_PREFIX, stripSkillPrefix } from './skillCommandPrefix';
 
@@ -20,11 +27,20 @@ export interface SlashCommand {
    * the skill instead of running an app command, and its `desc` is raw text.
    */
   isSkill?: boolean;
+  /** Absolute path of the skill's SKILL.md, when the catalog supplied one. */
+  skillPath?: string;
+  /** Where the skill came from: the user/global catalog or a builtin bundle. */
+  sourceKind?: 'global' | 'builtin';
+  /** Workspace-directory label for a project-scoped skill (menu chip). */
+  workspaceLabel?: string;
   /**
    * Selecting the item should leave the command in the composer so the user can
    * type the message/argument that follows it.
    */
   acceptsInput?: boolean;
+  /** i18n key for the argument placeholder shown while the command awaits
+   *  its input (arg-taking commands only). */
+  argHint?: string;
   /**
    * The command takes NO arguments: a non-empty arg is a usage error. The
    * composer's submit decision rejects it LOCALLY (an invalid-command notice)
@@ -44,17 +60,31 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: '/login',      desc: 'commands.login.desc', noArgs: true },
   { name: '/plan',       desc: 'commands.plan.desc' },
   { name: '/swarm',      desc: 'commands.swarm.desc' },
+  { name: '/tower',      desc: 'commands.tower.desc' },
   // /goal arms the goal pill on select (the intent pill takes the objective
   // as the next message) — a typed `/goal <objective>` still creates
   // directly via the command path, so it is NOT acceptsInput.
   { name: '/goal',       desc: 'commands.goal.desc' },
-  { name: '/btw',        desc: 'commands.btw.desc', acceptsInput: true },
-  { name: '/compact',    desc: 'commands.compact.desc', acceptsInput: true },
+  { name: '/btw',        desc: 'commands.btw.desc', acceptsInput: true, argHint: 'commands.btw.argHint' },
+  { name: '/compact',    desc: 'commands.compact.desc', acceptsInput: true, argHint: 'commands.compact.argHint' },
   { name: '/undo',       desc: 'commands.undo.desc', noArgs: true },
   { name: '/fork',       desc: 'commands.fork.desc', noArgs: true },
+  { name: '/reload',     desc: 'commands.reload.desc', noArgs: true },
   { name: '/export',     desc: 'commands.export.desc', noArgs: true },
   { name: '/status',     desc: 'commands.status.desc', noArgs: true },
 ];
+
+export const MODE_COMMANDS = {
+  '/plan': 'plan',
+  '/goal': 'goal',
+  '/swarm': 'swarm',
+} as const;
+
+export type SlashModeCommand = (typeof MODE_COMMANDS)[keyof typeof MODE_COMMANDS];
+
+export function modeCommandFor(bare: string): SlashModeCommand | undefined {
+  return Object.hasOwn(MODE_COMMANDS, bare) ? MODE_COMMANDS[bare as keyof typeof MODE_COMMANDS] : undefined;
+}
 
 /**
  * Parse a slash command from the start of the input string.
@@ -120,16 +150,119 @@ export function matchSlashItem(
  * an `isSkill` flag so the caller knows to activate rather than run a command.
  */
 export function buildSlashItems(
-  skills: ReadonlyArray<{ name: string; description: string; source?: string }> = [],
+  skills: ReadonlyArray<{
+    name: string;
+    description: string;
+    source?: string;
+    path?: string;
+    workspaceDir?: string;
+  }> = [],
+  opts?: { towerEnabled?: boolean },
 ): SlashCommand[] {
+  const builtins =
+    opts?.towerEnabled === true
+      ? SLASH_COMMANDS
+      : SLASH_COMMANDS.filter((item) => item.name !== '/tower');
   const skillItems: SlashCommand[] = skills.map((s) => ({
     name: s.source === 'builtin' ? `/${s.name}` : `/${SKILL_COMMAND_PREFIX}${s.name}`,
     desc: s.description,
     isSkill: true,
+    skillPath: s.path,
+    sourceKind: skillSourceKind(s.source),
+    workspaceLabel: skillDirectoryName(s.workspaceDir),
     // Keep the selected skill in the composer so arguments can be appended.
     acceptsInput: true,
   }));
-  return [...SLASH_COMMANDS, ...skillItems];
+  return [...builtins, ...skillItems];
+}
+
+/** Minimal skill identity used by the composer's activation refs. */
+export interface SkillRef {
+  name: string;
+  path?: string;
+}
+
+/** Stable key for a skill ref: the name (case-insensitive) plus its path, so
+    two same-named skills from different roots never collide. */
+export function skillIdentity(skill: SkillRef): string {
+  return `${skill.name.toLowerCase()}\0${skill.path ?? ''}`;
+}
+
+/** The path a bare skill name resolves to (first match, case-insensitive). */
+export function defaultSkillPath(skills: readonly SkillRef[], name: string): string | undefined {
+  const normalizedName = name.toLowerCase();
+  return skills.find((skill) => skill.name.toLowerCase() === normalizedName)?.path;
+}
+
+/** Ref comparison for restore paths: the name must match and, when the ref
+    pins a path, the path must match too. */
+export function skillRefMatches(skill: SkillRef, ref: SkillRef): boolean {
+  return (
+    skill.name.toLowerCase() === ref.name.toLowerCase() &&
+    (ref.path === undefined || skill.path === ref.path)
+  );
+}
+
+/** Map a catalog `source` string onto the menu's source badge. */
+export function skillSourceKind(source?: string): 'global' | 'builtin' | undefined {
+  if (source === 'builtin') return 'builtin';
+  if (source === 'user' || source === 'extra' || source === 'plugin') return 'global';
+  return undefined;
+}
+
+/** Last path segment of a project skill's workspace dir (menu chip label). */
+export function skillDirectoryName(workspaceDir?: string): string | undefined {
+  if (workspaceDir === undefined || workspaceDir.length === 0) return undefined;
+  const trimmed = workspaceDir.replace(/[\\/]+$/, '');
+  if (trimmed.length === 0) return workspaceDir;
+  const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  const name = index === -1 ? trimmed : trimmed.slice(index + 1);
+  return name.length === 0 ? workspaceDir : name;
+}
+
+/** A recognized leading slash command, with the ranges the composer needs to
+    style the command and keep the argument separate. */
+export interface LeadingSlashCommandMatch {
+  item: SlashCommand;
+  commandRange: { start: number; end: number };
+  argumentRange: { start: number; end: number };
+  needsArgumentSeparator: boolean;
+}
+
+/**
+ * Match a built-in slash command at the start of the composer input (leading
+ * whitespace allowed). Skills never match here — they activate through the
+ * menu/pill path — and a no-args command with trailing text does not match, so
+ * the caller can surface a usage error instead.
+ */
+export function analyzeLeadingSlashCommand(
+  input: string | SourceMappedText,
+  items: ReadonlyArray<SlashCommand> = SLASH_COMMANDS,
+): LeadingSlashCommandMatch | null {
+  const mapped = typeof input === 'string' ? replaceWithSourceMap(input, trimSpans(input)) : input;
+  const found = findLeadingCommand(mapped.text);
+  if (!found) return null;
+  const item = items.find((candidate) => candidate.isSkill !== true && candidate.name === found.cmd);
+  if (!item) return null;
+  if (item.noArgs === true && found.arg.trim() !== '') return null;
+
+  const { source } = mapped;
+  const commandStart = sourceOffsetAt(mapped, found.start);
+  const commandEnd = sourceOffsetAfter(mapped, found.start + found.cmd.length);
+  let argumentStart = commandEnd;
+  while (source[argumentStart] === ' ') argumentStart += 1;
+  return {
+    item,
+    commandRange: { start: commandStart, end: commandEnd },
+    argumentRange: { start: argumentStart, end: source.length },
+    needsArgumentSeparator: argumentStart === commandEnd,
+  };
+}
+
+function findLeadingCommand(text: string): { cmd: string; arg: string; start: number } | null {
+  const start = text.length - text.trimStart().length;
+  const parsed = parseSlash(text.slice(start));
+  return parsed === null ? null : { cmd: parsed.cmd, arg: parsed.arg, start };
 }
 
 /**
