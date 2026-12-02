@@ -115,7 +115,6 @@ defineExpose({ openAt, toggleAnchored, close });
   left: 0;
   z-index: var(--z-dropdown);
 }
-/* Multi-shape head: a muted selection count above the two batch actions. */
 .sa-menu-head {
   padding: var(--space-1) var(--space-2) var(--space-05);
   color: var(--color-text-faint);
@@ -123,7 +122,6 @@ defineExpose({ openAt, toggleAnchored, close });
   user-select: none;
 }
 
-/* Menu enter/exit — pops out of the anchor corner (Sidebar menu language). */
 .menu-pop-enter-active {
   transition:
     opacity var(--duration-base) var(--ease-out),

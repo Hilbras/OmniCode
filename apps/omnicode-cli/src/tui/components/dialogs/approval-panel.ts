@@ -225,6 +225,10 @@ export class ApprovalPanelComponent extends Container implements Focusable {
   ) {
     super();
     this.request = request;
+    this.selectedIndex = Math.max(
+      0,
+      request.data.choices.findIndex((choice) => choice.is_default === true),
+    );
     this.onResponse = onResponse;
     this.onToggleToolOutput = onToggleToolOutput;
     this.onOpenPreview = onOpenPreview;

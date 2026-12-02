@@ -128,9 +128,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* No usable src yet (authed fetch in flight): Chromium paints a broken-image
- * icon for an src-less <img> with non-empty alt — stay invisible instead.
- * Kept mounted (not v-if) because mediaEl is the IntersectionObserver target. */
 .is-resolving {
   visibility: hidden;
 }

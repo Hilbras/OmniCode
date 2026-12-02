@@ -236,3 +236,112 @@ _Filled as phases land: commit hash, tests, gate output per item._
   `respondQuestion`), `ModeSelector` (manual/auto/yolo via the session patch),
   all pinned in the transcript pane. Tests 29/29 (interaction reducer cases);
   `pnpm build` OK; `check:guards`, `lint` green.
+- **Phase G — Electron shell (2026-11-28, desktop source landed under
+  `apps/omnicode-desktop`).** Mirrors the Kimi desktop architecture without
+  packaging (D3 stays out of scope): the server runs **in the Electron main
+  process** on a random loopback port with `webAssetsDir`, the renderer is the
+  existing `apps/omnicode-web` build produced with `__KIMI_CODE_DESKTOP__=true`,
+  served over the privileged `app://renderer` scheme, and receives its origin
+  plus the persistent bearer token through the URL (`kimi_origin`,
+  `#token=`). The preload exposes the `kimiDesktop` bridge the vendored renderer
+  already consumes (theme, native menus, dialogs, clipboard, external links,
+  open/save, fullscreen, update stubs, sleep prevention, provider-model fetch,
+  quit-confirm handshake, deep-link auth) with sender validation in the main
+  process. Shell pieces: frameless custom titlebar on Windows/Linux (native
+  caption buttons via `titleBarOverlay`), hidden inset traffic lights on macOS,
+  saved window bounds, tray, native application menu with File/Edit/View/Help
+  popups, single-instance focus, `omnicode://` scheme registration, About panel,
+  and a native-titlebar toggle that relaunches on Linux. Verified with an
+  isolated-home smoke run: server listening, renderer boot milestones through
+  `sessions.initial`, onboarding → workspace shell, and the Settings dialog;
+  desktop unit tests 17/17, `vue`-side renderer build OK, desktop/main bundles
+  built, desktop `tsc` clean. Packaging and the full updater landed separately
+  under `docs/plans/desktop-update-system.md` (AppImage/deb, GitHub Releases
+  feed plus generic env override, stable/canary, rollout, download/install).
+  Remaining follow-ups: installer signing/notarization, and the native
+  terminal/browser panels still being the web build's stubs.
+
+**2026-11-29 — Skills/Subagents/MCP settings cards.**
+
+Owner feedback: the Skills, Subagents and MCP settings lists looked flat, and
+clicking a row did nothing. Both panels now render a card grid (icon tile, name,
+source badge, two-line description/transport, mono path or endpoint, chevron) and
+each card opens a detail dialog: skills show description/when-to-use/path with
+copy and an Enabled switch (`/api/v2/skills/{name}/enable|disable`), subagents
+additionally show their tools and disallowed tools, MCP servers show the
+Enabled/"Load tools on demand" switches, command/endpoint with copy, and Remove
+(moved out of the list into the dialog).
+
+The click-through exposed a wire-mapping gap: `/api/v2/skills` and `/agents`
+answer with snake_case `when_to_use`, `tools`, `disallowed_tools`, and skills add
+`disabled`, but the vendored client typed the responses as `AppCatalogEntry` and
+returned them unchanged, so `whenToUse` never rendered and the disabled state was
+dropped. `listCatalogSkills`/`listCatalogAgents` now map the wire shapes
+explicitly, and `setCatalogSkillEnabled` wraps the enable/disable routes.
+
+**2026-11-29 — session list spinner.**
+
+The sidebar sessions section now shows a small spinner in its header while the
+list is busy — before boot resolves (`initialized`), while a selected session's
+transcript is being fetched (`sessionLoading`), and during the flat/done list
+loads — and the empty states ("No sessions", "No workspace") render the spinner
+instead of the empty text while that load is in flight. The list container sets
+`aria-busy`. The load-more row keeps its existing text state.
+
+**2026-11-29 — settings management (Phase 1).**
+
+The Skills/Subagents/MCP cards gained their management actions instead of being
+read-only. Catalog: create dialog (`POST /api/v2/skills|agents`), ZIP import via
+multipart and ZIP export via blob download, per-skill Enabled switch (already
+present), and a content viewer that reads the file through the new
+`GET /api/v2/skills|agents/{name}/content` routes (null for unknown names, no
+error-code additions; service methods `readSkillContent` /
+`readAgentProfileContent` reuse the discovered definition). MCP: add-server
+dialog (stdio command/args or http/sse URL), JSON export/import with blanked
+secrets, and a connection test (`POST /api/v2/mcp/servers::test`) shown in the
+detail dialog. Clients normalize the v2 wire shapes; the server API-surface
+snapshot was regenerated (it was also stale for earlier hosts/connectors/
+interactions routes). Still missing: catalog delete (no route), MCP per-server
+tool list (no route; `::inspect` reports auth status only, not tools), and OAuth
+begin/complete buttons.
+
+**2026-11-29 — catalog delete and MCP OAuth (Phase 1 tail).**
+
+Catalog deletion is limited to user-level files: `deleteSkill` removes the
+`~/.omnicode/skills/<name>` directory (and drops it from `disabledSkills`),
+`deleteAgentProfile` removes the user agent file; any other source answers
+`deleted: false`. Routes are `DELETE /api/v2/skills|agents/{name}`, surfaced as a
+danger action with confirm in the catalog detail dialog.
+
+MCP OAuth is wired in the server detail: status comes from
+`/api/v2/mcp/auth-statuses` (`verify=false`), sign-in calls
+`/mcp/auth::begin`, opens the authorization URL through the desktop
+`openExternal` bridge (or a popup in the browser), then waits on
+`/mcp/auth::complete` with a 15-minute budget; Cancel and Sign out map to
+`::cancel` / `::reset`. This also fixed a latent bug: the vendored client's five
+MCP auth methods still targeted the removed v1 endpoints with snake_case bodies;
+they now use the v2 camelCase contract, which repairs the plugin OAuth UI that
+shares them.
+
+**2026-11-29 — spinner scope corrected.**
+
+Owner: the spinner appeared to run permanently in the session section ("project
+row") and should instead sit at the start of the working chat's title. The
+section-header list-loading spinner and the empty-state spinners are removed;
+`SessionRow.vue` renders the busy spinner immediately before the session title
+only while `sessionDisplayStatus === 'running'`, and the old right-side spinner
+slot is gone. Approval/question badges still take precedence over the spinner.
+
+**2026-11-30 — MCP tool list (Phase B).**
+
+`POST /api/v2/mcp/servers:tools` connects to one server once and returns
+`{name, connected, tools:[{name,description?}], error?}`; the engine gained
+`IMcpManagementService.listServerTools` reusing the existing probe path. The MCP
+detail dialog shows a **Show tools** button (explicit, because connecting starts
+the server) with the tool count and a scrollable name/description list.
+
+This surfaced a routing trap: Fastify/find-my-way treats `::` in a route path as
+an escaped literal colon, so the registered `/mcp/servers::test` matches the URL
+`/mcp/servers:test`. The vendored client had been sending the doubled form for
+`servers::test` and all `auth::*` calls, so those buttons 404'd in 1.6.9; the
+client now sends single-colon paths, and the MCP route tests use the URL form.

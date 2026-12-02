@@ -13,6 +13,7 @@ import { ErrorCode } from '../protocol/error-codes';
 import {
   connectorsListQuerySchema,
   connectorsListResponseSchema,
+  telegramPairingResponseSchema,
   telegramSettingsRequestSchema,
   telegramHealthResponseSchema,
   telegramStatusResponseSchema,
@@ -213,6 +214,103 @@ export function registerConnectorsRoutes(app: ConnectorsRouteHost, core: Scope):
     verifyRoute.path,
     verifyRoute.options,
     verifyRoute.handler as Parameters<ConnectorsRouteHost['post']>[2],
+  );
+
+  const startRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/connectors/telegram/start',
+      success: { data: telegramStatusResponseSchema },
+      errors: {
+        [ErrorCode.VALIDATION_FAILED]: {},
+      },
+      description: 'Start the Telegram connector polling loop',
+      tags: ['connectors'],
+      operationId: 'startTelegramConnector',
+    },
+    async (req, reply) => {
+      try {
+        const status = await core.accessor.get(ITelegramConnectorService).start();
+        reply.send(okEnvelope({ telegram: toWireTelegram(status) }, req.id));
+      } catch (error) {
+        reply.send(
+          errEnvelope(
+            ErrorCode.VALIDATION_FAILED,
+            error instanceof Error ? error.message : 'Could not start the Telegram connector',
+            req.id,
+          ),
+        );
+      }
+    },
+  );
+  app.post(
+    startRoute.path,
+    startRoute.options,
+    startRoute.handler as Parameters<ConnectorsRouteHost['post']>[2],
+  );
+
+  const stopRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/connectors/telegram/stop',
+      success: { data: telegramStatusResponseSchema },
+      description: 'Stop the Telegram connector polling loop',
+      tags: ['connectors'],
+      operationId: 'stopTelegramConnector',
+    },
+    async (req, reply) => {
+      const status = await core.accessor.get(ITelegramConnectorService).stop();
+      reply.send(okEnvelope({ telegram: toWireTelegram(status) }, req.id));
+    },
+  );
+  app.post(
+    stopRoute.path,
+    stopRoute.options,
+    stopRoute.handler as Parameters<ConnectorsRouteHost['post']>[2],
+  );
+
+  const pairingRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/connectors/telegram/pairing',
+      success: { data: telegramPairingResponseSchema },
+      errors: {
+        [ErrorCode.VALIDATION_FAILED]: {},
+      },
+      description: 'Create a Telegram chat pairing code',
+      tags: ['connectors'],
+      operationId: 'createTelegramPairingCode',
+    },
+    async (req, reply) => {
+      try {
+        const pairing = await core.accessor.get(ITelegramConnectorService).createPairingCode();
+        reply.send(
+          okEnvelope(
+            {
+              pairing: {
+                code: pairing.code,
+                expires_at: pairing.expiresAt,
+                ...(pairing.deepLink === undefined ? {} : { deep_link: pairing.deepLink }),
+              },
+            },
+            req.id,
+          ),
+        );
+      } catch (error) {
+        reply.send(
+          errEnvelope(
+            ErrorCode.VALIDATION_FAILED,
+            error instanceof Error ? error.message : 'Could not create a pairing code',
+            req.id,
+          ),
+        );
+      }
+    },
+  );
+  app.post(
+    pairingRoute.path,
+    pairingRoute.options,
+    pairingRoute.handler as Parameters<ConnectorsRouteHost['post']>[2],
   );
 }
 

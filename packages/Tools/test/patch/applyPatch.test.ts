@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ExecutableToolResult, ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 
 import { applyPatch, parsePatch, type PatchFileAdapter } from '#/patch/applyPatch';
 import { ApplyPatchTool } from '#/patch/patchTool';
@@ -196,5 +198,35 @@ describe('ApplyPatchTool sandbox write grants', () => {
     const result = await execution.execute(tr.context);
     expect(output(result)).not.toContain('sandbox policy denies');
     expect(output(result)).not.toContain('write allowlist');
+  });
+
+  it('matches a session approval rule for the same patch targets only', () => {
+    const tr = makeTestRuntime({ workDir: '/workspace' });
+    const tool = new ApplyPatchTool(tr.runtimeService, tr.workspaceCtx);
+    const same = executable(
+      tool.resolveExecution({ patch: '*** Begin Patch\n*** Add File: src/new.ts\n+content\n*** End Patch' }),
+    );
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'ApplyPatch',
+        execution: same,
+        args: { patch: '*** Begin Patch\n*** Add File: src/new.ts\n+content\n*** End Patch' },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = executable(
+      tool.resolveExecution({ patch: '*** Begin Patch\n*** Add File: src/other.ts\n+content\n*** End Patch' }),
+    );
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'ApplyPatch',
+        execution: other,
+        args: { patch: '*** Begin Patch\n*** Add File: src/other.ts\n+content\n*** End Patch' },
+      }),
+    ).toBeUndefined();
   });
 });

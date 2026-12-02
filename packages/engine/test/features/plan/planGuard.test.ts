@@ -300,6 +300,70 @@ describe('AgentPlanService plan-guard listener', () => {
       expect(permissionRan).toBe(false);
     });
 
+    it.each([
+      ['ApplyPatch', 'write', {}],
+      ['NotebookEdit', 'readwrite', { action: 'edit' }],
+      ['RestoreFile', 'write', {}],
+    ] as const)(
+      'blocks a %s whose %s access targets a non-plan file',
+      async (toolName, operation, args) => {
+        await enterPlan();
+        const otherPath = '/workspace/src/main.ts';
+        const decision = await run(
+          hookContext(toolName, {
+            args: { ...args, path: otherPath },
+            accesses: [{ kind: 'file', operation, path: otherPath }],
+          }),
+        );
+
+        expect(decision?.veto?.isError).toBe(true);
+        expect(decision?.veto?.output).toContain('current plan file');
+        expect(formatDenyMessage).toHaveBeenCalledWith(expect.stringContaining(PLAN_PATH));
+        expect(permissionRan).toBe(false);
+      },
+    );
+
+    it('lets ApplyPatch through when its only write access targets the active plan file', async () => {
+      await enterPlan();
+      const decision = await run(
+        hookContext('ApplyPatch', {
+          args: {},
+          accesses: ToolAccesses.writeFile(PLAN_PATH),
+        }),
+      );
+
+      expect(decision).toBeUndefined();
+      expect(permissionRan).toBe(false);
+    });
+
+    it('abstains on a read-only NotebookEdit while plan mode is active', async () => {
+      await enterPlan();
+      const decision = await run(
+        hookContext('NotebookEdit', {
+          args: { action: 'read', path: '/workspace/analysis.ipynb' },
+          accesses: ToolAccesses.readFile('/workspace/analysis.ipynb'),
+        }),
+      );
+
+      expect(decision).toBeUndefined();
+      expect(permissionRan).toBe(true);
+    });
+
+    it.each(['WorktreeCreate', 'WorktreeRemove'] as const)(
+      'blocks %s while plan mode is active',
+      async (toolName) => {
+        await enterPlan();
+        const decision = await run(
+          hookContext(toolName, { args: {}, accesses: ToolAccesses.all() }),
+        );
+
+        expect(decision?.veto?.isError).toBe(true);
+        expect(decision?.veto?.output).toContain(toolName);
+        expect(decision?.veto?.output).toContain('plan mode');
+        expect(permissionRan).toBe(false);
+      },
+    );
+
     it('blocks TaskStop while plan mode is active', async () => {
       await enterPlan();
       const decision = await run(hookContext('TaskStop', { args: { task_id: 'bash-abc12345' } }));

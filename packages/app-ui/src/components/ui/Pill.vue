@@ -36,7 +36,7 @@ defineEmits<{ click: [event: MouseEvent] }>();
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  border: 0.5px solid transparent;
+  border: var(--p-hairline) solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-muted);

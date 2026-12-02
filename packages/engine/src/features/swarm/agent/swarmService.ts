@@ -1,5 +1,5 @@
 import { Service } from '@hilbras/omnicode-base/di/service';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { IAgentContextMemoryService } from '#/agent/contextMemory/contextMemory';
 import { TurnEnded } from '#/agent/loop/turnOps';
 import { IAgentToolApprovalService } from '#/agent/toolApproval/toolApproval';

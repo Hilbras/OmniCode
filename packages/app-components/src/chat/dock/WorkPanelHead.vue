@@ -24,55 +24,52 @@ defineProps<{
 </template>
 
 <style scoped>
-/* One tab vocabulary for all four work heads: an inline icon + label row
-   with no fill or padding of its own — the panel's 16px inset carries it. */
 .wp-head-tab {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1-5);
   padding: 0;
-  border: 0.5px solid transparent;
+  border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
-  line-height: var(--leading-solid);
-  /* Never wraps and never shrinks — by layout, not by clipping: the filter
-     collapses into a dropdown to free the space, so there is nothing to
-     truncate. (An overflow/ellipsis here would clip descenders at this
-     line-height.) */
+  line-height: round(calc(var(--text-base) * 1.42), 1px);
   white-space: nowrap;
   flex: none;
 }
-/* The leading icon matches the work pill's 1.5em — same glyph size on the
-   pill and the panel head it opens. */
 .wp-head-tab :deep(svg) {
-  width: 1.5em;
-  height: 1.5em;
+  width: var(--p-ic-dock);
+  height: var(--p-ic-dock);
 }
 .wp-head-meta {
   color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
   text-autospace: normal;
 }
 .wp-head-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   flex: none;
 }
-/* Narrow widths: the head wraps (ChatDock's .dock-work-head rule) so the
-   actions take a full row instead of clipping. */
+.wp-head-actions :deep(.ui-icon-button) {
+  width: var(--icon-button-xs);
+  height: var(--icon-button-xs);
+  border-radius: var(--radius-md);
+}
+.wp-head-actions :deep(.ui-icon-button svg) {
+  width: var(--p-ic-sm);
+  height: var(--p-ic-sm);
+}
 @media (max-width: 480px) {
   .wp-head-actions {
     flex-basis: 100%;
     margin-left: 0;
   }
 }
-/* Touch: the filter items and head icon actions meet the 44px minimum hit
-   size (glyph sizes unchanged). The width gate alone would miss tablets, so
-   the touch-capability query rides alongside it. */
 @media (hover: none) {
   .wp-head-actions :deep(.ui-seg__item) {
     min-height: var(--touch-target-min);

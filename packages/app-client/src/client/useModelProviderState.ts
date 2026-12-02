@@ -459,7 +459,7 @@ export function useModelProviderState(
     args?: string,
     attachments?: PromptAttachment[],
     sessionId?: string,
-    opts?: { skipThinkingPersist?: boolean },
+    opts?: { skipThinkingPersist?: boolean; snapshot?: unknown; skillPath?: string },
   ): Promise<boolean> {
     const sid = sessionId ?? rawState.activeSessionId;
     if (!sid) return false;
@@ -490,6 +490,7 @@ export function useModelProviderState(
           'omnicodeWeb.optimisticUserMessage': true,
           'omnicodeWeb.anchorTurnId': mainTranscriptTailTurnId?.(sid),
           'omnicodeWeb.anchorPromptCreatedAt': mainTranscriptTailPromptCreatedAt?.(sid),
+          ...(opts?.snapshot === undefined ? {} : { 'omnicodeWeb.composerSnapshot': opts.snapshot }),
           origin: {
             kind: 'skill_activation',
             trigger: 'user-slash',

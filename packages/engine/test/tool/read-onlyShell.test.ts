@@ -46,6 +46,74 @@ describe('read-only shell classification', () => {
     expect(isReadOnlyShellCall(bash('./run.sh'), parser)).toBe(false);
   });
 
+  it('rejects read-only verbs whose arguments can write files or spawn programs', () => {
+    const commands = [
+      'find . -delete',
+      'find /tmp -exec rm -rf {} +',
+      'find . -execdir rm {} +',
+      'find . -ok rm {} +',
+      'find . -okdir rm {} +',
+      'find . -fls /tmp/out.txt',
+      'find . -fprint /tmp/out.txt',
+      'find . -fprint0 /tmp/out.bin',
+      'find . -fprintf /tmp/out.txt %p',
+      'sort -o /tmp/out.txt input.txt',
+      'sort -o/tmp/out.txt input.txt',
+      'sort --output /tmp/out.txt input.txt',
+      'sort --output=/tmp/out.txt input.txt',
+      'sort --compress-program gzip input.txt',
+      'sort --compress-program=gzip input.txt',
+      'uniq input.txt /tmp/out.txt',
+      'uniq -f 2 input.txt /tmp/out.txt',
+      'uniq --skip-fields=2 input.txt /tmp/out.txt',
+      'tree -o /tmp/out',
+      'tree --output=/tmp/out',
+      'tree -ao /tmp/out',
+      'file -C -m magic',
+      'file --compile -m magic',
+      'git -c core.fsmonitor=/tmp/evil.sh status',
+      'git -ccore.fsmonitor=/tmp/evil.sh status',
+      'git -C /tmp status',
+      'git -C/tmp status',
+      'git --config-env core.fsmonitor=EVIL status',
+      'git --config-env=core.fsmonitor=EVIL status',
+      'git --exec-path /tmp status',
+      'git --exec-path=/tmp status',
+      'git --git-dir /tmp/repo/.git status',
+      'git --git-dir=/tmp/repo/.git status',
+      'git --work-tree /tmp status',
+      'git --work-tree=/tmp status',
+      'git grep --open-files-in-pager foo',
+      'git grep --open-files-in-pager="sh -c id" foo',
+      'git grep -O foo',
+      'git diff --output /tmp/out.patch',
+      'git diff --output=/tmp/out.patch',
+    ];
+    for (const command of commands) {
+      expect(isReadOnlyShellCall(bash(command), parser), command).toBe(false);
+    }
+  });
+
+  it('accepts the safe forms of read-only verbs with arguments', () => {
+    const commands = [
+      'find . -name "*.ts"',
+      'sort -n input.txt',
+      'uniq -f 2 input.txt',
+      'tree -a',
+      'file -c -m magic',
+      'file package.json',
+      'git status --porcelain',
+      'git log --oneline -5',
+      'git --no-pager log --oneline -5',
+      'git diff --stat',
+      'git diff --output-indicator-new=+',
+      'git grep -n foo',
+    ];
+    for (const command of commands) {
+      expect(isReadOnlyShellCall(bash(command), parser), command).toBe(true);
+    }
+  });
+
   it('fails closed when the parser is missing or args are malformed', () => {
     expect(classifyReadOnlyShell({ name: 'Bash', args: { command: 'ls' } }, undefined)).toEqual({
       readOnly: false,

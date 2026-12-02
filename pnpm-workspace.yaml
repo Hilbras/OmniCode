@@ -17,6 +17,7 @@ allowBuilds:
   '@google/genai': true
   canvas: false
   cpu-features: true
+  electron-winstaller: false
   esbuild: true
   node-pty: true
   protobufjs: true

@@ -10,7 +10,7 @@ import { RuntimeWorkspaceView } from '@hilbras/omnicode-engine/runtime/runtimeWo
 import { ISessionWorkspaceContext } from '@hilbras/omnicode-engine/session/workspaceContext/workspaceContext';
 import { ToolAccesses, type AgentTool, type ExecutableToolResult, type ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
-import { literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
+import { escapeRuleSubjectLiteral, literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
 import { withWorkspaceWriteLock } from '@hilbras/omnicode-engine/workspace/writeLock';
 import { checkSandboxWritePath } from '../os/sandbox/pathGrants';
 
@@ -84,11 +84,14 @@ export class ApplyPatchTool implements IApplyPatchTool {
       const refusal = checkSandboxWritePath(safe, view.workDir);
       if (refusal !== undefined) sandboxRefusals.set(authored, refusal);
     }
+    const ruleSubject = [...safePaths.values()].sort().join(',');
+
     return {
       accesses,
       description: `Applying multi-file patch (${String(operations.length)} operation${operations.length === 1 ? '' : 's'})`,
       display: { kind: 'generic', summary: args.dryRun === true ? 'Validating multi-file patch' : 'Applying multi-file patch' },
-      approvalRule: literalRulePattern(this.name, [...safePaths.values()].sort().join(',')),
+      approvalRule: literalRulePattern(this.name, ruleSubject),
+      matchesRule: (ruleArgs) => ruleArgs === escapeRuleSubjectLiteral(ruleSubject),
       execute: async (): Promise<ExecutableToolResult> => {
         if (parseError !== undefined) return { isError: true, output: parseError };
         if (sandboxRefusals.size > 0) {

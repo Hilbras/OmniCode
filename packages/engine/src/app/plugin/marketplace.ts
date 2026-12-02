@@ -323,9 +323,14 @@ async function fetchLatestReleaseTag(
   }
 }
 
+function resolveHomeDir(): string {
+  const override = process.env['HOME'] ?? process.env['USERPROFILE'];
+  return override !== undefined && override.length > 0 ? override : homedir();
+}
+
 function resolveLocalPath(input: string, workDir: string): string {
-  if (input === '~') return homedir();
-  if (input.startsWith('~/')) return join(homedir(), input.slice(2));
+  if (input === '~') return resolveHomeDir();
+  if (input.startsWith('~/')) return join(resolveHomeDir(), input.slice(2));
   return isAbsolute(input) ? input : resolve(workDir, input);
 }
 

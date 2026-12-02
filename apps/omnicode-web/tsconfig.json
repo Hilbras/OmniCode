@@ -1,15 +1,157 @@
 {
-  "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "strict": true,
+    "isolatedModules": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
     "noPropertyAccessFromIndexSignature": false,
-    "types": ["vite/client", "node"]
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "vite/client",
+      "unplugin-icons/types/vue"
+    ],
+    "paths": {
+      "@vendor/app-ui": [
+        "./src/vendor/app-ui/src/index.ts"
+      ],
+      "@vendor/app-ui/style.css": [
+        "./src/vendor/app-ui/src/style.css"
+      ],
+      "@vendor/app-components": [
+        "./src/vendor/app-components/src/index.ts"
+      ],
+      "@vendor/app-components/support": [
+        "./src/vendor/app-components/src/support.ts"
+      ],
+      "@vendor/app-composer": [
+        "./src/vendor/app-composer/src/public.ts"
+      ],
+      "@vendor/app-composer/model": [
+        "./src/vendor/app-composer/src/model/index.ts"
+      ],
+      "@vendor/app-composer/runtime": [
+        "./src/vendor/app-composer/src/runtime/index.ts"
+      ],
+      "@vendor/app-composer/features/attachment": [
+        "./src/vendor/app-composer/src/features/attachment/index.ts"
+      ],
+      "@vendor/app-composer/features/mention": [
+        "./src/vendor/app-composer/src/features/mention/index.ts"
+      ],
+      "@vendor/app-composer/features/quote": [
+        "./src/vendor/app-composer/src/features/quote/index.ts"
+      ],
+      "@vendor/app-composer/features/pasted-text": [
+        "./src/vendor/app-composer/src/features/pasted-text/index.ts"
+      ],
+      "@vendor/app-composer/features/browser-reference": [
+        "./src/vendor/app-composer/src/features/browser-reference/index.ts"
+      ],
+      "@vendor/app-composer/transcript": [
+        "./src/vendor/app-composer/src/transcript/index.ts"
+      ],
+      "@vendor/app-markdown": [
+        "./src/vendor/app-markdown/src/index.ts"
+      ],
+      "@vendor/app-markdown/codeScrollbars.css": [
+        "./src/vendor/app-markdown/src/codeScrollbars.css"
+      ],
+      "@vendor/app-markdown/lib/codeScrollbars": [
+        "./src/vendor/app-markdown/src/lib/codeScrollbars.ts"
+      ],
+      "@vendor/app-markdown/lib/filePathLinks": [
+        "./src/vendor/app-markdown/src/lib/filePathLinks.ts"
+      ],
+      "@vendor/app-markdown/lib/tableWide": [
+        "./src/vendor/app-markdown/src/lib/tableWide.ts"
+      ],
+      "@vendor/app-core": [
+        "./src/vendor/app-core/src/index.ts"
+      ],
+      "@vendor/app-core/api": [
+        "./src/vendor/app-core/src/api/index.ts"
+      ],
+      "@vendor/app-core/client": [
+        "./src/vendor/app-core/src/client/index.ts"
+      ],
+      "@vendor/app-core/client/types": [
+        "./src/vendor/app-core/src/client/types.ts"
+      ],
+      "@vendor/app-core/contracts": [
+        "./src/vendor/app-core/src/contracts.ts"
+      ],
+      "@vendor/app-core/conversation": [
+        "./src/vendor/app-core/src/conversation/index.ts"
+      ],
+      "@vendor/app-core/lib": [
+        "./src/vendor/app-core/src/lib/index.ts"
+      ],
+      "@vendor/app-core/preview": [
+        "./src/vendor/app-core/src/lib/purePreview.ts"
+      ],
+      "@vendor/app-core/browser-panel-state": [
+        "./src/vendor/app-core/src/client/browserPanelState.ts"
+      ],
+      "@vendor/app-core/native-menu": [
+        "./src/vendor/app-core/src/nativeMenu.ts"
+      ],
+      "@vendor/app-core/browser-reference": [
+        "./src/vendor/app-core/src/browserReference.ts"
+      ],
+      "@vendor/app-core/shortcut-keys": [
+        "./src/vendor/app-core/src/lib/shortcutKeys.ts"
+      ],
+      "@vendor/app-client": [
+        "./src/vendor/app-client/src/index.ts"
+      ],
+      "@vendor/app-client/client": [
+        "./src/vendor/app-client/src/client/index.ts"
+      ],
+      "@vendor/app-client/composables": [
+        "./src/vendor/app-client/src/composables/index.ts"
+      ],
+      "@vendor/app-client/contracts": [
+        "./src/vendor/app-client/src/contracts.ts"
+      ],
+      "@vendor/app-client/icons": [
+        "./src/vendor/app-client/src/icons/icons.ts"
+      ],
+      "@vendor/app-client/lib": [
+        "./src/vendor/app-client/src/lib/index.ts"
+      ],
+      "@vendor/app-client/panel": [
+        "./src/vendor/app-client/src/panel/index.ts"
+      ],
+      "@vendor/app-client/stores": [
+        "./src/vendor/app-client/src/stores/index.ts"
+      ],
+      "@vendor/app-client/testing": [
+        "./src/vendor/app-client/src/testing/index.ts"
+      ],
+      "@vendor/app-client/trace": [
+        "./src/vendor/app-client/src/lib/trace.ts"
+      ],
+      "@vendor/app-i18n": [
+        "./src/vendor/app-i18n/src/index.ts"
+      ],
+      "@vendor/app-i18n/browser": [
+        "./src/vendor/app-i18n/src/browser.ts"
+      ]
+    }
   },
   "include": [
     "src",
-    "test",
-    "../vite-preset/src/icons.d.ts",
-    "../vite-preset/src/worker.d.ts",
-    "../app-core/src/env.d.ts"
+    "test"
   ]
 }

@@ -1,7 +1,9 @@
+import type { ApprovalRequest } from '@hilbras/omnicode-api';
 import { CURSOR_MARKER } from '@hilbras/omnicode-tui';
 import { describe, expect, it } from 'vitest';
 
 import { ApprovalPanelComponent } from '#/tui/components/dialogs/approval-panel';
+import { adaptApprovalRequest } from '#/tui/reverse-rpc/approval/adapter';
 import type {
   DiffDisplayBlock,
   FileContentDisplayBlock,
@@ -48,6 +50,26 @@ function makeDialog(): {
   }> = [];
   const dialog = new ApprovalPanelComponent(
     makePending(),
+    (response) => responses.push(response),
+  );
+  return { dialog, responses };
+}
+
+function makeAdaptedDialog(request: ApprovalRequest): {
+  dialog: ApprovalPanelComponent;
+  responses: Array<{
+    response: string;
+    feedback?: string | undefined;
+    selected_label?: string | undefined;
+  }>;
+} {
+  const responses: Array<{
+    response: string;
+    feedback?: string | undefined;
+    selected_label?: string | undefined;
+  }> = [];
+  const dialog = new ApprovalPanelComponent(
+    { data: adaptApprovalRequest(request) },
     (response) => responses.push(response),
   );
   return { dialog, responses };
@@ -151,6 +173,65 @@ describe('ApprovalPanelComponent', () => {
     const { dialog, responses } = makeDialog();
     dialog.handleInput('2');
     expect(responses).toEqual([{ response: 'approved_for_session', feedback: undefined }]);
+  });
+
+  it('opens on Reject so a bare Enter rejects a generic approval', () => {
+    const { dialog, responses } = makeAdaptedDialog({
+      toolCallId: 'tc-default-generic',
+      toolName: 'Write',
+      action: 'Writing README.md',
+      display: { kind: 'generic', summary: 'Writing README.md' },
+    });
+    dialog.handleInput('\r');
+    expect(responses).toEqual([{ response: 'rejected', feedback: undefined }]);
+  });
+
+  it('opens on Reject so a bare Enter rejects a plan review', () => {
+    const { dialog, responses } = makeAdaptedDialog({
+      toolCallId: 'tc-default-plan',
+      toolName: 'ExitPlanMode',
+      action: 'Review plan',
+      display: { kind: 'plan_review', plan: '# Plan', path: '/tmp/plan.md' },
+    });
+    dialog.handleInput('\r');
+    expect(responses).toEqual([
+      { response: 'rejected', feedback: undefined, selected_label: 'Reject' },
+    ]);
+  });
+
+  it('opens on Do not start so a bare Enter cancels a goal start', () => {
+    const { dialog, responses } = makeAdaptedDialog({
+      toolCallId: 'tc-default-goal',
+      toolName: 'CreateGoal',
+      action: 'Creating a goal',
+      display: { kind: 'goal_start', objective: 'Fix the failing tests', mode: 'manual' },
+    });
+    dialog.handleInput('\r');
+    expect(responses).toEqual([
+      { response: 'cancelled', feedback: undefined, selected_label: 'cancel' },
+    ]);
+  });
+
+  it('numeric 1 still approves a generic approval and a plan review', () => {
+    const generic = makeAdaptedDialog({
+      toolCallId: 'tc-numeric-generic',
+      toolName: 'Write',
+      action: 'Writing README.md',
+      display: { kind: 'generic', summary: 'Writing README.md' },
+    });
+    generic.dialog.handleInput('1');
+    expect(generic.responses).toEqual([{ response: 'approved', feedback: undefined }]);
+
+    const plan = makeAdaptedDialog({
+      toolCallId: 'tc-numeric-plan',
+      toolName: 'ExitPlanMode',
+      action: 'Review plan',
+      display: { kind: 'plan_review', plan: '# Plan', path: '/tmp/plan.md' },
+    });
+    plan.dialog.handleInput('1');
+    expect(plan.responses).toEqual([
+      { response: 'approved', feedback: undefined, selected_label: 'Approve' },
+    ]);
   });
 
   it('shortcut 4 enters feedback mode and submits the typed feedback', () => {

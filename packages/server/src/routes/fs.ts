@@ -1,4 +1,4 @@
-import { isAbsolute } from 'node:path';
+import { isAbsolute, resolve as resolvePath } from 'node:path';
 import { Readable } from 'node:stream';
 
 import {
@@ -18,6 +18,7 @@ import {
   type Scope,
 } from '@hilbras/omnicode-core';
 import { encodeWorkDirKey } from '@hilbras/omnicode-base/utils/workdir-slug';
+import { IGitService } from '@hilbras/omnicode-engine/app/git/git';
 import { GitService } from '@hilbras/omnicode-engine/app/git/gitService';
 import type { IHostFileSystem } from '@hilbras/omnicode-engine/os/interface/hostFileSystem';
 import type { RuntimeCapability, RuntimeLease } from '@hilbras/omnicode-engine/runtime/runtime';
@@ -30,6 +31,7 @@ import {
   fsGrepRequestSchema,
   fsListManyRequestSchema,
   fsListRequestSchema,
+  fsListResponseSchema,
   fsMkdirRequestSchema,
   fsReadRequestSchema,
   fsSearchRequestSchema,
@@ -105,6 +107,11 @@ const workspaceFsSuggestBodySchema = fsSuggestRequestSchema.extend({
   runtime_id: z.string().min(1).optional(),
 });
 
+const workspaceFsListBodySchema = fsListRequestSchema.extend({
+  workspace: z.string().min(1),
+  runtime_id: z.string().min(1).optional(),
+});
+
 const rootFsSuggestBodySchema = fsSuggestRequestSchema.extend({
   roots: z.array(z.string().min(1)).min(1).max(32),
   runtime_id: z.string().min(1).optional(),
@@ -122,6 +129,9 @@ const FS_ACTIONS = [
   'search',
   'grep',
   'git_status',
+  'git_status:batch',
+  'pull_request',
+  'pull_request:batch',
   'diff',
   'open',
   'open-in',
@@ -344,6 +354,9 @@ export function registerFsRoutes(app: FsRouteHost, core: Scope): void {
           fsAction === 'search' ||
           fsAction === 'grep' ||
           fsAction === 'git_status' ||
+          fsAction === 'git_status:batch' ||
+          fsAction === 'pull_request' ||
+          fsAction === 'pull_request:batch' ||
           fsAction === 'diff'
         ) {
           required.push('process');
@@ -396,7 +409,16 @@ export function registerFsRoutes(app: FsRouteHost, core: Scope): void {
             await handleGrep(runtimeFs.fs, req, reply);
             return;
           case 'git_status':
-            await handleGitStatus(runtimeFs.fs, req, reply);
+            await handleGitStatus(core, runtimeFs, req, reply);
+            return;
+          case 'git_status:batch':
+            await handleGitStatusBatch(core, runtimeFs, req, reply);
+            return;
+          case 'pull_request':
+            await handlePullRequest(core, runtimeFs, req, reply);
+            return;
+          case 'pull_request:batch':
+            await handlePullRequestBatch(core, runtimeFs, req, reply);
             return;
           case 'diff':
             await handleDiff(runtimeFs.fs, req, reply);
@@ -516,6 +538,58 @@ export function registerFsRoutes(app: FsRouteHost, core: Scope): void {
     workspaceSuggestRoute.path,
     workspaceSuggestRoute.options,
     workspaceSuggestRoute.handler as unknown as Parameters<FsRouteHost['post']>[2],
+  );
+
+  const workspaceListRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/workspace/fs::list',
+      body: workspaceFsListBodySchema,
+      success: { data: fsListResponseSchema },
+      errors: {
+        [ErrorCode.VALIDATION_FAILED]: { detailsSchema },
+        [ErrorCode.WORKSPACE_NOT_FOUND]: {},
+        [ErrorCode.FS_PATH_NOT_FOUND]: {},
+        [ErrorCode.FS_TOO_MANY_RESULTS]: {},
+      },
+      description:
+        'List directory entries in a workspace without a session. `workspace` accepts a registered workspace id or an absolute root (registered on the spot).',
+      tags: ['fs'],
+      operationId: 'workspaceFsList',
+    },
+    async (req, reply) => {
+      const { workspace, runtime_id, ...listRequest } = req.body;
+      let runtimeFs: RuntimeFsScope | undefined;
+      try {
+        runtimeFs = await resolveWorkspaceFs(core, workspace, runtime_id ?? 'local', ['fs']);
+        if (runtimeFs === undefined) {
+          reply.send(
+            errEnvelope(
+              ErrorCode.WORKSPACE_NOT_FOUND,
+              `workspace ${workspace} does not exist`,
+              req.id,
+            ),
+          );
+          return;
+        }
+        const parsed = fsListRequestSchema.safeParse(listRequest);
+        if (!parsed.success) {
+          reply.send(buildValidationEnvelope(parsed.error.issues, req.id));
+          return;
+        }
+        const data = await runtimeFs.fs.list(parsed.data);
+        reply.send(okEnvelope(data, req.id));
+      } catch (error) {
+        sendMappedError(reply, req, error);
+      } finally {
+        runtimeFs?.lease.dispose();
+      }
+    },
+  );
+  app.post(
+    workspaceListRoute.path,
+    workspaceListRoute.options,
+    workspaceListRoute.handler as unknown as Parameters<FsRouteHost['post']>[2],
   );
 
   const rootSuggestRoute = defineRoute(
@@ -830,7 +904,31 @@ async function handleGrep(fs: IWorkspaceFsService, req: Req, reply: Reply): Prom
   reply.send(okEnvelope(data, req.id));
 }
 
-async function handleGitStatus(fs: IWorkspaceFsService, req: Req, reply: Reply): Promise<void> {
+async function handleGitStatus(
+  core: Scope,
+  scope: RuntimeFsScope,
+  req: Req,
+  reply: Reply,
+): Promise<void> {
+  const rootBody = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof rootBody['root'] === 'string' && rootBody['root'].length > 0) {
+    const root = rootBody['root'];
+    const batch = await gitStatusForRoots(core, scope, [root]);
+    const entry = batch.results[root];
+    if (entry !== undefined) {
+      reply.send(okEnvelope(entry, req.id));
+      return;
+    }
+    const failure = batch.errors[root];
+    reply.send({
+      code: failure?.code ?? ErrorCode.FS_GIT_UNAVAILABLE,
+      msg: failure?.msg ?? `git unavailable at ${root}`,
+      data: null,
+      request_id: req.id,
+    });
+    return;
+  }
+  const fs = scope.fs;
   const parsed = fsGitStatusRequestSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     reply.send(buildValidationEnvelope(parsed.error.issues, req.id));
@@ -838,6 +936,112 @@ async function handleGitStatus(fs: IWorkspaceFsService, req: Req, reply: Reply):
   }
   const data = await fs.gitStatus(parsed.data);
   reply.send(okEnvelope(data, req.id));
+}
+
+const gitRootsBodySchema = z.object({
+  roots: z.array(z.string().min(1)).min(1).max(64),
+  include_pull_request: z.boolean().optional(),
+  root: z.string().min(1).optional(),
+});
+
+
+interface GitPerRootResult {
+  readonly results: Record<string, unknown>;
+  readonly errors: Record<string, { code: number; msg: string }>;
+}
+
+function allowedGitRoot(scope: RuntimeFsScope, candidate: string): string | undefined {
+  const roots = [scope.roots.workDir, ...scope.roots.additionalDirs];
+  const normalized = resolvePath(candidate);
+  for (const root of roots) {
+    const base = resolvePath(root);
+    if (normalized === base || normalized.startsWith(`${base}/`)) return normalized;
+  }
+  return undefined;
+}
+
+async function gitStatusForRoots(
+  core: Scope,
+  scope: RuntimeFsScope,
+  roots: readonly string[],
+): Promise<GitPerRootResult> {
+  const git = core.accessor.get(IGitService);
+  const results: Record<string, unknown> = {};
+  const errors: Record<string, { code: number; msg: string }> = {};
+  for (const root of roots) {
+    const allowed = allowedGitRoot(scope, root);
+    if (allowed === undefined) {
+      errors[root] = { code: ErrorCode.FS_GIT_UNAVAILABLE, msg: `root is outside the session workspace: ${root}` };
+      continue;
+    }
+    try {
+      results[root] = await git.status(allowed);
+    } catch (error) {
+      errors[root] = {
+        code:
+          isError2(error) && error.code === ErrorCodes.FS_GIT_UNAVAILABLE
+            ? ErrorCode.FS_GIT_UNAVAILABLE
+            : 0,
+        msg: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+  return { results, errors };
+}
+
+async function handleGitStatusBatch(
+  core: Scope,
+  scope: RuntimeFsScope,
+  req: Req,
+  reply: Reply,
+): Promise<void> {
+  const parsed = gitRootsBodySchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    reply.send(buildValidationEnvelope(parsed.error.issues, req.id));
+    return;
+  }
+  const batch = await gitStatusForRoots(core, scope, parsed.data.roots);
+  reply.send(okEnvelope(batch, req.id));
+}
+
+function pullRequestOf(status: unknown): unknown {
+  if (status === null || typeof status !== 'object') return null;
+  return (status as { pullRequest?: unknown }).pullRequest ?? null;
+}
+
+async function handlePullRequest(
+  core: Scope,
+  scope: RuntimeFsScope,
+  req: Req,
+  reply: Reply,
+): Promise<void> {
+  const parsed = gitRootsBodySchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    reply.send(buildValidationEnvelope(parsed.error.issues, req.id));
+    return;
+  }
+  const roots = parsed.data.root === undefined ? parsed.data.roots : [parsed.data.root];
+  const batch = await gitStatusForRoots(core, scope, roots);
+  reply.send(okEnvelope(pullRequestOf(batch.results[roots[0] ?? '']), req.id));
+}
+
+async function handlePullRequestBatch(
+  core: Scope,
+  scope: RuntimeFsScope,
+  req: Req,
+  reply: Reply,
+): Promise<void> {
+  const parsed = gitRootsBodySchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    reply.send(buildValidationEnvelope(parsed.error.issues, req.id));
+    return;
+  }
+  const batch = await gitStatusForRoots(core, scope, parsed.data.roots);
+  const results: Record<string, unknown> = {};
+  for (const [root, status] of Object.entries(batch.results)) {
+    results[root] = pullRequestOf(status);
+  }
+  reply.send(okEnvelope({ results, errors: batch.errors }, req.id));
 }
 
 async function handleDiff(fs: IWorkspaceFsService, req: Req, reply: Reply): Promise<void> {

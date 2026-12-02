@@ -1,7 +1,7 @@
 import { Service } from '@hilbras/omnicode-base/di/service';
 import { LifecycleScope } from '#/app/scopes';
 import { ScopeActivation, registerScopedService } from '@hilbras/omnicode-base/di/scope';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 
 import { DYNAMIC_TOOL_SCHEMA_VARIANT } from './dynamicTools';
 import { IAgentToolSelectService } from './toolSelect';

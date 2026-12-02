@@ -1,6 +1,6 @@
 import { fromCallback, setup } from 'xstate';
 
-import { createDecorator, IInstantiationService } from '@hilbras/omnicode-base/di/instantiation';
+import { IInstantiationService } from '@hilbras/omnicode-base/di/instantiation';
 import { toDisposable, type IDisposable } from '@hilbras/omnicode-base/di/lifecycle';
 import { ILogService } from '@hilbras/omnicode-base/log/log';
 import {
@@ -13,20 +13,23 @@ import { ContextSpliced } from '#/agent/contextMemory/contextEvents';
 import { IAgentContextMemoryService } from '#/agent/contextMemory/contextMemory';
 import type { ContextMessage } from '#/agent/contextMemory/types';
 import { IAgentLoopService, type BeforeStepContext } from '#/agent/loop/loop';
+import {
+  IAgentReminderService,
+  type ContextInjectionContent,
+  type ContextInjectionContext,
+  type ContextInjectionMessage,
+  type ContextInjectionProvider,
+  type ContextInjectionResult,
+  type ReminderNotification,
+  type ReminderRegistration,
+} from '#/agent/reminder/contract';
 import { IAgentScopeContext } from '#/agent/scopeContext/scopeContext';
 import { IEventBus } from '#/app/event/eventBus';
 import { IEventDispatcher } from '#/state/eventDispatcher';
 
 import { wrapSystemReminder } from './systemReminder';
-import type {
-  ContextInjectionContent,
-  ContextInjectionContext,
-  ContextInjectionMessage,
-  ContextInjectionProvider,
-  ContextInjectionResult,
-  ReminderNotification,
-  ReminderRegistration,
-} from './types';
+
+export { IAgentReminderService };
 
 interface ReminderEntry {
   readonly provider: ContextInjectionProvider<unknown>;
@@ -242,18 +245,6 @@ const reminderActorLogic = setup({
     },
   },
 });
-
-export interface IAgentReminderService {
-  readonly _serviceBrand: undefined;
-  register<D = unknown>(
-    variant: string,
-    provider: ContextInjectionProvider<D>,
-  ): ReminderRegistration;
-  notify(content: string, notification: ReminderNotification): void;
-  reconcileWhenIdle(variant: string): Promise<void>;
-}
-
-export const IAgentReminderService = createDecorator<IAgentReminderService>('agentReminderService');
 
 export class AgentReminderService extends AgentActorService<null> implements IAgentReminderService {
   declare readonly _serviceBrand: undefined;

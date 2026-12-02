@@ -1,3 +1,4 @@
+import { IAgentPermissionModeService } from '#/agent/permissionMode/permissionMode';
 import type { PermissionPolicy, PermissionPolicyResult } from '#/agent/permissionPolicy/types';
 import { IAgentRuntimeService } from '#/agent/runtimeBinding/agentRuntime';
 import type { ResolvedToolExecutionHookContext } from '#/agent/toolExecutor/toolHooks';
@@ -16,6 +17,7 @@ export class GitCwdWriteApprovePermissionPolicyService implements PermissionPoli
     @IAgentRuntimeService private readonly runtime: IAgentRuntimeService,
     @ISessionWorkspaceContext private readonly workspace: WorkspaceContext,
     @IGitService private readonly git: GitService,
+    @IAgentPermissionModeService private readonly modeService: IAgentPermissionModeService,
   ) {}
 
   async evaluate(
@@ -23,6 +25,7 @@ export class GitCwdWriteApprovePermissionPolicyService implements PermissionPoli
   ): Promise<PermissionPolicyResult | undefined> {
     const toolName = context.toolCall.name;
     if (toolName !== 'Write' && toolName !== 'Edit') return undefined;
+    if (this.modeService.mode === 'manual') return undefined;
     const lease = this.runtime.acquire();
     const pathClass = lease.runtime.environment.pathClass;
     lease.dispose();

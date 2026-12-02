@@ -98,6 +98,32 @@ function checkRootScripts(rootPackage) {
   facts.rootScripts = Object.keys(rootPackage.scripts ?? {}).length;
 }
 
+const TURBO_TEST_ENV = [
+  'OMNICODE_E2E',
+  'OMNICODE_E2E_REAL',
+  'OMNICODE_E2E_MODEL',
+  'OMNICODE_E2E_PROMPT',
+  'OMNICODE_E2E_WORKDIR',
+  'OMNICODE_CASSETTE_RECORD',
+  'OMNICODE_MCP_CONFORMANCE',
+];
+
+function checkTurboTestEnv() {
+  facts.turboTestEnv = TURBO_TEST_ENV.length;
+  const turbo = readJson(join(ROOT, 'turbo.json'));
+  const testTask = turbo.tasks?.test;
+  if (testTask === null || testTask === undefined) {
+    errors.push('turbo.json: missing tasks.test');
+    return;
+  }
+  const declared = Array.isArray(testTask.env) ? testTask.env : [];
+  for (const name of TURBO_TEST_ENV) {
+    if (!declared.includes(name)) {
+      errors.push(`turbo.json: tasks.test.env must declare ${name}`);
+    }
+  }
+}
+
 function checkCliVersion() {
   const cliPackage = readJson(join(ROOT, 'apps/omnicode-cli/package.json'));
   facts.cliVersion = cliPackage.version;
@@ -160,6 +186,7 @@ checkPackageManager(rootPackage);
 checkRequiredFiles();
 checkWorkspacePackages(rootPackage);
 checkRootScripts(rootPackage);
+checkTurboTestEnv();
 checkCliVersion();
 checkDocs();
 checkStalePaths();

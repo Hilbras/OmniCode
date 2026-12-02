@@ -358,7 +358,7 @@ const emit = defineEmits<{
    *  spawning `Agent` tool-call id). */
   openAgent: [toolCallId: string];
   /** Edit + resend the last user message (parent undoes, then refills composer). */
-  editMessage: [payload: { text: string; attachments?: TurnAttachment[] }];
+  editMessage: [payload: { text: string; attachments?: TurnAttachment[]; snapshot?: unknown; turnId: string }];
   /** The armed "press Esc again" affordance was clicked — same as the second
    *  Esc, routed through the parent's guarded executor. */
   armedUndo: [turnId: string];
@@ -673,8 +673,21 @@ async function onUndo(turn: ChatTurn): Promise<void> {
   }
 }
 
+/** The composer document captured when this prompt was submitted (the client
+    round-trips it verbatim on the turn's client metadata) — refilling from it
+    keeps quote anchors and pill positions intact. */
+function turnSnapshot(turn: ChatTurn): unknown {
+  for (const meta of turn.clientMetadata ?? []) {
+    const value = meta['omnicodeWeb.composerSnapshot'];
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
 function confirmEditMessage(turn: ChatTurn): void {
   if (undoingTurnId.value !== null) return;
+  const turnId = turn.undoTurnId;
+  if (turnId === undefined) return;
   undoingTurnId.value = turn.id;
   // A skill activation refills in its replayable form (verbatim pill args, or
   // the synthesized `/skill:<name> <args>` command) so the resend replays the
@@ -691,6 +704,8 @@ function confirmEditMessage(turn: ChatTurn): void {
   emit('editMessage', {
     text,
     attachments: editRefillAttachments(turn),
+    snapshot: turnSnapshot(turn),
+    turnId,
   });
   // Fallback: if the server rewind never removes the turn (e.g. it failed),
   // release the guard so the user can retry.

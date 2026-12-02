@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { HostFileSystem } from '@hilbras/omnicode-engine/os/backends/node-local/hostFsService';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 import type { ExecutableToolResult, ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 
 import {
@@ -135,5 +137,31 @@ describe('LspTool', () => {
       tool.resolveExecution({ action: 'symbols', path: 'missing.ts' }),
     ).execute(tr.context);
     expect(missing.isError).toBe(true);
+  });
+
+  it('matches a session approval rule for the same lsp path only', () => {
+    const tr = makeTestRuntime({ fs: new HostFileSystem(), workDir: '/workspace' });
+    const tool = new LspTool(tr.runtimeService, tr.workspaceCtx);
+    const same = executable(tool.resolveExecution({ action: 'symbols', path: 'sample.ts' }));
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'Lsp',
+        execution: same,
+        args: { action: 'symbols', path: 'sample.ts' },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = executable(tool.resolveExecution({ action: 'symbols', path: 'other.ts' }));
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'Lsp',
+        execution: other,
+        args: { action: 'symbols', path: 'other.ts' },
+      }),
+    ).toBeUndefined();
   });
 });

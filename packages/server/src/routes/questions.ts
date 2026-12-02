@@ -263,7 +263,7 @@ async function dismissQuestionAction(ctx: QuestionActionCtx): Promise<void> {
   });
 }
 
-function toInProcessResponse(
+export function toInProcessResponse(
   resp: ProtocolQuestionResponse,
   request?: ProtocolQuestionRequest,
 ): QuestionResult {

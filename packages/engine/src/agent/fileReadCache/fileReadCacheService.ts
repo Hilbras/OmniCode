@@ -7,6 +7,7 @@ import { IAgentToolExecutorService } from '#/agent/toolExecutor/toolExecutor';
 
 import {
   FILE_CHANGED_SINCE_READ,
+  FILE_NOT_READ,
   FILE_READ_EVICTED,
   IAgentFileReadCacheService,
 } from './fileReadCache';
@@ -41,9 +42,10 @@ export class AgentFileReadCacheService
       executor.onBeforeExecuteTool((event) => {
         const writes = fileAccesses(event.execution.accesses).filter(isWrite);
         if (writes.length === 0) return;
+        const requireRead = event.toolCall.name === 'Write' || event.toolCall.name === 'Edit';
         event.waitUntil(async () => {
           for (const access of writes) {
-            const stale = await this.verify(access.path);
+            const stale = await this.verify(access.path, requireRead);
             if (stale !== undefined) return { veto: { output: stale, isError: true } };
           }
           return undefined;
@@ -82,12 +84,10 @@ export class AgentFileReadCacheService
     this.evictedReads.add(path);
   }
 
-  async verify(path: string): Promise<string | undefined> {
+  async verify(path: string, requireRead = false): Promise<string | undefined> {
     if (this.evictedReads.has(path)) {
       return `${FILE_READ_EVICTED}: ${path} was read earlier but that result is no longer in your context. Read it again before writing.`;
     }
-    const cached = this.reads.get(path);
-    if (cached === undefined) return undefined;
     let stat;
     try {
       stat = await this.fs.stat(path);
@@ -95,6 +95,13 @@ export class AgentFileReadCacheService
       return undefined;
     }
     if (!stat.isFile) return undefined;
+    const cached = this.reads.get(path);
+    if (cached === undefined) {
+      if (requireRead) {
+        return `${FILE_NOT_READ}: ${path} exists but was not read. Read it before overwriting.`;
+      }
+      return undefined;
+    }
     if (stat.mtimeMs === cached.mtimeMs && stat.size === cached.size) return undefined;
     return `${FILE_CHANGED_SINCE_READ}: ${path} changed on disk after it was read. Read it again before writing.`;
   }

@@ -14,7 +14,7 @@ import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { IFlagService } from '#/app/flag/flag';
 import type { NotifyUserNudgeShownEvent } from '#/app/telemetry/events';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { IEventDispatcher } from '#/state/eventDispatcher';
 
 import { notifyUserAvailable } from './notifyUserAvailability';

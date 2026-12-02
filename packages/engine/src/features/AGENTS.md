@@ -72,6 +72,16 @@ transports, or host/UI behavior. Those belong to `app/`, `session/`,
   unless the adapter rule explicitly allows it.
 - Tools stay in `packages/Tools`; feature directories hold the services and
   state the tools call.
+- Features are independent siblings: a file under `src/features/<name>/` may
+  import its own modules and the top-level seam (`feature.ts`,
+  `featureRegistry.ts`), but not another feature directory. The
+  `feature-dependency` rule in `scripts/check-import-boundaries.mjs` derives both
+  feature names from the resolved target and flags every other edge.
+- An intentional sibling edge must be declared in the script's reviewed
+  `FEATURE_DEPENDENCIES` map (`{ <source>: { <target>: '<rationale>' } }`), not
+  in the baseline. The baseline only records edges that predate the rule and is
+  shrink-only: a new edge fails, and an entry whose edge was removed fails as
+  stale. The current entries are goal → computerUse and swarm → tower.
 - Run `pnpm --filter @hilbras/omnicode-engine lint:imports`.
 
 ## Tests

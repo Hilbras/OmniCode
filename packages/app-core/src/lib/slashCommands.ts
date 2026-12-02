@@ -149,6 +149,14 @@ export function matchSlashItem(
  * skills keep the bare `/<skill-name>`. Skills carry their raw description and
  * an `isSkill` flag so the caller knows to activate rather than run a command.
  */
+export function skillCommandArgs(cmd: string, skillName: string, restoreText?: string): string | undefined {
+  for (const head of [`/${SKILL_COMMAND_PREFIX}${skillName}`, `/${skillName}`]) {
+    if (cmd === head) return undefined;
+    if (cmd.startsWith(`${head} `)) return cmd.slice(head.length + 1).trim() || undefined;
+  }
+  return (restoreText ?? '').trim() || undefined;
+}
+
 export function buildSlashItems(
   skills: ReadonlyArray<{
     name: string;

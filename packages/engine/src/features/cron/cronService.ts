@@ -35,7 +35,7 @@ import {
   jitteredNextCronRunMs,
   oneShotJitteredNextCronRunMs,
 } from '#/features/cron/internal/jitter';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { MAIN_AGENT_ID } from '#/session/agentLifecycle/agentLifecycle';
 import { Forked } from '#/session/agentLifecycle/forked';
 import { IEventDispatcher } from '#/state/eventDispatcher';

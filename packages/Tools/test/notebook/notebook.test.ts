@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HostFileSystem } from '@hilbras/omnicode-engine/os/backends/node-local/hostFsService';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 import type { ExecutableToolResult, ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 
 import {
@@ -185,5 +187,31 @@ describe('NotebookEditTool', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('matches a session approval rule for the same notebook path only', () => {
+    const tr = makeTestRuntime({ fs: new HostFileSystem(), workDir: '/workspace' });
+    const tool = new NotebookEditTool(tr.runtimeService, tr.workspaceCtx);
+    const same = executable(tool.resolveExecution({ action: 'read', path: 'notes.ipynb' }));
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'NotebookEdit',
+        execution: same,
+        args: { action: 'read', path: 'notes.ipynb' },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = executable(tool.resolveExecution({ action: 'read', path: 'other.ipynb' }));
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'NotebookEdit',
+        execution: other,
+        args: { action: 'read', path: 'other.ipynb' },
+      }),
+    ).toBeUndefined();
   });
 });

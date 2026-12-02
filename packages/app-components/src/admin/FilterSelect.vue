@@ -70,7 +70,7 @@ function pick(value: string): void {
   gap: var(--space-1-5);
   height: 30px;
   padding: 0 var(--space-3);
-  border: 0.5px solid var(--color-line);
+  border: var(--p-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text);
@@ -94,7 +94,6 @@ function pick(value: string): void {
   left: 0;
   z-index: var(--z-dropdown);
 }
-/* Leading check slot — fixed width so unchecked rows keep the text aligned. */
 .sa-check {
   display: inline-flex;
   flex: none;
@@ -113,7 +112,6 @@ function pick(value: string): void {
   background: var(--color-done);
 }
 
-/* Menu enter/exit — pops out of the trigger corner (Sidebar menu language). */
 .menu-pop-enter-active {
   transition:
     opacity var(--duration-base) var(--ease-out),

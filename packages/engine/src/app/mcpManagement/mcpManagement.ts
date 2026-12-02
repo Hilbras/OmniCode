@@ -25,6 +25,18 @@ export interface McpServerTestTarget {
   readonly cwd?: string;
 }
 
+export interface McpServerToolSummary {
+  readonly name: string;
+  readonly description?: string;
+}
+
+export interface McpServerToolsResult {
+  readonly name: string;
+  readonly connected: boolean;
+  readonly tools: readonly McpServerToolSummary[];
+  readonly error?: string;
+}
+
 export interface McpServerTestResult {
   readonly success: boolean;
   readonly output: string;
@@ -101,6 +113,8 @@ export interface IMcpManagementService {
   removeServer(name: string, query?: McpRegistryQuery): Promise<readonly McpManagedServer[]>;
 
   testServer(target: McpServerTestTarget): Promise<McpServerTestResult>;
+
+  listServerTools(name: string, query?: McpRegistryQuery): Promise<McpServerToolsResult>;
 
   listAuthStatuses(query?: McpAuthStatusQuery): Promise<readonly McpServerAuthStatus[]>;
 

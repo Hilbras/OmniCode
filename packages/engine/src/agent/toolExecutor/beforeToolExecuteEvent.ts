@@ -32,6 +32,7 @@ export class BeforeToolExecuteEventImpl implements BeforeToolExecuteEvent {
 
   private _vetoResult: ExecutableToolResult | undefined;
   private _finalAllowed = false;
+  private _approveAskRequested = false;
   private _passMetadata: unknown;
   private readonly _pendingVetos: PendingVetoFactory[] = [];
   private _open = true;
@@ -57,6 +58,11 @@ export class BeforeToolExecuteEventImpl implements BeforeToolExecuteEvent {
     this._finalAllowed = true;
   }
 
+  approveAsk(): void {
+    this.assertOpen('approveAsk');
+    this._approveAskRequested = true;
+  }
+
   pass(metadata?: unknown): void {
     this.assertOpen('pass');
     this._passMetadata ??= metadata;
@@ -73,6 +79,10 @@ export class BeforeToolExecuteEventImpl implements BeforeToolExecuteEvent {
 
   get finalAllowed(): boolean {
     return this._finalAllowed;
+  }
+
+  get approveAskRequested(): boolean {
+    return this._approveAskRequested;
   }
 
   get passMetadata(): unknown {

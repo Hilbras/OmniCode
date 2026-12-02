@@ -68,16 +68,16 @@ export default {
   sendFailedNoDefaultModelMessage: 'No default model is configured. Choose a model again in Settings',
   sessionOccupied: {
     title: 'Session in use',
-    message: 'This session is in use by another Kimi Code process. Stop the session in that process or exit it, then try again.',
+    message: 'This session is in use by another OmniCode process. Stop the session in that process or exit it, then try again.',
     messageWithClient: 'This session is in use by another {client} instance. Stop the session in that instance or exit it, then try again.',
     retry: 'Retry',
     stillTitle: 'Session still in use',
-    takeoverMessage: 'If another Kimi Code process is still running, taking over may mix up the history.',
+    takeoverMessage: 'If another OmniCode process is still running, taking over may mix up the history.',
     takeover: 'Take over',
   },
   sessionStale: {
     title: 'Session updated',
-    message: 'This session was updated by another Kimi Code process.',
-    retryMessage: 'This session was updated by another Kimi Code process. Review the updates, then try again.',
+    message: 'This session was updated by another OmniCode process.',
+    retryMessage: 'This session was updated by another OmniCode process. Review the updates, then try again.',
   },
 } as const;

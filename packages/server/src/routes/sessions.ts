@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   ErrorCodes,
   IAgentContextMemoryService,
@@ -55,6 +57,7 @@ import {
 } from '../protocol/rest-session';
 import {
   emptySessionUsage,
+  sessionGroupsResponseSchema,
   sessionSchema,
   type Session,
   type SessionPendingInteraction,
@@ -68,6 +71,7 @@ import { defineRoute } from '../middleware/defineRoute';
 import { readLegacyStatus } from '../services/legacyStatus/legacyStatus';
 import { ensureMainAgent, MAIN_AGENT_ID } from '../transport/mainAgent';
 import { type ActionTable, dispatchAction } from './action-dispatch';
+import { isKapClient, kapPermissionToOmnicode } from './kapPermissionDialect';
 import { applySessionAgentConfig } from './sessionAgentConfig';
 import { updateSessionProfile } from './sessionProfile';
 
@@ -102,12 +106,22 @@ const sessionsListQueryCoercion = z
   .object({
     before_id: z.string().min(1).optional(),
     after_id: z.string().min(1).optional(),
-    page_size: z.coerce.number().int().min(1).max(100).optional(),
+    page_size: z.coerce.number().int().min(1).max(10_000).optional(),
     busy: booleanQueryParam,
     include_archive: booleanQueryParam,
     exclude_empty: booleanQueryParam,
     archived_only: booleanQueryParam,
-    workspace_id: workspaceIdSchema.optional(),
+    workspace_id: z.union([workspaceIdSchema, z.array(workspaceIdSchema)]).optional(),
+    view: z.enum(['flat', 'by_workspace']).optional(),
+    group_page_size: z.coerce.number().int().min(1).max(100).optional(),
+    page_token: z.string().optional(),
+    page: z.coerce.number().int().min(1).optional(),
+    has_prompt: booleanQueryParam,
+    archived: booleanQueryParam,
+    activity: z.string().optional(),
+    include: z.string().optional(),
+    sort: z.string().optional(),
+    hosts: z.string().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.before_id !== undefined && value.after_id !== undefined) {
@@ -246,11 +260,20 @@ export function registerSessionsRoutes(
         if (typeof body.title === 'string') {
           await handle.accessor.get(ISessionMetadata).setTitle(body.title);
         }
+        if (body.agent_config !== undefined) {
+          await applySessionAgentConfig(
+            core,
+            handle.accessor.get(ISessionContext).sessionId,
+            body.agent_config,
+          );
+        }
         const meta = await handle.accessor.get(ISessionMetadata).read();
         const session = toWireSession(
           { ...meta, workspaceId: touched.id },
           touched.root,
-          { busy: false, mainTurnActive: false, pendingInteraction: 'none' },
+          body.agent_config === undefined
+            ? { busy: false, mainTurnActive: false, pendingInteraction: 'none' }
+            : resolveSessionFacts(core, meta.id),
         );
         core.accessor.get(IEventService).publish(
           new SessionCreated({ payload: { agentId: 'main', sessionId: session.id, session } }),
@@ -272,7 +295,7 @@ export function registerSessionsRoutes(
       method: 'GET',
       path: '/sessions',
       querystring: sessionsListQueryCoercion,
-      success: { data: pageResponseSchema(sessionSchema) },
+      success: { data: z.union([pageResponseSchema(sessionSchema), sessionGroupsResponseSchema]) },
       errors: {
         [ErrorCode.VALIDATION_FAILED]: { detailsSchema },
         [ErrorCode.WORKSPACE_NOT_FOUND]: {},
@@ -287,21 +310,34 @@ export function registerSessionsRoutes(
       const workspaces = await core.accessor.get(IWorkspaceService).list();
       const roots = new Map(workspaces.map((w) => [w.id, w.root]));
 
-      if (raw.workspace_id !== undefined && !roots.has(raw.workspace_id)) {
-        reply.send(
-          errEnvelope(
-            ErrorCode.WORKSPACE_NOT_FOUND,
-            `workspace ${raw.workspace_id} does not exist`,
-            req.id,
-          ),
-        );
-        return;
-      }
-
-      const workspaceIds =
+      const requestedWorkspaceIds =
         raw.workspace_id === undefined
           ? undefined
-          : await core.accessor.get(IWorkspaceAliases).resolveAliasIds(raw.workspace_id);
+          : Array.isArray(raw.workspace_id)
+            ? raw.workspace_id
+            : [raw.workspace_id];
+      for (const id of requestedWorkspaceIds ?? []) {
+        if (!roots.has(id)) {
+          reply.send(
+            errEnvelope(
+              ErrorCode.WORKSPACE_NOT_FOUND,
+              `workspace ${id} does not exist`,
+              req.id,
+            ),
+          );
+          return;
+        }
+      }
+
+      const aliases = core.accessor.get(IWorkspaceAliases);
+      const workspaceIds =
+        requestedWorkspaceIds === undefined
+          ? undefined
+          : [
+              ...new Set(
+                (await Promise.all(requestedWorkspaceIds.map((id) => aliases.resolveAliasIds(id)))).flat(),
+              ),
+            ];
       const index = core.accessor.get(ISessionIndex);
       const includeArchived = archivedOnly ? true : raw.include_archive;
 
@@ -353,6 +389,50 @@ export function registerSessionsRoutes(
         }
         return { visible: collected.slice(0, pageSize), hasMore: collected.length > pageSize };
       };
+
+      if (raw.view === 'by_workspace') {
+        const groupPageSize = raw.group_page_size ?? 20;
+        const groupCount = Math.min(raw.page_size ?? 20, 50);
+        const window = Math.min(1000, groupPageSize * groupCount * 4);
+        const page = await index.listRecent({
+          workspaceIds,
+          includeArchived,
+          limit: window,
+          before: raw.before_id,
+          after: raw.after_id,
+        });
+        const groupsById = new Map<string, Session[]>();
+        for (const summary of page.items) {
+          const cwd = summary.cwd ?? roots.get(summary.workspaceId);
+          if (cwd === undefined) continue;
+          if (raw.exclude_empty === true && (summary.lastPrompt ?? '').length === 0) continue;
+          const session = toWireSession(summary, cwd, resolveSessionFacts(core, summary.id));
+          if (raw.busy !== undefined && session.busy !== raw.busy) continue;
+          const key = summary.workspaceId;
+          const bucket = groupsById.get(key);
+          if (bucket === undefined) groupsById.set(key, [session]);
+          else bucket.push(session);
+        }
+        const groups = [...groupsById.entries()]
+          .slice(0, groupCount)
+          .map(([workspaceId, sessions]) => ({
+            workspace_id: workspaceId,
+            sessions: sessions.slice(0, groupPageSize),
+            total: sessions.length,
+          }));
+        reply.send(
+          okEnvelope(
+            {
+              groups,
+              total: groups.reduce((sum, group) => sum + group.total, 0),
+              has_more: false,
+              next_page_token: null,
+            },
+            req.id,
+          ),
+        );
+        return;
+      }
 
       if (!archivedOnly && raw.page_size === undefined) {
         const page = await index.listRecent({
@@ -511,7 +591,14 @@ export function registerSessionsRoutes(
         const { agent_config, ...profileBody } = req.body;
         const fields = await updateSessionProfile(core, session_id, profileBody);
         if (agent_config !== undefined) {
-          await applySessionAgentConfig(core, session_id, agent_config);
+          const dialectConfig =
+            agent_config.permission_mode !== undefined && isKapClient(req.headers)
+              ? {
+                  ...agent_config,
+                  permission_mode: kapPermissionToOmnicode(agent_config.permission_mode),
+                }
+              : agent_config;
+          await applySessionAgentConfig(core, session_id, dialectConfig);
         }
         const session = toWireSession(fields, fields.root, resolveSessionFacts(core, fields.id));
         if (typeof req.body.title === 'string' && req.body.title.trim().length > 0) {
@@ -526,7 +613,7 @@ export function registerSessionsRoutes(
             }),
           );
         }
-        reply.send(okEnvelope(session, req.id));
+        reply.send(okEnvelope(isKapClient(req.headers) ? { session } : session, req.id));
       } catch (error) {
         sendMappedError(reply, req, error);
       }
@@ -859,6 +946,7 @@ export function registerSessionsRoutes(
 type SessionAction =
   | 'fork'
   | 'compact'
+  | 'continue'
   | 'undo'
   | 'abort'
   | 'btw'
@@ -880,6 +968,7 @@ type SessionActionCtx<TBody = unknown> = SessionActionExtra & {
 const sessionActions: ActionTable<SessionAction, SessionActionExtra> = {
   fork: { body: forkSessionRequestSchema, handle: forkSessionAction },
   compact: { body: compactSessionRequestSchema, handle: compactSessionAction },
+  continue: { handle: continueSessionAction },
   undo: { body: undoSessionRequestSchema, handle: undoSessionAction },
   abort: { handle: abortSessionAction },
   btw: { handle: btwSessionAction },
@@ -926,6 +1015,21 @@ async function compactSessionAction(
     .begin({ source: 'manual', instruction: normalizeOptional(body.instruction) });
   requestLog(req)?.info({ session_id: id, action: 'compact' }, 'session action completed');
   reply.send(okEnvelope({}, req.id));
+}
+
+async function continueSessionAction(ctx: SessionActionCtx): Promise<void> {
+  const { core, req, reply, id } = ctx;
+  const agent = await resolveMainAgent(core, id);
+  agent.accessor.get(IAgentLoopService).submit({
+    message: { role: 'user', content: [{ type: 'text', text: 'Continue.' }] },
+    meta: {
+      promptId: randomUUID(),
+      origin: { kind: 'system_trigger' },
+      tracked: true,
+    },
+  });
+  requestLog(req)?.info({ session_id: id, action: 'continue' }, 'session action completed');
+  reply.send(okEnvelope({ continued: true }, req.id));
 }
 
 async function undoSessionAction(
@@ -1027,9 +1131,15 @@ export function toWireSession(
   facts: SessionFacts,
   lastSeq?: number,
 ): Session {
+  const lastTurnOutcome = kapTurnOutcome(
+    facts.lastTurnReason ?? (facts.live === false ? fields.lastTurnReason : undefined),
+  );
   return {
     id: fields.id,
     workspace_id: fields.workspaceId,
+    cwd,
+    activity: facts.mainTurnActive === true ? 'turn' : facts.busy ? 'background' : 'idle',
+    ...(lastTurnOutcome === undefined ? {} : { last_turn_outcome: lastTurnOutcome }),
     title: fields.title ?? '',
     created_at: new Date(fields.createdAt).toISOString(),
     updated_at: new Date(fields.updatedAt).toISOString(),
@@ -1049,6 +1159,13 @@ export function toWireSession(
     message_count: 0,
     last_seq: lastSeq ?? 0,
   };
+}
+
+function kapTurnOutcome(
+  reason: 'completed' | 'cancelled' | 'failed' | undefined,
+): 'completed' | 'interrupted' | 'failed' | undefined {
+  if (reason === undefined) return undefined;
+  return reason === 'cancelled' ? 'interrupted' : reason;
 }
 
 export interface SessionFacts {

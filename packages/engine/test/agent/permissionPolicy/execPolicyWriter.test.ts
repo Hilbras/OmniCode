@@ -60,6 +60,38 @@ describe('ExecPolicyWriterService', () => {
     ]);
   });
 
+  it('persists the exact command when the suggested root is restricted', async () => {
+    const { service, written } = compose({ path: 'exec-policy.json' });
+    await service.appendAllowPrefix('rm notes.txt', { prefix: ['rm'], display: 'rm *' });
+    const policy = JSON.parse(written()) as {
+      rules: { prefix: string[]; examples: { command: string; matches: boolean }[] }[];
+    };
+    expect(policy.rules.at(-1)?.prefix).toEqual(['rm', 'notes.txt']);
+    expect(policy.rules.at(-1)?.examples).toEqual([
+      { command: 'rm notes.txt', matches: true },
+      { command: 'rm notes.txtx', matches: false },
+    ]);
+    const file = JSON.parse(written()) as Parameters<typeof loadExecPolicy>[0];
+    expect(() => loadExecPolicy(file, 'exec-policy.json')).not.toThrow();
+  });
+
+  it('ignores a stale suggestion whose root is a wrapper', async () => {
+    const { service, written } = compose({ path: 'exec-policy.json' });
+    await service.appendAllowPrefix('sudo git status', { prefix: ['sudo'], display: 'sudo *' });
+    const policy = JSON.parse(written()) as { rules: { prefix: string[] }[] };
+    expect(policy.rules.at(-1)?.prefix).toEqual(['sudo', 'git', 'status']);
+  });
+
+  it('falls back to the exact command when the suggested subcommand skips a global option', async () => {
+    const { service, written } = compose({ path: 'exec-policy.json' });
+    await service.appendAllowPrefix('git -C /repo log', {
+      prefix: ['git', 'log'],
+      display: 'git log *',
+    });
+    const policy = JSON.parse(written()) as { rules: { prefix: string[] }[] };
+    expect(policy.rules.at(-1)?.prefix).toEqual(['git', '-C', '/repo', 'log']);
+  });
+
   it('suggested rules validate at load, including the anti-broadening probe', async () => {
     const { service, written } = compose({ path: 'exec-policy.json' });
     await service.appendAllowPrefix('git log -5', { prefix: ['git', 'log'], display: 'git log *' });

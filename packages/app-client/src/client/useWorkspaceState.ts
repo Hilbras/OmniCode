@@ -2506,9 +2506,13 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     }
   }
 
-  async function sendPrompt(text: string, attachments?: PromptAttachment[], editText?: string): Promise<void> {
+  async function sendPrompt(
+    text: string,
+    attachments?: PromptAttachment[],
+    editText?: string,
+  ): Promise<'ok' | 'rejected' | 'uncertain' | 'queued'> {
     const sid = rawState.activeSessionId;
-    if (!sid) return;
+    if (!sid) return 'rejected';
 
     // If the session is not idle OR a prompt is already in flight (submitted but
     // the WS turn.started hasn't arrived yet), enqueue instead of submitting
@@ -2516,7 +2520,7 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     // would both submit and race.
     if (activity.value !== 'idle' || rawState.inFlightBySession[sid]) {
       enqueue(text, attachments, editText);
-      return;
+      return 'queued';
     }
 
     // The queue should be empty by the time the session is idle, so a
@@ -2536,10 +2540,10 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     ) {
       enqueue(text, attachments, editText);
       flushQueueHead(sid);
-      return;
+      return 'queued';
     }
 
-    await submitPromptInternal(sid, text, attachments);
+    return submitPromptInternal(sid, text, attachments);
   }
 
   /**
@@ -4293,6 +4297,7 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     enqueue,
     unqueue,
     reorderQueue,
+    flushQueueHead,
     abortCurrentPrompt,
     respondApproval,
     respondQuestion,
@@ -4300,6 +4305,7 @@ export function useWorkspaceState(rawState: ExtendedState, deps: UseWorkspaceSta
     pendingQuestionActions,
     pendingApprovalActions,
     cancelTask,
+    pendingTaskCancellations,
     refreshSessionWarnings,
     markSessionWarningShown,
     setPlanMode,

@@ -7,6 +7,8 @@
 import { encodeQuoteSourceHeader, parseQuoteLinks } from '@hilbras/app-composer/text';
 import { expandPastedTextLinks } from '@hilbras/app-composer/model';
 
+export { SELECTION_QUOTE_ENABLED } from '@hilbras/app-composer/model';
+
 /** The bubble's three exits. */
 export type SelectionActionKind = 'comment' | 'quote' | 'sidechat';
 
@@ -44,6 +46,9 @@ export const TRANSCRIPT_QUOTE_CONTAINER = '.a-msg .msg';
  *  selection out of their frame). */
 export const FILE_PREVIEW_QUOTE_CONTAINER = '.file-preview .fp-body';
 
+/** Back-compat alias for the desktop renderer's panel quote containers. */
+export const PANEL_QUOTE_CONTAINER = '.file-preview .fp-body, .changes-pane .dv-lines-wrap, .td .td-body';
+
 /** The shared container a selection must live in for the quote bubble to
  *  apply: BOTH boundary containers of the range must resolve to the SAME
  *  `selector` ancestor — a selection spanning two containers (or anchored
@@ -67,6 +72,9 @@ export interface SelectionQuoteAnchor {
   y: number;
   /** Bottom edge of the range rect — the down-flip anchor. */
   bottom: number;
+  /** Padding offsets used by the desktop bubble placement. */
+  px?: number;
+  py?: number;
   quote: string;
 }
 

@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'pathe';
 
 import { findUpwardRoot } from '@hilbras/omnicode-base/utils/paths';
+import { parseBooleanEnv } from '@hilbras/omnicode-base/utils/env';
 
 import type { SkillRoot, SkillSource } from './types';
 
@@ -10,8 +11,15 @@ const USER_GENERIC_DIRS = ['.agents/skills'] as const;
 const PROJECT_BRAND_DIRS = ['.omnicode/skills'] as const;
 const PROJECT_GENERIC_DIRS = ['.agents/skills'] as const;
 
+export const USER_GENERIC_SKILLS_ENV = 'OMNICODE_USER_GENERIC_SKILLS';
+
+export function userGenericSkillsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return parseBooleanEnv(env[USER_GENERIC_SKILLS_ENV]) ?? true;
+}
+
 export interface SkillRootsOptions {
   readonly mergeAllAvailableSkills?: boolean;
+  readonly includeGenericUserSkills?: boolean;
 }
 
 export async function userRoots(
@@ -22,7 +30,9 @@ export async function userRoots(
   const roots: SkillRoot[] = [];
   const mergeAllAvailableSkills = options.mergeAllAvailableSkills ?? true;
   await pushBrandGroup(roots, USER_BRAND_DIRS, homeDir, 'user', mergeAllAvailableSkills);
-  await pushFirstExisting(roots, USER_GENERIC_DIRS, osHomeDir, 'user');
+  if (options.includeGenericUserSkills !== false) {
+    await pushFirstExisting(roots, USER_GENERIC_DIRS, osHomeDir, 'user');
+  }
   return roots;
 }
 

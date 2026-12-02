@@ -124,6 +124,24 @@ describe('server /api/v2 catalog management', () => {
     expect(imported.data?.skipped).toContain('release-notes');
   });
 
+  it('reads skill and agent file content and reports unknown names as null', async () => {
+    const skill = await call<{ name: string; path: string; source: string; content: string } | null>(
+      'GET',
+      '/api/v2/skills/release-notes/content',
+    );
+    expect(skill.status).toBe(200);
+    expect(skill.body.data).toMatchObject({ name: 'release-notes', source: 'user' });
+    expect(skill.body.data?.content).toContain('Summarise the changes');
+
+    const missingSkill = await call<null>('GET', '/api/v2/skills/does-not-exist/content');
+    expect(missingSkill.status).toBe(200);
+    expect(missingSkill.body.data).toBeNull();
+
+    const missingAgent = await call<null>('GET', '/api/v2/agents/does-not-exist/content');
+    expect(missingAgent.status).toBe(200);
+    expect(missingAgent.body.data).toBeNull();
+  });
+
   it('validates skill names and content', async () => {
     const invalidName = await call('POST', '/api/v2/skills', {
       name: '../escape',
@@ -196,8 +214,39 @@ describe('server /api/v2 catalog management', () => {
       headers: authHeaders(server as RunningServer),
     });
     const archive = Buffer.from(await exported.arrayBuffer());
+    const content = await call<{ name: string; content: string } | null>(
+      'GET',
+      '/api/v2/agents/code-reviewer/content',
+    );
+    expect(content.body.data?.content).toContain('Review the diff');
+
     const imported = await upload<ImportSummaryWire>('/api/v2/agents:import', archive, 'agents.zip');
     expect(imported.data).toEqual({ imported: [], skipped: ['code-reviewer'], errors: [] });
+  });
+
+  it('deletes only user-level catalog entries', async () => {
+    await call('POST', '/api/v2/skills', {
+      name: 'delete-me',
+      description: 'Temporary',
+      content: 'Body',
+    });
+    const deleted = await call<{ deleted: boolean }>('DELETE', '/api/v2/skills/delete-me');
+    expect(deleted.body.data?.deleted).toBe(true);
+    const listed = await call<CatalogEntryWire[]>('GET', '/api/v2/skills');
+    expect(listed.body.data?.some((entry) => entry.name === 'delete-me')).toBe(false);
+
+    const missing = await call<{ deleted: boolean }>('DELETE', '/api/v2/skills/delete-me');
+    expect(missing.body.data?.deleted).toBe(false);
+
+    await call('POST', '/api/v2/agents', {
+      name: 'delete-agent',
+      description: 'Temporary',
+      content: 'Body',
+    });
+    const agentDeleted = await call<{ deleted: boolean }>('DELETE', '/api/v2/agents/delete-agent');
+    expect(agentDeleted.body.data?.deleted).toBe(true);
+    const agents = await call<CatalogEntryWire[]>('GET', '/api/v2/agents');
+    expect(agents.body.data?.some((entry) => entry.name === 'delete-agent')).toBe(false);
   });
 
   it('exports MCP servers with blanked secrets and imports with conflict skipping', async () => {
@@ -231,5 +280,37 @@ describe('server /api/v2 catalog management', () => {
     expect(imported.body.code).toBe(0);
     expect(imported.body.data?.imported).toEqual(['catalog-fresh']);
     expect(imported.body.data?.skipped).toEqual(['catalog-remote']);
+  });
+
+  it('drops allowWorkspaceCommand from imported MCP servers while keeping args and inheritEnv', async () => {
+    const imported = await call<ImportSummaryWire>('POST', '/api/v2/mcp/servers:import', {
+      mcpServers: {
+        'catalog-stdio': {
+          transport: 'stdio',
+          command: 'serve-stdio',
+          args: ['--flag'],
+          inheritEnv: false,
+          allowWorkspaceCommand: true,
+        },
+      },
+    });
+    expect(imported.body.code).toBe(0);
+    expect(imported.body.data?.imported).toEqual(['catalog-stdio']);
+
+    const exported = await fetch(`${base}/api/v2/mcp/servers:export`, {
+      headers: authHeaders(server as RunningServer),
+    });
+    const text = await exported.text();
+    expect(text).not.toContain('allowWorkspaceCommand');
+    const parsed = JSON.parse(text) as {
+      mcpServers: Record<string, Record<string, unknown>>;
+    };
+    expect(parsed.mcpServers['catalog-stdio']).toMatchObject({
+      transport: 'stdio',
+      command: 'serve-stdio',
+      args: ['--flag'],
+      inheritEnv: false,
+    });
+    expect(parsed.mcpServers['catalog-stdio']).not.toHaveProperty('allowWorkspaceCommand');
   });
 });

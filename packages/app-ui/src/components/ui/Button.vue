@@ -7,7 +7,7 @@ import Spinner from './Spinner.vue';
 
 withDefaults(defineProps<{
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-soft' | 'text';
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   disabled?: boolean;
   loading?: boolean;
   type?: 'button' | 'submit' | 'reset';
@@ -65,6 +65,7 @@ withDefaults(defineProps<{
 }
 
 /* sizes */
+.ui-button--xs { height: 24px; padding: 0 var(--space-2); font-size: var(--text-xs); border-radius: var(--radius-xs); }
 .ui-button--sm { height: 30px; padding: 0 var(--space-3); font-size: var(--text-sm); border-radius: var(--radius-sm); }
 .ui-button--md { height: 36px; padding: 0 var(--space-4); font-size: var(--text-base); }
 .ui-button--lg { height: 42px; padding: 0 var(--space-5); font-size: 15px; border-radius: var(--radius-lg); }

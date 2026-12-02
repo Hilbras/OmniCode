@@ -1817,8 +1817,8 @@ describe('Agent tool execution contract', () => {
 
     if (execution.isError === true) throw new Error('expected runnable execution');
     expect(execution.description).toBe('Launching explore agent: Continue work');
-    expect(execution.matchesRule?.('explore')).toBe(true);
-    expect(execution.matchesRule?.('coder')).toBe(false);
+    expect(execution.matchesRule?.('explore', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('coder', 'allow')).toBe(false);
     expect(lifecycle.create).not.toHaveBeenCalled();
   });
 
@@ -1852,8 +1852,8 @@ describe('Agent tool execution contract', () => {
 
     if (execution.isError === true) throw new Error('expected runnable execution');
     expect(execution.description).toBe('Launching orchestrator agent: Continue work');
-    expect(execution.matchesRule?.('orchestrator')).toBe(true);
-    expect(execution.matchesRule?.('coder')).toBe(false);
+    expect(execution.matchesRule?.('orchestrator', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('coder', 'allow')).toBe(false);
   });
 
   it('returns an error when resuming with a subagent type', async () => {

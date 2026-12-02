@@ -68,16 +68,16 @@ export default {
   sendFailedNoDefaultModelMessage: '默认模型未配置，请到设置中重新选择模型',
   sessionOccupied: {
     title: '会话被占用',
-    message: '该会话正在被其他 Kimi Code 进程使用；请停止其他进程中的会话或退出该进程后重试',
+    message: '该会话正在被其他 OmniCode 进程使用；请停止其他进程中的会话或退出该进程后重试',
     messageWithClient: '该会话正在被另一个 {client} 实例使用；请停止该实例中的会话或退出后重试',
     retry: '重试',
     stillTitle: '会话仍被占用',
-    takeoverMessage: '如果另一个 Kimi Code 进程仍在运行，接管可能会导致会话记录错乱。',
+    takeoverMessage: '如果另一个 OmniCode 进程仍在运行，接管可能会导致会话记录错乱。',
     takeover: '接管',
   },
   sessionStale: {
     title: '会话已更新',
-    message: '该会话已被其他 Kimi Code 进程更新',
-    retryMessage: '该会话已被其他 Kimi Code 进程更新，请确认后重新执行',
+    message: '该会话已被其他 OmniCode 进程更新',
+    retryMessage: '该会话已被其他 OmniCode 进程更新，请确认后重新执行',
   },
 };

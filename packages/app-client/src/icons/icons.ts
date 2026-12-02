@@ -148,6 +148,16 @@ import RiUnpinLine from '~icons/ri/unpin-line';
 // Raw SVG strings (Omnicode collection) -----------------------------------------
 import RawOmnicodeAdd from '~icons/omnicode/add?raw';
 import RawOmnicodeAddConversation from '~icons/omnicode/add-conversation?raw';
+import OmnicodeBrowser from '~icons/omnicode/browser';
+import OmnicodeBrowserPointer from '~icons/omnicode/browser-pointer';
+import OmnicodePlugin from '~icons/omnicode/plugin';
+import OmnicodeServer from '~icons/omnicode/server';
+import RawOmnicodeBrowser from '~icons/omnicode/browser?raw';
+import RawOmnicodeBrowserPointer from '~icons/omnicode/browser-pointer?raw';
+import RawOmnicodePlugin from '~icons/omnicode/plugin?raw';
+import RawOmnicodeServer from '~icons/omnicode/server?raw';
+import TablerDeviceMobile from '~icons/tabler/device-mobile';
+import RawTablerDeviceMobile from '~icons/tabler/device-mobile?raw';
 import RawOmnicodeArchive from '~icons/omnicode/archive?raw';
 import RawOmnicodeArrowDown from '~icons/omnicode/arrow-down?raw';
 import RawOmnicodeArrowLeft from '~icons/omnicode/arrow-left?raw';
@@ -365,7 +375,12 @@ export type IconName =
   | 'unpin'
   | 'dots-horizontal'
   | 'model'
-  | 'thinking';
+  | 'thinking'
+  | 'server'
+  | 'browser'
+  | 'browser-pointer'
+  | 'plugin'
+  | 'device-mobile';
 
 export type IconSize = 'sm' | 'md' | 'lg';
 
@@ -506,6 +521,11 @@ export const ICONS: Record<IconName, IconEntry> = {
   // The composer's collapsed model selector (icon-only pill) — a designer
   // export for that intent, not part of the upstream set.
   model: entry(OmnicodeModel, RawOmnicodeModel),
+  server: entry(OmnicodeServer, RawOmnicodeServer),
+  browser: entry(OmnicodeBrowser, RawOmnicodeBrowser),
+  'browser-pointer': entry(OmnicodeBrowserPointer, RawOmnicodeBrowserPointer),
+  plugin: entry(OmnicodePlugin, RawOmnicodePlugin),
+  'device-mobile': entry(TablerDeviceMobile, RawTablerDeviceMobile),
   thinking: entry(OmnicodeThinking, RawOmnicodeThinking),
 };
 

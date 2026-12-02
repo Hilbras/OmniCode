@@ -217,3 +217,13 @@ export function sessionOccupiedHolderClient(_error: unknown): string | undefined
 export function sessionOccupiedHolderDisplayName(_error: unknown): string | undefined {
   return undefined;
 }
+
+
+/** `fs:*` validation failure (invalid path shape/name). */
+export const FS_VALIDATION_FAILED_CODE = 40001;
+/** `fs:*` target already exists (mkdir/create). */
+export const FS_ALREADY_EXISTS_CODE = 40409;
+/** `fs:*` target path does not exist. */
+export const FS_PATH_NOT_FOUND_CODE = 40410;
+/** `fs:*` permission denied. */
+export const FS_PERMISSION_DENIED_CODE = 40411;

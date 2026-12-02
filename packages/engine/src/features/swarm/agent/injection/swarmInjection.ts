@@ -1,7 +1,10 @@
 import { Disposable } from '@hilbras/omnicode-base/di/lifecycle';
 import { IAgentContextMemoryService } from '#/agent/contextMemory/contextMemory';
-import type { IAgentReminderService } from '#/features/reminder/reminderService';
-import type { ContextInjectionContext, ContextInjectionResult } from '#/features/reminder/types';
+import type {
+  ContextInjectionContext,
+  ContextInjectionResult,
+  IAgentReminderService,
+} from '#/agent/reminder/contract';
 
 import SWARM_MODE_ENTER_REMINDER from '../enter-reminder.md?raw';
 import SWARM_MODE_EXIT_REMINDER from '../exit-reminder.md?raw';

@@ -25,6 +25,8 @@ type SelectOption = {
   group?: string;
   /** Optional leading icon (image URL), shown in the trigger and the option row. */
   icon?: string;
+  /** Optional second line in the option row. */
+  description?: string;
 };
 
 const props = withDefaults(defineProps<{
@@ -402,7 +404,10 @@ onUnmounted(() => {
           >
             <Icon class="ui-select__check" name="check" size="sm" />
             <img v-if="option.icon" class="ui-select__icon ui-select__icon--option" :src="option.icon" alt="" />
-            <span>{{ option.label }}</span>
+            <span class="ui-select__text">
+              <span>{{ option.label }}</span>
+              <span v-if="option.description" class="ui-select__desc">{{ option.description }}</span>
+            </span>
           </button>
         </template>
       </div>
@@ -411,6 +416,19 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.ui-select__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.ui-select__desc {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
 .ui-select {
   position: relative;
   width: 100%;

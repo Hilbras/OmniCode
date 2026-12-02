@@ -155,7 +155,7 @@ export default {
   steerWaitingTooltip: 'Waiting for previous steps to finish',
   steerInjectedTooltip: 'Inserted into the current turn',
   forkFromHere: 'Fork from here',
-  sessionRatingQuestion: 'How’s Kimi doing in this session?',
+  sessionRatingQuestion: 'How’s OmniCode doing in this session?',
   sessionRatingBad: 'Bad',
   sessionRatingFine: 'Fine',
   sessionRatingGood: 'Good',

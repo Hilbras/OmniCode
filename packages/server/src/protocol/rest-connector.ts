@@ -102,3 +102,12 @@ export const telegramWebhookResponseSchema = z.object({
 });
 export type TelegramWebhookResponse = z.infer<typeof telegramWebhookResponseSchema>;
 export type TelegramSettingsRequest = z.infer<typeof telegramSettingsRequestSchema>;
+
+export const telegramPairingResponseSchema = z.object({
+  pairing: z.object({
+    code: z.string(),
+    expires_at: z.number().int().nonnegative(),
+    deep_link: z.string().optional(),
+  }),
+});
+export type TelegramPairingResponse = z.infer<typeof telegramPairingResponseSchema>;

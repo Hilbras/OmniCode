@@ -22,6 +22,8 @@ interface WorkspaceWire {
   id: string;
   root: string;
   name: string;
+  kind: 'managed' | 'implicit';
+  additional_dirs: string[];
   created_at: string;
   last_opened_at: string;
   session_count: number;
@@ -119,6 +121,8 @@ describe('server-v2 /api/v1/workspaces', () => {
     expect(body.code).toBe(0);
     expect(body.data.root).toBe(root);
     expect(body.data.name).toBe('proj');
+    expect(body.data.kind).toBe('managed');
+    expect(body.data.additional_dirs).toEqual([]);
     expect(body.data.id).toMatch(/^wd_[a-z0-9._-]+_[0-9a-f]{12}$/);
     expect(typeof body.data.session_count).toBe('number');
     expect(Number.isNaN(Date.parse(body.data.created_at))).toBe(false);

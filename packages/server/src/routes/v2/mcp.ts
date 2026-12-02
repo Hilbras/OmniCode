@@ -11,6 +11,10 @@ import { z } from 'zod';
 import { defineRoute } from '../../middleware/defineRoute';
 import { errEnvelope, okEnvelope } from '../../protocol/envelope';
 import { ErrorCode } from '../../protocol/error-codes';
+import {
+  globalMcpServerConfigSchema,
+  mcpServerConfigSchema as mcpServerConfigBodySchema,
+} from '../../protocol/rest-mcp';
 
 interface V2McpRouteHost {
   get(
@@ -58,17 +62,10 @@ const authStatusesQuerySchema = z.object({
   verify: z.enum(['true', 'false']).optional(),
 });
 
-const globalMcpServerConfigSchema = z.discriminatedUnion('transport', [
-  McpServerStdioConfigSchema.extend({ name: serverNameSchema }),
-  McpServerHttpConfigSchema.extend({ name: serverNameSchema }),
-  McpServerSseConfigSchema.extend({ name: serverNameSchema }),
-]);
-
-const mcpServerConfigBodySchema = z.discriminatedUnion('transport', [
-  McpServerStdioConfigSchema,
-  McpServerHttpConfigSchema,
-  McpServerSseConfigSchema,
-]);
+const listToolsBodySchema = z.object({
+  name: serverNameSchema,
+  cwd: z.string().min(1).optional(),
+});
 
 const testServerBodySchema = z.object({
   name: serverNameSchema.optional(),
@@ -126,6 +123,18 @@ const mcpManagedServerSchema = z.object({
   origin: z.string(),
   mutable: z.boolean(),
   plugin: z.object({ id: z.string(), name: z.string() }).optional(),
+});
+
+const mcpServerToolsSchema = z.object({
+  name: z.string(),
+  connected: z.boolean(),
+  tools: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string().optional(),
+    }),
+  ),
+  error: z.string().optional(),
 });
 
 const mcpServerTestResultSchema = z.object({
@@ -368,6 +377,32 @@ export function registerV2McpRoutes(app: V2McpRouteHost, core: Scope): void {
     testServerRoute.path,
     testServerRoute.options,
     testServerRoute.handler as Parameters<V2McpRouteHost['post']>[2],
+  );
+
+  const listToolsRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/mcp/servers::tools',
+      body: listToolsBodySchema,
+      success: { data: mcpServerToolsSchema },
+      errors: namedServerErrorSchemas,
+      description:
+        'Connect to one MCP server once and return its tool names and descriptions. Never persists anything.',
+      tags: ['v2-mcp'],
+    },
+    async (req, reply) => {
+      try {
+        const result = await management().listServerTools(req.body.name, { cwd: req.body.cwd });
+        reply.send(okEnvelope(result, req.id));
+      } catch (error) {
+        sendMappedError(reply, req.id, error);
+      }
+    },
+  );
+  app.post(
+    listToolsRoute.path,
+    listToolsRoute.options,
+    listToolsRoute.handler as Parameters<V2McpRouteHost['post']>[2],
   );
 
   const inspectServersRoute = defineRoute(

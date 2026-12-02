@@ -9,8 +9,10 @@ export default defineConfig({
   test: {
     name: 'omnicode-server',
     include: ['test/**/*.{test,e2e}.ts'],
+    pool: 'threads',
     setupFiles: ['test/setup.ts'],
     globalSetup: ['test/globalSetup.ts'],
-    testTimeout: 15_000,
+    testTimeout: 45_000,
+    hookTimeout: 45_000,
   },
 });

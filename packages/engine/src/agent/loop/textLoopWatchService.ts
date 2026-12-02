@@ -3,7 +3,7 @@ import { ScopeActivation, registerScopedService } from '@hilbras/omnicode-base/d
 import { IAgentScopeContext } from '#/agent/scopeContext/scopeContext';
 import { LifecycleScope } from '#/app/scopes';
 import { IEventBus } from '#/app/event/eventBus';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { isReadOnlyToolName } from '#/tool/read-only-command';
 import { ToolCallStarted, ToolResultEvent } from '#/agent/toolExecutor/toolExecutorEvents';
 

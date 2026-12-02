@@ -9,7 +9,7 @@ import { IHostFileSystem } from '#/os/interface/hostFileSystem';
 import { EXEC_POLICY_SECTION, type ExecPolicyConfig } from './configSection';
 import { loadExecPolicy, type ExecRuleExample, type ExecRuleSpec } from './execPolicy';
 import { resolveExecPolicyPath } from './execPolicyLoader';
-import type { SuggestedAllowRule } from './ruleSuggestion';
+import { isRestrictedAllowRoot, type SuggestedAllowRule } from './ruleSuggestion';
 
 export type ExecPolicyWriteResult =
   | { readonly ok: true; readonly path: string; readonly added: boolean }
@@ -65,9 +65,16 @@ export class ExecPolicyWriterService implements IExecPolicyWriterService {
     }
     // The suggestion is display-sourced data; trust it only as a narrowing of
     // the approved command. Anything that is not a strict prefix of the
-    // canonical tokens is ignored and the exact command is persisted instead.
+    // canonical tokens is ignored, and so is a prefix whose root is restricted
+    // (shells, wrappers, destructive/signal/power commands) even if a stale
+    // suggestion still carries one: an "always" approval must never persist a
+    // wildcard under those roots. Both cases save the exact command instead.
     const rule =
-      suggested !== undefined && isPrefixOf(suggested.prefix, tokens) ? suggested.prefix : tokens;
+      suggested !== undefined &&
+      isPrefixOf(suggested.prefix, tokens) &&
+      !isRestrictedAllowRoot(suggested.prefix[0]!)
+        ? suggested.prefix
+        : tokens;
     const configured = this.config.get<ExecPolicyConfig | undefined>(EXEC_POLICY_SECTION);
     if (configured === undefined || configured.path.length === 0) {
       return { ok: false, reason: 'no exec policy path is configured ([execPolicy] path)' };

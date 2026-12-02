@@ -12,6 +12,7 @@ import {
 import { parseWorkflowScript } from '@hilbras/omnicode-engine/agents/runtime/workflow/script';
 import { READ_ONLY_TOOL_NAMES } from '@hilbras/omnicode-engine/tool/read-only-command';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
+import { escapeRuleSubjectLiteral, literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
 import type {
   ExecutableToolContext,
   ExecutableToolResult,
@@ -54,13 +55,15 @@ export class WorkflowTool implements IWorkflowTool {
   constructor(@IAgentToolExecutorService private readonly tools: IAgentToolExecutorService) {}
 
   resolveExecution(args: WorkflowInput): ToolExecution {
+    const ruleSubject = args.id;
     return {
       description: `Running workflow "${args.label ?? args.id}"`,
       display: {
         kind: 'generic',
         summary: `Workflow: ${args.label ?? args.id} (${String(args.steps.length)} steps)`,
       },
-      approvalRule: `Workflow(${args.id})`,
+      approvalRule: literalRulePattern(this.name, ruleSubject),
+      matchesRule: (ruleArgs) => ruleArgs === escapeRuleSubjectLiteral(ruleSubject),
       execute: (context) => this.run(args, context),
     };
   }

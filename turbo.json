@@ -11,6 +11,16 @@
     },
     "lint": {},
     "typecheck": {},
-    "test": {}
+    "test": {
+      "env": [
+        "OMNICODE_E2E",
+        "OMNICODE_E2E_REAL",
+        "OMNICODE_E2E_MODEL",
+        "OMNICODE_E2E_PROMPT",
+        "OMNICODE_E2E_WORKDIR",
+        "OMNICODE_CASSETTE_RECORD",
+        "OMNICODE_MCP_CONFORMANCE"
+      ]
+    }
   }
 }

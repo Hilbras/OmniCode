@@ -30,7 +30,7 @@ export default {
   expandPlan: '放大',
   collapsePlan: '还原',
   browserDetails: '操作参数',
-  allowOp: '允许 Kimi Code {verb} {name}',
+  allowOp: '允许 OmniCode {verb} {name}',
   opVerb: {
     read: '读取',
     grep: '搜索',

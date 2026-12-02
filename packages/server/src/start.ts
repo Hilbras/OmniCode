@@ -481,6 +481,7 @@ export async function startServer(opts: ServerStartOptions): Promise<RunningServ
     logger,
     terminalsEnabled: enableTerminals,
     terminalPolicy,
+    transcriptService,
   });
   const wssDebug = debugEndpoints ? registerWsDebug() : undefined;
 

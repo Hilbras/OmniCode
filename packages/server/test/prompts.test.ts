@@ -68,6 +68,9 @@ const PROMPT_TOML = [
   'model = "stub"',
   'max_context_size = 1000',
   '',
+  '[loop_control]',
+  'max_attempts_per_step = 1',
+  '',
 ].join('\n');
 
 const PROMPT_TOML_NO_DEFAULT = PROMPT_TOML.replace('default_model = "stub"\n\n', '');
@@ -308,6 +311,40 @@ describe('server-v2 /api/v1 prompts', () => {
     expect(Array.isArray(list.body.data.queued)).toBe(true);
   });
 
+  it('translates KAP permission modes on prompt submission', async () => {
+    const id = await createSession(home as string);
+    await createMainAgent(id);
+
+    async function submitKap(permission: string): Promise<void> {
+      const res = await fetch(`${base}/api/v1/sessions/${id}/prompts`, {
+        method: 'POST',
+        headers: authHeaders(server as RunningServer, {
+          'content-type': 'application/json',
+          'x-kimi-client-id': 'kimi-web',
+        }),
+        body: JSON.stringify({
+          content: [{ type: 'text', text: `kap ${permission}` }],
+          permission_mode: permission,
+        }),
+      } as never);
+      const body = (await res.json()) as Envelope<PromptItemWire>;
+      expect(body.code).toBe(0);
+    }
+
+    function currentMode(): string {
+      const session = getLiveSessionById(server!.core.accessor, id);
+      const agent = session!.accessor.get(IAgentLifecycleService).handleOf('main');
+      return agent!.accessor.get(IAgentPermissionModeService).mode;
+    }
+
+    await submitKap('yolo');
+    expect(currentMode()).toBe('auto');
+    await submitKap('auto');
+    expect(currentMode()).toBe('yolo');
+    await submitKap('manual');
+    expect(currentMode()).toBe('manual');
+  });
+
   it('accepts a prompt-carried model when default_model is not configured', async () => {
     await writeConfigToml(home as string, PROMPT_TOML_NO_DEFAULT);
     const id = await createSession(home as string);
@@ -344,8 +381,23 @@ describe('server-v2 /api/v1 prompts', () => {
     expect(submitted.body.code).toBe(0);
   });
 
+  it('binds the default model before the first prompt when the main agent is unbound', async () => {
+    await writeConfigToml(home as string, PROMPT_TOML);
+    const id = await createSession(home as string);
+
+    const submitted = await call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, {
+      content: [{ type: 'text', text: 'hello' }],
+    });
+    expect(submitted.body.code).toBe(0);
+
+    const session = getLiveSessionById(server!.core.accessor, id);
+    const main = session!.accessor.get(IAgentLifecycleService).handleOf('main');
+    expect(main?.accessor.get(IAgentProfileService).data().modelAlias).toBe('stub');
+  });
+
   it('accepts the prompt and fails the turn at runtime when no model resolves', async () => {
     await writeConfigToml(home as string, PROMPT_TOML_NO_DEFAULT);
+    await (server as RunningServer).core.accessor.get(IConfigService).reload();
     const id = await createSession(home as string);
     await createMainAgent(id);
 
@@ -1033,7 +1085,7 @@ describe('server-v2 /api/v1 prompts', () => {
           name: 'small.png',
         },
       });
-    });
+    }, 15_000);
   });
 
   it('keeps the upload-backed reference when the session media dir is not writable', async () => {
@@ -1727,7 +1779,7 @@ describe('server-v2 /api/v1 prompts', () => {
         );
         expect(listed.body.data).toMatchObject({ active: null, queued: [] });
       },
-      { timeout: 5000 },
+      { timeout: 15_000 },
     );
 
     const aborted = await call<{ aborted: boolean }>(

@@ -47,8 +47,14 @@ const SECRET_KEY_SUFFIXES: readonly string[] = [
   'cookie',
 ];
 
+const PEM_PRIVATE_KEY_PATTERN =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/g;
+
+const URL_USERINFO_PATTERN =
+  /\b([a-z][a-z0-9+.-]*:\/\/)(?:[^/\s:@?#]+(?::[^/\s@?#]*)?|:[^/\s@?#]+)@/gi;
+
 const ASSIGNED_SECRET_PATTERNS: readonly RegExp[] = [
-  /\b(authorization\s*[:=]\s*bearer\s+)[^\s"'`]+/gi,
+  /\b((?:proxy-?)?authorization\s*[:=]\s*[A-Za-z][A-Za-z0-9._~+/-]*\s+)[^\s"'`]+/gi,
   /\b((?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|token|password|secret|client[_-]?secret)\s*[:=]\s*)[^\s"'`]+/gi,
   /\b(cookie\s*[:=]\s*)[^\r\n]+/gi,
 ];
@@ -79,7 +85,8 @@ function maskSecretValue(value: string): string {
 }
 
 export function redactSecretString(value: string): string {
-  let out = value;
+  let out = value.replace(PEM_PRIVATE_KEY_PATTERN, REDACTED);
+  out = out.replace(URL_USERINFO_PATTERN, `$1${REDACTED}@`);
   for (const pattern of ASSIGNED_SECRET_PATTERNS) {
     out = out.replace(pattern, `$1${REDACTED}`);
   }

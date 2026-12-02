@@ -32,31 +32,34 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
   height: 20px;
   flex: none;
   padding: 0;
-  border: 0.5px solid var(--color-line-strong);
+  border: var(--p-hairline) solid var(--color-line-strong);
   border-radius: var(--radius-full);
   background: var(--color-line-strong);
   cursor: pointer;
-  transition: background var(--duration-base) var(--ease-out);
+  transition: background var(--duration-slow) var(--ease-in-out);
 }
 .ui-switch.is-on { background: var(--color-accent); }
 .ui-switch:disabled { opacity: 0.5; cursor: not-allowed; }
 .ui-switch:focus-visible { outline: none; box-shadow: var(--p-focus-ring); }
 .ui-switch__thumb {
   position: absolute;
-  top: 1.5px;
+  top: 50%;
   left: 1.5px;
-  width: 16px;
-  height: 16px;
+  width: var(--space-4);
+  height: var(--space-4);
   border-radius: var(--radius-full);
   background: var(--color-text-on-accent);
   box-shadow: var(--shadow-xs);
-  transform-origin: left center;
-  transition: transform var(--duration-base) var(--ease-out);
+  transform: translateY(-50%);
+  transition: left var(--duration-slow) var(--ease-in-out), width var(--duration-slow) var(--ease-in-out);
 }
-.ui-switch:not(:disabled):hover .ui-switch__thumb { transform: scaleX(1.125); }
+.ui-switch:not(:disabled):hover .ui-switch__thumb {
+  width: calc(var(--space-4) * 1.125);
+}
 .ui-switch.is-on .ui-switch__thumb {
-  transform: translateX(16px);
-  transform-origin: right center;
+  left: calc(100% - var(--space-4) - 1.5px);
 }
-.ui-switch.is-on:not(:disabled):hover .ui-switch__thumb { transform: translateX(16px) scaleX(1.125); }
+.ui-switch.is-on:not(:disabled):hover .ui-switch__thumb {
+  left: calc(100% - var(--space-4) * 1.125 - 1.5px);
+}
 </style>

@@ -26,6 +26,8 @@ import { registerDebugRoutes } from '../transport/registerDebugRoutes';
 import { registerMetaRoute } from './meta';
 import { registerModelCatalogRoutes } from './modelCatalog';
 import { registerOAuthRoutes } from './oauth';
+import { registerKapClientConfigRoutes } from './kapClientConfigs';
+import { registerKapInteractionRoutes } from './kapInteractions';
 import { registerPluginsRoutes } from './plugins';
 import { registerPromptsRoutes } from './prompts';
 import { registerQuestionsRoutes } from './questions';
@@ -87,6 +89,7 @@ export async function registerApiV1Routes(
   await app.register(
     async (apiV1) => {
       registerHealthRoute(apiV1);
+      registerHostsRoute(apiV1);
 
       if (opts.debugEndpoints === true) {
         registerDebugRoutes(apiV1 as unknown as Parameters<typeof registerDebugRoutes>[0], core);
@@ -114,6 +117,13 @@ export async function registerApiV1Routes(
       });
 
       registerAuthRoute(apiV1 as unknown as Parameters<typeof registerAuthRoute>[0], core);
+      registerKapInteractionRoutes(
+        apiV1 as unknown as Parameters<typeof registerKapInteractionRoutes>[0],
+        core,
+      );
+      registerKapClientConfigRoutes(
+        apiV1 as unknown as Parameters<typeof registerKapClientConfigRoutes>[0],
+      );
       registerOAuthRoutes(apiV1 as unknown as Parameters<typeof registerOAuthRoutes>[0], core);
       registerConfigRoutes(apiV1 as unknown as Parameters<typeof registerConfigRoutes>[0], core);
       registerModelCatalogRoutes(
@@ -212,6 +222,32 @@ export async function registerApiV1Routes(
       }
     },
     { prefix: '/api/v1' },
+  );
+}
+
+function registerHostsRoute(apiV1: ApiV1RouteHost): void {
+  apiV1.get(
+    '/hosts',
+    {
+      schema: {
+        description: 'List remote hosts (this daemon is local-only)',
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              code: { type: 'number' },
+              msg: { type: 'string' },
+              data: {
+                type: 'object',
+                properties: { hosts: { type: 'array', items: { type: 'object' } } },
+              },
+              request_id: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    async (req, reply) => reply.send(okEnvelope({ hosts: [] }, req.id)),
   );
 }
 

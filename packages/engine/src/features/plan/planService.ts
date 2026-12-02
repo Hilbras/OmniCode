@@ -23,7 +23,7 @@ import { IEventBus } from '#/app/event/eventBus';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
 import { Error2, ErrorCodes } from '#/errors';
 import { PlanModeInjection } from '#/features/plan/injection/planModeInjection';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { IHostFileSystem } from '#/os/interface/hostFileSystem';
 import { IBlobStore } from '#/persistence/interface/blobStore';
 import { ISessionContext } from '#/session/sessionContext/sessionContext';
@@ -97,8 +97,23 @@ export class AgentPlanService extends Service implements IAgentPlanService {
       return;
     }
 
+    const writeAccesses = fileWriteAccesses(event);
+
     if (toolName === 'Write' || toolName === 'Edit') {
-      if (writesOnlyPlanFile(event, plan.path)) {
+      if (writesOnlyPlanFile(writeAccesses, plan.path)) {
+        event.allow();
+        return;
+      }
+      event.veto(
+        denyToolExecution(
+          this.toolApproval.formatDenyMessage(planModeWriteDeniedMessage(plan.path)),
+        ),
+      );
+      return;
+    }
+
+    if (writeAccesses.length > 0) {
+      if (writesOnlyPlanFile(writeAccesses, plan.path)) {
         event.allow();
         return;
       }
@@ -126,6 +141,17 @@ export class AgentPlanService extends Service implements IAgentPlanService {
         denyToolExecution(
           this.toolApproval.formatDenyMessage(
             `${toolName} is not available in plan mode because it would mutate scheduled work that runs after plan exit. Call ExitPlanMode first.`,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (toolName === 'WorktreeCreate' || toolName === 'WorktreeRemove') {
+      event.veto(
+        denyToolExecution(
+          this.toolApproval.formatDenyMessage(
+            `${toolName} is not available in plan mode because it would mutate the workspace. Call ExitPlanMode to exit plan mode before changing worktrees.`,
           ),
         ),
       );
@@ -250,14 +276,19 @@ function isMissingFileError(error: unknown): boolean {
   return code === 'ENOENT';
 }
 
-function writesOnlyPlanFile(
+function fileWriteAccesses(
   context: ResolvedToolExecutionHookContext,
-  planFilePath: string,
-): boolean {
-  const writeAccesses = (context.execution.accesses ?? []).filter(
+): readonly ToolFileAccess[] {
+  return (context.execution.accesses ?? []).filter(
     (access): access is ToolFileAccess =>
       access.kind === 'file' && (access.operation === 'write' || access.operation === 'readwrite'),
   );
+}
+
+function writesOnlyPlanFile(
+  writeAccesses: readonly ToolFileAccess[],
+  planFilePath: string,
+): boolean {
   if (writeAccesses.length === 0) return false;
   return writeAccesses.every((access) => access.path === planFilePath);
 }

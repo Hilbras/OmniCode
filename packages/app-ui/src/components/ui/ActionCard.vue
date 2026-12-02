@@ -71,9 +71,6 @@ defineEmits<{ select: [] }>();
   gap: var(--space-1);
 }
 .ui-action-card__title {
-  /* Block, not flex: on narrow screens a long title wraps as continuous
-     text and the badge follows the last character instead of floating at
-     the first line's right edge. */
   display: block;
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);

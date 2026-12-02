@@ -178,11 +178,7 @@ defineExpose({ el: computed(() => menuRef.value?.el), isComposingKeyEvent });
 </template>
 
 <style scoped>
-/* Cell size drives every picker metric (matches the IconButton-sm footprint):
-   8-column grid + derived input height, scroll height and panel width. */
 .emoji-picker { --ep-cell: 26px; }
-/* Bare list-style search row (the sidebar Search vocabulary): icon + input,
-   no border; the row shows a sunken wash on hover / focus-within. */
 .ep-search {
   display: flex;
   align-items: center;
@@ -206,7 +202,6 @@ defineExpose({ el: computed(() => menuRef.value?.el), isComposingKeyEvent });
 }
 .ep-input::placeholder { color: var(--color-text-faint); }
 .ep-scroll { max-height: calc(var(--ep-cell) * 10 + var(--space-1)); overflow-y: auto; padding: 0 var(--space-1); }
-/* Section labels — the .side-section-label recipe (xs / 600 / uppercase / faint). */
 .ep-label {
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);

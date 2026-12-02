@@ -162,6 +162,37 @@ describe('server-v2 /api/v1/connectors', () => {
     expect(telegramStatusResponseSchema.parse(body.data).telegram.state).toBe('not-configured');
   });
 
+  it('stops the telegram connector on a clean home', async () => {
+    const res = await fetch(`${base}/api/v1/connectors/telegram/stop`, {
+      method: 'POST',
+      headers: authHeaders(server as RunningServer, { 'content-type': 'application/json' }),
+      body: JSON.stringify({}),
+    } as never);
+    const body = (await res.json()) as Envelope<unknown>;
+
+    expect(body.code).toBe(0);
+    const telegram = telegramStatusResponseSchema.parse(body.data).telegram;
+    expect(telegram.running).toBe(false);
+  });
+
+  it('reports a missing bot token when starting or pairing', async () => {
+    const post = async (path: string): Promise<Envelope<unknown>> => {
+      const res = await fetch(`${base}/api/v1/connectors/telegram${path}`, {
+        method: 'POST',
+        headers: authHeaders(server as RunningServer, { 'content-type': 'application/json' }),
+        body: JSON.stringify({}),
+      } as never);
+      return (await res.json()) as Envelope<unknown>;
+    };
+
+    const start = await post('/start');
+    expect(start.code).toBe(ErrorCode.VALIDATION_FAILED);
+    expect(start.msg).toContain('token');
+    const pairing = await post('/pairing');
+    expect(pairing.code).toBe(ErrorCode.VALIDATION_FAILED);
+    expect(pairing.msg).toContain('token');
+  });
+
   it('stores webhook mode, its URL, and its secret', async () => {
     const body = await saveTelegram({
       botToken: BOT_TOKEN,

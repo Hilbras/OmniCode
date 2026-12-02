@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 
@@ -430,6 +432,62 @@ describe('server-v2 /api/v1 fs routes', () => {
     expect(body.code).toBe(ErrorCode.FS_GIT_UNAVAILABLE);
   });
 
+  it('fs:git_status:batch reports per-root results and 40908 for non-git roots', async () => {
+    const id = await createSession();
+    const batch = await postFs<{
+      results: Record<string, { branch: string }>;
+      errors: Record<string, { code: number; msg: string }>;
+    }>(id, 'git_status:batch', { roots: [work as string] });
+    expect(batch.code).toBe(0);
+    expect(batch.data.results[work as string]).toBeUndefined();
+    expect(batch.data.errors[work as string]?.code).toBe(ErrorCode.FS_GIT_UNAVAILABLE);
+  });
+
+  it('fs:git_status:batch returns the status of a git work tree', async () => {
+    await promisify(execFile)('git', ['init', '-q'], { cwd: work });
+    await writeFile(join(work!, 'a.txt'), 'hello');
+    await promisify(execFile)('git', ['add', 'a.txt'], { cwd: work });
+    await promisify(execFile)(
+      'git',
+      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init'],
+      { cwd: work },
+    );
+    const id = await createSession();
+    const batch = await postFs<{
+      results: Record<string, { branch: string }>;
+      errors: Record<string, { code: number; msg: string }>;
+    }>(id, 'git_status:batch', { roots: [work as string] });
+    expect(batch.code).toBe(0);
+    expect(batch.data.errors).toEqual({});
+    expect(typeof batch.data.results[work as string]?.branch).toBe('string');
+  });
+
+  it('fs:git_status:batch refuses roots outside the workspace', async () => {
+    const id = await createSession();
+    const outside = await mkdtemp(join(tmpdir(), 'omnicode-server-v2-fs-outside-'));
+    try {
+      const batch = await postFs<{
+        results: Record<string, unknown>;
+        errors: Record<string, { code: number; msg: string }>;
+      }>(id, 'git_status:batch', { roots: [outside] });
+      expect(batch.code).toBe(0);
+      expect(batch.data.results[outside]).toBeUndefined();
+      expect(batch.data.errors[outside]?.code).toBe(ErrorCode.FS_GIT_UNAVAILABLE);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('fs:pull_request:batch answers a null PR per root for non-git trees', async () => {
+    const id = await createSession();
+    const batch = await postFs<{
+      results: Record<string, unknown>;
+      errors: Record<string, { code: number; msg: string }>;
+    }>(id, 'pull_request:batch', { roots: [work as string] });
+    expect(batch.code).toBe(0);
+    expect(batch.data.errors[work as string]?.code).toBe(ErrorCode.FS_GIT_UNAVAILABLE);
+  });
+
   it('rejects an unknown action with VALIDATION_FAILED', async () => {
     const id = await createSession();
     const body = await postFs<null>(id, 'bogus', {});
@@ -557,6 +615,30 @@ describe('server-v2 /api/v1 fs routes', () => {
   it('workspace fs:search rejects a missing workspace field with VALIDATION_FAILED', async () => {
     const body = await postWorkspaceSearch<null>({ query: 'x' });
     expect(body.code).toBe(ErrorCode.VALIDATION_FAILED);
+  });
+
+  async function postWorkspaceList<T>(body: unknown): Promise<Envelope<T>> {
+    const res = await fetch(`${base}/api/v1/workspace/fs:list`, {
+      method: 'POST',
+      headers: authHeaders(server as RunningServer, { 'content-type': 'application/json' }),
+      body: JSON.stringify({ runtime_id: 'local', ...(body as object) }),
+    } as never);
+    return (await res.json()) as Envelope<T>;
+  }
+
+  it('workspace fs:list returns entries for an absolute root', async () => {
+    await writeFile(join(work!, 'iota.ts'), '');
+    const body = await postWorkspaceList<{ items: FsEntryWire[]; truncated: boolean }>({
+      workspace: work,
+    });
+    expect(body.code).toBe(0);
+    expect(body.data.items.map((i) => i.name)).toContain('iota.ts');
+    expect(body.data.truncated).toBe(false);
+  });
+
+  it('workspace fs:list maps an unknown ref to WORKSPACE_NOT_FOUND', async () => {
+    const body = await postWorkspaceList<null>({ workspace: 'does-not-exist' });
+    expect(body.code).toBe(ErrorCode.WORKSPACE_NOT_FOUND);
   });
 
   interface SuggestItemWire {

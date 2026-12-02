@@ -1,4 +1,5 @@
 import type { PermissionRule } from './permissionRules';
+import { isWriteToolName } from './ruleAliasClosure';
 
 /**
  * In-band permission escalation planner (WS4.3).
@@ -49,7 +50,12 @@ function weakensDeny(rule: PermissionRule, existing: readonly PermissionRule[]):
   const tool = ruleToolName(rule.pattern);
   return existing.some((candidate) => {
     if (candidate.decision !== 'deny') return false;
-    return candidate.pattern === rule.pattern || ruleToolName(candidate.pattern) === tool;
+    const deniedTool = ruleToolName(candidate.pattern);
+    return (
+      candidate.pattern === rule.pattern ||
+      deniedTool === tool ||
+      (isWriteToolName(deniedTool) && isWriteToolName(tool))
+    );
   });
 }
 

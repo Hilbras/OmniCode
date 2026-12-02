@@ -72,6 +72,85 @@ describe('suggestAllowRule', () => {
     expect(suggestAllowRule(command)).toEqual({ prefix, display });
   });
 
+  it.each([
+    ['git -C /repo log', ['git', 'log'], 'git log *'],
+    ['git -C/repo log', ['git', 'log'], 'git log *'],
+    ['git -c core.pager=cat log -5', ['git', 'log'], 'git log *'],
+    ['git --git-dir /repo/.git status', ['git', 'status'], 'git status *'],
+    ['git --git-dir=/repo/.git log', ['git', 'log'], 'git log *'],
+    ['npm --registry https://evil install x', ['npm', 'install'], 'npm install *'],
+    ['npm --registry=https://evil install x', ['npm', 'install'], 'npm install *'],
+    ['npm --prefix ./pkg test', ['npm', 'test'], 'npm test *'],
+    ['pnpm -C /repo test -- --runInBand', ['pnpm', 'test'], 'pnpm test *'],
+    ['pnpm --filter @scope/pkg build', ['pnpm', 'build'], 'pnpm build *'],
+    ['yarn --cwd pkg test', ['yarn', 'test'], 'yarn test *'],
+    ['docker -H tcp://host ps', ['docker', 'ps'], 'docker ps *'],
+    ['docker --context remote compose up -d', ['docker', 'compose', 'up'], 'docker compose up *'],
+    ['cargo --manifest-path Cargo.toml build', ['cargo', 'build'], 'cargo build *'],
+    ['kubectl --kubeconfig /tmp/k get pods', ['kubectl', 'get'], 'kubectl get *'],
+    ['kubectl -n prod get pods', ['kubectl', 'get'], 'kubectl get *'],
+    ['gh --repo owner/repo pr view 1', ['gh', 'pr'], 'gh pr *'],
+    ['go -C tools build ./...', ['go', 'build'], 'go build *'],
+    ['pip --index-url https://pypi.example install x', ['pip', 'install'], 'pip install *'],
+    ['uv --directory proj run pytest', ['uv', 'run'], 'uv run *'],
+  ])('skips a value-taking option before the subcommand: %s', (command, prefix, display) => {
+    expect(suggestAllowRule(command)).toEqual({ prefix, display });
+  });
+
+  it.each([
+    'rm -rf build',
+    'RM -rf build',
+    'bash deploy.sh',
+    'dash deploy.sh',
+    'sh deploy.sh',
+    'zsh deploy.sh',
+    'cmd /c del notes.txt',
+    'powershell -File deploy.ps1',
+    'pwsh -File deploy.ps1',
+    'chmod 777 notes.txt',
+    'chown root:root notes.txt',
+    'dd if=/dev/zero of=disk.img',
+    'mount /dev/sda1 /mnt',
+    'umount /mnt',
+    'kill 1234',
+    'killall node',
+    'pkill -f node',
+    'shutdown -h now',
+    'reboot',
+    'halt',
+    'poweroff',
+    'sudo git status',
+    'doas git status',
+    'env FOO=bar npm test',
+    'command git status',
+    'exec ls',
+    'nohup sleep 10',
+    'builtin cd /tmp',
+    'nice -n 5 make',
+    'xargs rm',
+    'time make',
+    'watch ls',
+    'setsid sleep 1',
+    'stdbuf -oL make',
+  ])('yields no suggestion for a restricted root: %s', (command) => {
+    expect(suggestAllowRule(command)).toBeUndefined();
+  });
+
+  it('lets a shell wrapper unwrap to the inner command when that command is not restricted', () => {
+    expect(suggestAllowRule('/bin/bash -c "git status"')).toEqual({
+      prefix: ['git', 'status'],
+      display: 'git status',
+    });
+    expect(suggestAllowRule('bash -c "rm -rf build"')).toBeUndefined();
+  });
+
+  it('treats a prototype-key root as an unknown command instead of crashing', () => {
+    expect(suggestAllowRule('constructor build')).toEqual({
+      prefix: ['constructor'],
+      display: 'constructor *',
+    });
+  });
+
   it('unwraps shell wrappers like the canonicalizer does', () => {
     expect(suggestAllowRule('/bin/bash -lc "git log -5"')).toEqual({
       prefix: ['git', 'log'],

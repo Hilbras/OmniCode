@@ -19,8 +19,6 @@ defineProps<{
 </template>
 
 <style scoped>
-/* Smaller than body text (text-sm) so the notice reads as lightweight
-   in-transcript chrome rather than a full turn. */
 .activity-notice {
   display: inline-flex;
   align-items: center;

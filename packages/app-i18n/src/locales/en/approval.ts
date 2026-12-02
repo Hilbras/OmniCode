@@ -30,7 +30,7 @@ export default {
   expandPlan: 'Expand',
   collapsePlan: 'Collapse',
   browserDetails: 'Action parameters',
-  allowOp: 'Allow Kimi Code to {verb} {name}',
+  allowOp: 'Allow OmniCode to {verb} {name}',
   opVerb: {
     read: 'read',
     grep: 'search',

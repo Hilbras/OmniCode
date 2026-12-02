@@ -3,8 +3,11 @@
  *
  * A rule naming a tool must also cover the tools the model can switch to for
  * the same effect. Otherwise an `Edit` allow rule is trivially bypassed by
- * `Write`, or a `Bash` allow rule by the background monitor. Denies are never
- * widened: alias closure applies only to allow rules.
+ * `Write`, or a `Bash` allow rule by the background monitor.
+ *
+ * Allow rules use the full alias closure. Deny/ask matching uses only the write
+ * family: a write restriction cannot be switched to another write tool, while
+ * a deny for an unrelated family is not widened.
  */
 export const TOOL_ALIAS_FAMILIES: Readonly<Record<string, readonly string[]>> = {
   Edit: ['Edit', 'Write', 'ApplyPatch', 'NotebookEdit', 'RestoreFile'],
@@ -13,6 +16,12 @@ export const TOOL_ALIAS_FAMILIES: Readonly<Record<string, readonly string[]>> = 
   WebSearch: ['WebSearch', 'FetchURL'],
   Task: ['TaskList', 'TaskOutput', 'TaskStop', 'WaitFor'],
 };
+
+/** Whether `tool` is one of the interchangeable write tools. */
+export function isWriteToolName(tool: string | undefined): boolean {
+  if (tool === undefined) return false;
+  return TOOL_ALIAS_FAMILIES['Edit']?.includes(tool) ?? false;
+}
 
 export function ruleTool(pattern: string): string | undefined {
   return /^([A-Za-z_][\w.*-]*)/.exec(pattern.trim())?.[1];

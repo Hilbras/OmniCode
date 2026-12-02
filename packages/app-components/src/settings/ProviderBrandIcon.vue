@@ -77,7 +77,7 @@ const letter = computed(() => props.id.trim().charAt(0).toUpperCase() || '?');
 .pbi-md { width: 36px; height: 36px; border-radius: 10px; font-size: 20px; }
 .pbi-lg { width: 44px; height: 44px; border-radius: 12px; font-size: 26px; }
 
-.pbi-omnicode { background: #0b0b0e; }
+.pbi-kimi { background: #0b0b0e; }
 .pbi-zai { background: #111111; }
 .pbi-zhipu { background: #3859ff; }
 .pbi-deepseek { background: #4d6bfe; }

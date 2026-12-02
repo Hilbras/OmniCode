@@ -30,6 +30,10 @@ const props = defineProps<{
   media: ToolMedia;
   /** The clicked thumbnail <img> — the image preview's zoom origin. */
   originImg?: HTMLImageElement | null;
+  /** Sibling images for a gallery preview (desktop renderer parity). */
+  images?: ToolMedia[];
+  /** Index of `media` within `images`. */
+  index?: number;
 }>();
 const emit = defineEmits<{ close: [] }>();
 

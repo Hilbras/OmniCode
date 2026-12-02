@@ -109,19 +109,17 @@ const text = computed(() => props.text ?? '');
 </template>
 
 <style scoped>
-/* Right-aligned column capped like the user bubble: the label, the bubble and
-   the fire time all snap to its right edge. */
 .cn {
   margin: 0;
+  margin-inline-start: auto;
   align-self: flex-end;
+  width: fit-content;
   max-width: 78%;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
 }
 
-/* Provenance label above the bubble: small and faint so it reads as context
-   for the bubble, not as message content. */
 .cn-head {
   align-self: flex-end;
   display: flex;
@@ -141,9 +139,6 @@ const text = computed(() => props.text ?? '');
   color: var(--color-danger);
 }
 
-/* Mirrors the user bubble (.u-bub): neutral BubbleGray fill, uniform
-   radius, no border, no shadow. The prompt is shown in full and wraps across
-   lines (long tokens break) — no truncation. */
 .cn-bubble {
   box-sizing: border-box;
   max-width: 100%;
@@ -157,7 +152,6 @@ const text = computed(() => props.text ?? '');
   overflow-wrap: anywhere;
 }
 
-/* Fire time under the bubble — same spot as a real user message's meta row. */
 .cn-meta {
   margin-top: var(--space-1);
   padding: 0 var(--space-1);

@@ -7,7 +7,7 @@ import { MutableDisposable, type IDisposable } from '@hilbras/omnicode-base/di/l
 import { abortError } from '@hilbras/omnicode-base/utils/abort';
 import { isPlainRecord } from '@hilbras/omnicode-base/utils/canonical-args';
 import type { AgentContext } from '#/agent/agentContext/agentContext';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import {
   AgentActorService,
   type AgentActorContext,

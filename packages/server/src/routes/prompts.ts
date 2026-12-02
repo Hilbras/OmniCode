@@ -36,10 +36,12 @@ import {
   type Scope,
 } from '@hilbras/omnicode-core';
 import { isUserPromptSubmitHookPart } from '@hilbras/omnicode-engine/agent/contextMemory/hookParts';
+import { DEFAULT_AGENT_PROFILE_NAME } from '@hilbras/omnicode-engine/app/agentProfileCatalog/agentProfileCatalog';
 import {
   annotateBundledSkillParts,
   isSkillActivationPart,
 } from '@hilbras/omnicode-engine/human/agent/origin';
+import { RuntimeError } from '@hilbras/omnicode-engine/runtime/runtimeRegistry';
 import { z } from 'zod';
 
 import { errEnvelope, okEnvelope } from '../envelope';
@@ -67,6 +69,7 @@ import {
 import { projectPromptContentParts } from '../services/messages/messageProjection';
 import { ensureMainAgent, MAIN_AGENT_ID } from '../transport/mainAgent';
 import { type ActionTable, resolveActionTarget, runAction } from './action-dispatch';
+import { isKapClient, kapPermissionToOmnicode } from './kapPermissionDialect';
 
 interface PromptRouteHost {
   get(
@@ -81,7 +84,7 @@ interface PromptRouteHost {
     path: string,
     options: { preHandler: unknown[]; schema?: Record<string, unknown> },
     handler: (
-      req: { id: string; body: unknown; params: unknown },
+      req: { id: string; body: unknown; params: unknown; headers: Record<string, unknown> },
       reply: { send(payload: unknown): unknown },
     ) => Promise<void> | void,
   ): unknown;
@@ -289,7 +292,11 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope): void {
         if (req.body.thinking !== undefined && !thinkingConsumed)
           resolved.profile.setThinking(req.body.thinking);
         if (req.body.permission_mode !== undefined)
-          resolved.permissionMode.setMode(req.body.permission_mode);
+          resolved.permissionMode.setMode(
+            isKapClient(req.headers)
+              ? kapPermissionToOmnicode(req.body.permission_mode)
+              : req.body.permission_mode,
+          );
         if (req.body.disabled_tools !== undefined) {
           try {
             await resolved.toolPolicy.setSessionDisabledTools(req.body.disabled_tools);
@@ -298,6 +305,19 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope): void {
               throw new Error2(ErrorCodes.REQUEST_INVALID, error.message);
             }
             throw error;
+          }
+        }
+        if (resolved.profile.data().profileName === undefined) {
+          try {
+            await resolved.profile.bind({ profile: DEFAULT_AGENT_PROFILE_NAME });
+          } catch (error) {
+            if (error instanceof ProfileError) {
+              if (error.code !== 'model.not_configured') {
+                throw new Error2(ErrorCodes.REQUEST_INVALID, error.message);
+              }
+            } else if (!(error instanceof RuntimeError)) {
+              throw error;
+            }
           }
         }
         const parts = contentToCoreParts(resolvedContent);

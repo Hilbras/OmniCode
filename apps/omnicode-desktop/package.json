@@ -1,0 +1,46 @@
+{
+  "name": "@hilbras/omnicode-desktop",
+  "version": "1.6.11",
+  "private": true,
+  "description": "OmniCode desktop shell (Electron)",
+  "license": "MIT",
+  "author": "Hilbras",
+  "homepage": "https://github.com/Hilbras/OmniCode",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hilbras/OmniCode.git"
+  },
+  "type": "module",
+  "desktopName": "com.hilbras.omnicode",
+  "main": "out/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "pnpm build:renderer && pnpm build:main",
+    "build:renderer": "vite build --config vite.config.ts",
+    "build:main": "tsdown",
+    "start": "electron .",
+    "pack:dir": "pnpm build && electron-builder --config electron-builder.config.cjs --dir",
+    "dist": "pnpm build && electron-builder --config electron-builder.config.cjs --publish never",
+    "dist:publish": "pnpm build && electron-builder --config electron-builder.config.cjs --publish always",
+    "publish:update": "node scripts/publish-desktop-update.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@hilbras/omnicode-core": "workspace:^",
+    "@hilbras/omnicode-server": "workspace:^",
+    "@iconify-json/material-icon-theme": "latest",
+    "@iconify-json/ri": "1.2.10",
+    "@iconify-json/tabler": "^1.2.46",
+    "@types/node": "^22.20.5",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "tsdown": "^0.22.14",
+    "typescript": "6.0.2",
+    "vite": "^6.3.3",
+    "vitest": "4.1.4"
+  }
+}

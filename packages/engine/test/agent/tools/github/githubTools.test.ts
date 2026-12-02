@@ -381,8 +381,8 @@ describe('GitHub tool approval rules', () => {
     );
 
     expect(execution.approvalRule).toBe('GitHubListIssues');
-    expect(execution.matchesRule?.('github:octocat/*')).toBe(true);
-    expect(execution.matchesRule?.('github:other/*')).toBe(false);
+    expect(execution.matchesRule?.('github:octocat/*', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('github:other/*', 'allow')).toBe(false);
   });
 
   it('matches a fixed subject for the account tools', () => {
@@ -395,8 +395,8 @@ describe('GitHub tool approval rules', () => {
       new GitHubGetAuthenticatedUserTool(service, flags).resolveExecution({}),
     );
 
-    expect(repositories.matchesRule?.('github:repositories')).toBe(true);
-    expect(repositories.matchesRule?.('github:user')).toBe(false);
-    expect(user.matchesRule?.('github:user')).toBe(true);
+    expect(repositories.matchesRule?.('github:repositories', 'allow')).toBe(true);
+    expect(repositories.matchesRule?.('github:user', 'allow')).toBe(false);
+    expect(user.matchesRule?.('github:user', 'allow')).toBe(true);
   });
 });

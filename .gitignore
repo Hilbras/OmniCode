@@ -11,6 +11,8 @@ node_modules/
 .zcode/
 dist/
 dist-web/
+dist-app/
+desktop-dist/
 # Intermediate from `VIS_SINGLEFILE=1 vite build` inside the vis web app. The CLI's
 # `prebuild` (apps/omnicode-cli/scripts/build-vis-asset.mjs) regenerates it on every
 # build and reads it immediately, so the checked-in copy added nothing but drift:

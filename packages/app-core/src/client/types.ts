@@ -168,6 +168,10 @@ export interface OpenMediaRequest {
   /** The clicked thumbnail <img> — the image preview's zoom origin (and byte
    *  source) for PhotoSwipe; null for videos or when no thumbnail resolved. */
   originImg?: HTMLImageElement | null;
+  /** Sibling images for a gallery preview (desktop renderer parity). */
+  images?: ToolMedia[];
+  /** Index of `media` within `images`. */
+  imageIndex?: number;
 }
 
 export type AgentPhase = 'queued' | 'working' | 'suspended' | 'completed' | 'failed' | 'cancelled';
@@ -228,7 +232,7 @@ export type ApprovalBlock =
   | { kind: 'diff'; path: string; diff: DiffViewLine[] }
   | { kind: 'shell'; command: string; cwd?: string; danger?: string }
   | { kind: 'file'; path: string; content: string; language?: string }
-  | { kind: 'fileop'; op: string; path: string; detail?: string }
+  | { kind: 'fileop'; op: string; path: string; detail?: string; tool?: string }
   | { kind: 'url'; method?: string; url: string }
   | { kind: 'search'; query: string; scope?: string }
   | { kind: 'invocation'; kind2: string; name: string; description?: string }
@@ -239,6 +243,9 @@ export type ApprovalBlock =
       path?: string;
       options?: { label: string; description?: string }[];
     }
+  /** A desktop-browser tool approval (`mcp__desktop_browser__run`): the raw
+      operation input is rendered by lib/browserToolPresentation. */
+  | { kind: 'browser'; input: Record<string, unknown> }
   | { kind: 'generic'; summary: string };
 
 export type TurnRole = 'user' | 'assistant' | 'compaction' | 'cron' | 'goal';
@@ -246,6 +253,8 @@ export type TurnRole = 'user' | 'assistant' | 'compaction' | 'cron' | 'goal';
 export interface FilePreviewRequest {
   path: string;
   line?: number;
+  /** Optional URL suffix (e.g. `?raw=1`) appended when the file is fetched. */
+  urlSuffix?: string;
   /** Inline content: when present the preview renders it directly without a
    *  daemon read — used for files the daemon can't serve (e.g. plan files
    *  living outside the workspace root). */
@@ -525,6 +534,9 @@ export interface QueuedPromptView {
   /** The pre-rewrite draft for edit-reload (selection quote pills revive
       from their link form); falls back to `text` when absent. */
   editText?: string;
+  /** The composer document captured at enqueue — restores the exact rich
+      draft (quote anchors, pills) when the queue entry is reloaded. */
+  snapshot?: unknown;
 }
 
 /** Horizontal alignment of the conversation reading column within the pane. */

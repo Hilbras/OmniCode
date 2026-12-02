@@ -1,0 +1,27 @@
+export default {
+  continue: 'Continue',
+  back: 'Back',
+  skip: 'Skip',
+  welcome: {
+    title: 'Welcome to OmniCode',
+    subtitle: 'The AI coding workbench for professional developers',
+    languageLabel: 'Language',
+    themeLabel: 'Appearance',
+  },
+  login: {
+    title: 'Configure Model',
+    subtitle: 'Choose the model service that powers OmniCode. You can change it later in Settings',
+    kimiTitle: 'Sign in with OmniCode',
+    kimiHint: 'Ready out of the box with OmniCode membership benefits',
+    kimiCnTitle: 'OmniCode',
+    kimiCnHint: 'Sign in with your OmniCode account',
+    kimiOverseasTitle: 'OmniCode',
+    kimiOverseasHint: 'Sign in with your OmniCode account',
+    customProviderTitle: 'Add a custom provider',
+    customProviderHint: 'Bring your own API key for OpenAI-compatible and other services',
+    loggedInTitle: 'Logged in with OmniCode',
+    loggedInHint: 'Your model service is ready to use',
+    finish: 'Finish',
+    skip: 'Skip for now',
+  },
+} as const;

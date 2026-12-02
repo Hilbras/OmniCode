@@ -6,7 +6,7 @@ import type { HostFileStat, IHostFileSystem } from '#/os/interface/hostFileSyste
 import { AgentFileReadCacheService } from '#/agent/fileReadCache/fileReadCacheService';
 
 function compose() {
-  let stat: HostFileStat = { isFile: true, isDirectory: false, size: 10, mtimeMs: 1 };
+  let stat: HostFileStat | null = { isFile: true, isDirectory: false, size: 10, mtimeMs: 1 };
   let before: ((event: unknown) => void) | undefined;
   const executor = {
     onBeforeExecuteTool: (handler: (event: unknown) => void) => {
@@ -16,7 +16,10 @@ function compose() {
     hooks: { onDidExecuteTool: { register: () => ({ dispose: () => undefined }) } },
   } as unknown as IAgentToolExecutorService;
   const fs = {
-    stat: async () => stat,
+    stat: async () => {
+      if (stat === null) throw new Error('ENOENT');
+      return stat;
+    },
   } as unknown as IHostFileSystem;
   const cache = new AgentFileReadCacheService(fs, executor);
   return {
@@ -24,6 +27,9 @@ function compose() {
     before: () => before,
     setStat: (next: HostFileStat) => {
       stat = next;
+    },
+    setMissing: () => {
+      stat = null;
     },
   };
 }
@@ -42,9 +48,16 @@ describe('AgentFileReadCacheService', () => {
     expect(await cache.verify('/workspace/a.ts')).toContain('FILE_CHANGED_SINCE_READ');
   });
 
-  it('allows a write when the file was never read', async () => {
+  it('refuses a write to an existing file that was never read', async () => {
     const { cache } = compose();
-    expect(await cache.verify('/workspace/new.ts')).toBeUndefined();
+    expect(await cache.verify('/workspace/existing.ts', true)).toContain('FILE_NOT_READ');
+    expect(await cache.verify('/workspace/existing.ts', false)).toBeUndefined();
+  });
+
+  it('allows a write when the target does not exist', async () => {
+    const { cache, setMissing } = compose();
+    setMissing();
+    expect(await cache.verify('/workspace/new.ts', true)).toBeUndefined();
   });
 
   it('refuses a write after the read result was evicted from context', async () => {
@@ -69,6 +82,7 @@ describe('AgentFileReadCacheService', () => {
 
     const pending: (() => Promise<unknown>)[] = [];
     before()?.({
+      toolCall: { name: 'Write' },
       execution: { accesses: [{ kind: 'file', operation: 'write', path: '/workspace/a.ts' }] },
       waitUntil: (factory: () => Promise<unknown>) => pending.push(factory),
     });
@@ -83,10 +97,39 @@ describe('AgentFileReadCacheService', () => {
 
     const pending: (() => Promise<unknown>)[] = [];
     before()?.({
+      toolCall: { name: 'Write' },
       execution: { accesses: [{ kind: 'file', operation: 'write', path: '/workspace/a.ts' }] },
       waitUntil: (factory: () => Promise<unknown>) => pending.push(factory),
     });
     const decision = (await pending[0]?.()) as { veto?: { isError?: boolean } } | undefined;
     expect(decision?.veto?.isError).toBe(true);
+  });
+
+  it('vetoes an unread write from the Write tool through the hook', async () => {
+    const { cache, before } = compose();
+
+    const pending: (() => Promise<unknown>)[] = [];
+    before()?.({
+      toolCall: { name: 'Write' },
+      execution: { accesses: [{ kind: 'file', operation: 'write', path: '/workspace/a.ts' }] },
+      waitUntil: (factory: () => Promise<unknown>) => pending.push(factory),
+    });
+    const decision = (await pending[0]?.()) as { veto?: { output?: string } } | undefined;
+    expect(decision?.veto?.output).toContain('FILE_NOT_READ');
+  });
+
+  it('keeps the stale veto for an ApplyPatch write through the hook', async () => {
+    const { cache, before, setStat } = compose();
+    await cache.record('/workspace/a.ts');
+    setStat({ isFile: true, isDirectory: false, size: 13, mtimeMs: 4 });
+
+    const pending: (() => Promise<unknown>)[] = [];
+    before()?.({
+      toolCall: { name: 'ApplyPatch' },
+      execution: { accesses: [{ kind: 'file', operation: 'write', path: '/workspace/a.ts' }] },
+      waitUntil: (factory: () => Promise<unknown>) => pending.push(factory),
+    });
+    const decision = (await pending[0]?.()) as { veto?: { output?: string } } | undefined;
+    expect(decision?.veto?.output).toContain('FILE_CHANGED_SINCE_READ');
   });
 });

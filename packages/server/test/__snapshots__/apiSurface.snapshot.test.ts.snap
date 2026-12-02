@@ -38,7 +38,15 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     ],
     [
       "DELETE",
+      "/api/v2/agents/{name}",
+    ],
+    [
+      "DELETE",
       "/api/v2/mcp/servers/{name}",
+    ],
+    [
+      "DELETE",
+      "/api/v2/skills/{name}",
     ],
     [
       "GET",
@@ -59,6 +67,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     [
       "GET",
       "/api/v1/catalog/providers/{catalog_id}",
+    ],
+    [
+      "GET",
+      "/api/v1/client-configs/{name}",
     ],
     [
       "GET",
@@ -139,6 +151,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     [
       "GET",
       "/api/v1/healthz",
+    ],
+    [
+      "GET",
+      "/api/v1/hosts",
     ],
     [
       "GET",
@@ -338,6 +354,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     ],
     [
       "GET",
+      "/api/v2/agents/{name}/content",
+    ],
+    [
+      "GET",
       "/api/v2/mcp/auth-statuses",
     ],
     [
@@ -366,6 +386,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     ],
     [
       "GET",
+      "/api/v2/skills/{name}/content",
+    ],
+    [
+      "GET",
       "/asyncapi.json",
     ],
     [
@@ -383,6 +407,18 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     [
       "POST",
       "/api/v1/config",
+    ],
+    [
+      "POST",
+      "/api/v1/connectors/telegram/pairing",
+    ],
+    [
+      "POST",
+      "/api/v1/connectors/telegram/start",
+    ],
+    [
+      "POST",
+      "/api/v1/connectors/telegram/stop",
     ],
     [
       "POST",
@@ -514,6 +550,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     ],
     [
       "POST",
+      "/api/v1/sessions/{session_id}/interactions/{interaction_id}",
+    ],
+    [
+      "POST",
       "/api/v1/sessions/{session_id}/profile",
     ],
     [
@@ -559,6 +599,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     [
       "POST",
       "/api/v1/shutdown",
+    ],
+    [
+      "POST",
+      "/api/v1/workspace/fs:list",
     ],
     [
       "POST",
@@ -619,6 +663,10 @@ exports[`API surface snapshot > matches the documented v2 route table and meta e
     [
       "POST",
       "/api/v2/mcp/servers:test",
+    ],
+    [
+      "POST",
+      "/api/v2/mcp/servers:tools",
     ],
     [
       "POST",

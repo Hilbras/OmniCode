@@ -5,7 +5,7 @@ import { ref } from 'vue';
 
 withDefaults(defineProps<{
   modelValue?: string | number;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
   type?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -71,6 +71,7 @@ defineExpose({ focus, select, el });
     box-shadow var(--duration-base) var(--ease-out);
 }
 .ui-input--md { height: 38px; }
+.ui-input--xs { height: 26px; padding: 0 6px; font-size: var(--text-xs); border-radius: var(--radius-sm); }
 .ui-input--sm { height: 32px; font-size: var(--text-sm); border-radius: var(--radius-sm); }
 .ui-input::placeholder { color: var(--color-text-faint); }
 .ui-input:hover:not(:disabled):not(:focus) { border-color: var(--color-line-strong); }

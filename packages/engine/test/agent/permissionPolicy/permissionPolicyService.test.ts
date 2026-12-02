@@ -14,6 +14,7 @@ import {
   type PermissionPolicyEvaluation,
 } from '#/agent/permissionPolicy/permissionPolicy';
 import { AgentPermissionPolicyService } from '#/agent/permissionPolicy/permissionPolicyService';
+import { GitCwdWriteApprovePermissionPolicyService } from '#/agent/permissionPolicy/policies/git-cwd-write-approve';
 import { EXEC_POLICY_SECTION } from '#/agent/permissionPolicy/execPolicy/configSection';
 import type { PermissionMode } from '#/agent/permissionPolicy/types';
 import { PERMISSION_SECTION } from '#/agent/permissionRules/configSection';
@@ -38,12 +39,17 @@ import {
   type IHostEnvironment as HostEnvironmentService,
 } from '#/os/interface/hostEnvironment';
 import { ISessionWorkspaceContext } from '#/session/workspaceContext/workspaceContext';
+import { matchesCommandRule } from '#/tool/commandRuleMatch';
 import {
   literalRulePattern,
   matchesGlobRuleSubject,
   matchesPathRuleSubject,
 } from '#/tool/rule-match';
-import { ToolAccesses, type ToolAccesses as ToolAccessList } from '#/tool/toolContract';
+import {
+  ToolAccesses,
+  type ToolAccesses as ToolAccessList,
+  type ToolRuleDecision,
+} from '#/tool/toolContract';
 import type { ToolInputDisplay } from '#/tool/toolInputDisplay';
 import type { ToolCall } from '#human/llm/message';
 
@@ -273,6 +279,111 @@ describe('AgentPermissionPolicyService chain', () => {
           match_strategy: 'matches_rule',
         },
       },
+    });
+  });
+
+  it('does not replay a session approval for RequestPermissions', async () => {
+    sessionApprovalRulePatterns.push('RequestPermissions');
+
+    await expect(
+      evaluate({
+        toolName: 'RequestPermissions',
+        args: { rules: [{ decision: 'allow', scope: 'session', pattern: 'Bash(*)' }] },
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'fallback-ask',
+      result: { kind: 'ask' },
+    });
+  });
+
+  it('approves a matching session-runtime allow rule before falling through', async () => {
+    rules.push({
+      decision: 'allow',
+      scope: 'session-runtime',
+      pattern: 'Bash(git status*)',
+    });
+
+    await expect(
+      evaluate({
+        toolName: 'Bash',
+        args: { command: 'git status --short', timeout: 60 },
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'session-approval-history',
+      result: {
+        kind: 'approve',
+        reason: {
+          has_rule_args: true,
+          match_strategy: 'matches_rule',
+        },
+      },
+    });
+  });
+
+  it('approves a session-runtime allow rule with a command specifier', async () => {
+    rules.push({
+      decision: 'allow',
+      scope: 'session-runtime',
+      pattern: 'Bash(command:git status*)',
+    });
+
+    await expect(
+      evaluate({
+        toolName: 'Bash',
+        args: { command: 'git status --short', timeout: 60 },
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'session-approval-history',
+      result: {
+        kind: 'approve',
+        reason: {
+          has_rule_args: true,
+          match_strategy: 'specifier_command',
+        },
+      },
+    });
+  });
+
+  it('keeps a user deny above a matching session-runtime allow rule', async () => {
+    rules.push(
+      {
+        decision: 'allow',
+        scope: 'session-runtime',
+        pattern: 'Bash(git status*)',
+      },
+      {
+        decision: 'deny',
+        scope: 'user',
+        pattern: 'Bash(git status*)',
+      },
+    );
+
+    await expect(
+      evaluate({
+        toolName: 'Bash',
+        args: { command: 'git status --short', timeout: 60 },
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'user-configured-deny',
+      result: { kind: 'deny' },
+    });
+  });
+
+  it('does not let a session-runtime allow rule exempt a dangerous command', async () => {
+    rules.push({
+      decision: 'allow',
+      scope: 'session-runtime',
+      pattern: 'Bash(shutdown*)',
+    });
+
+    await expect(
+      evaluate({
+        toolName: 'Bash',
+        args: { command: 'shutdown -h now', timeout: 60 },
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'dangerous-command-ask',
+      result: { kind: 'ask' },
     });
   });
 
@@ -701,6 +812,19 @@ describe('AgentPermissionPolicyService chain', () => {
       });
     },
   );
+
+  it('asks for Write inside the workspace when cwd is not a git worktree in manual mode', async () => {
+    await expect(
+      evaluate({
+        toolName: 'Write',
+        args: { path: '/workspace/src/a.ts', content: 'x' },
+        accesses: ToolAccesses.writeFile('/workspace/src/a.ts'),
+      }),
+    ).resolves.toMatchObject({
+      policyName: 'fallback-ask',
+      result: { kind: 'ask' },
+    });
+  });
 });
 
 describe('AgentPermissionPolicyService git cwd write approval', () => {
@@ -828,7 +952,7 @@ describe('AgentPermissionPolicyService git cwd write approval', () => {
     });
   });
 
-  it('approves Write to a path inside the git cwd', async () => {
+  it('asks before Write to a path inside the git cwd in manual mode', async () => {
     await expect(
       evaluate({
         toolName: 'Write',
@@ -836,12 +960,12 @@ describe('AgentPermissionPolicyService git cwd write approval', () => {
         accesses: ToolAccesses.writeFile(join(workspaceDir, 'src/a.ts')),
       }),
     ).resolves.toMatchObject({
-      policyName: 'git-cwd-write-approve',
-      result: { kind: 'approve' },
+      policyName: 'fallback-ask',
+      result: { kind: 'ask' },
     });
   });
 
-  it('approves Edit on an additionalDir path in manual mode', async () => {
+  it('asks before Edit on an additionalDir path in manual mode', async () => {
     const extraDir = await mkdtemp(join(tmpdir(), 'omnicode-permission-extra-'));
     cleanupDirs.push(extraDir);
     workspace.addAdditionalDir(extraDir);
@@ -852,9 +976,23 @@ describe('AgentPermissionPolicyService git cwd write approval', () => {
         accesses: ToolAccesses.readWriteFile(join(extraDir, 'src/a.ts')),
       }),
     ).resolves.toMatchObject({
-      policyName: 'git-cwd-write-approve',
-      result: { kind: 'approve' },
+      policyName: 'fallback-ask',
+      result: { kind: 'ask' },
     });
+  });
+
+  it('approves git cwd writes directly in auto mode', async () => {
+    mode = 'auto';
+    const policy = ix.createInstance(GitCwdWriteApprovePermissionPolicyService);
+    await expect(
+      policy.evaluate(
+        policyContext({
+          toolName: 'Write',
+          args: { path: 'src/a.ts', content: 'x' },
+          accesses: ToolAccesses.writeFile(join(workspaceDir, 'src/a.ts')),
+        }),
+      ),
+    ).resolves.toEqual({ kind: 'approve' });
   });
 
   it('asks for paths outside cwd and additionalDirs', async () => {
@@ -1117,7 +1255,7 @@ function policyContext(input: PolicyContextInput): ResolvedToolExecutionHookCont
       matchesRule:
         subject === undefined
           ? undefined
-          : (ruleArgs) => matchesRuleSubject(input.toolName, ruleArgs, subject),
+          : (ruleArgs, decision) => matchesRuleSubject(input.toolName, ruleArgs, subject, decision),
       execute: async () => ({ output: '' }),
     },
   };
@@ -1149,8 +1287,15 @@ function ruleSubject(toolName: string, args: Record<string, unknown>): string | 
   }
 }
 
-function matchesRuleSubject(toolName: string, ruleArgs: string, subject: string): boolean {
+function matchesRuleSubject(
+  toolName: string,
+  ruleArgs: string,
+  subject: string,
+  decision: ToolRuleDecision,
+): boolean {
   switch (toolName) {
+    case 'Bash':
+      return matchesCommandRule(ruleArgs, subject, decision);
     case 'Read':
     case 'ReadMediaFile':
     case 'Write':

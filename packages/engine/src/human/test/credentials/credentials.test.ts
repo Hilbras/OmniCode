@@ -275,6 +275,54 @@ describe('redactSecretString', () => {
     );
   });
 
+  it('redacts basic and proxy authorization credentials while keeping the scheme', () => {
+    expect(redactSecretString('Authorization: Basic dXNlcjpwYXNz')).toBe(
+      `Authorization: Basic ${REDACTED}`,
+    );
+    expect(redactSecretString('Proxy-Authorization: Basic dXNlcjpwYXNz')).toBe(
+      `Proxy-Authorization: Basic ${REDACTED}`,
+    );
+    expect(redactSecretString('proxy-authorization: NTLM abc123')).toBe(
+      `proxy-authorization: NTLM ${REDACTED}`,
+    );
+  });
+
+  it('redacts URL userinfo', () => {
+    expect(redactSecretString('https://user:tok3n@example.com/x')).toBe(
+      `https://${REDACTED}@example.com/x`,
+    );
+    expect(redactSecretString('https://:tok3n@example.com/x')).toBe(
+      `https://${REDACTED}@example.com/x`,
+    );
+    expect(redactSecretString('ssh://git@example.com/repo')).toBe(
+      `ssh://${REDACTED}@example.com/repo`,
+    );
+    expect(redactSecretString('https://example.com/x?next=a@b')).toBe(
+      'https://example.com/x?next=a@b',
+    );
+  });
+
+  it('redacts private key blocks', () => {
+    const block = [
+      '-----BEGIN OPENSSH PRIVATE KEY-----',
+      'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU=',
+      '-----END OPENSSH PRIVATE KEY-----',
+    ].join('\n');
+    const out = redactSecretString(block);
+    expect(out).toBe(REDACTED);
+    expect(out).not.toContain('b3BlbnNzaC1rZXktdjEAAAAABG5vbmU=');
+  });
+
+  it('keeps the existing bearer and assignment behavior', () => {
+    expect(redactSecretString('Bearer of good news')).toBe('Bearer of good news');
+    expect(redactSecretString('Authorization: Bearer secret-token')).toBe(
+      `Authorization: Bearer ${REDACTED}`,
+    );
+    expect(redactSecretString('failed access_token=abc123')).toBe(
+      `failed access_token=${REDACTED}`,
+    );
+  });
+
   it('masks provider key shapes, keeping only the last four characters', () => {
     expect(redactSecretString('sk-abcdefghijklabcd')).toBe('sk-************abcd');
     expect(redactSecretString('pk-abcdefghijklmnopqrst')).toMatch(/^pk-\*+qrst$/);

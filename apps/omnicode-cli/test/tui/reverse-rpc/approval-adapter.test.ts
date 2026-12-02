@@ -1,3 +1,4 @@
+import type { ApprovalRequest } from '@hilbras/omnicode-api';
 import { describe, expect, it } from 'vitest';
 
 import { adaptApprovalRequest, adaptPanelResponse } from '#/tui/reverse-rpc/approval/adapter';
@@ -172,7 +173,7 @@ describe('approval adapter', () => {
     expect(adapted.display).toEqual([]);
     expect(adapted.choices).toEqual([
       { label: 'Approve', response: 'approved', selected_label: 'Approve' },
-      { label: 'Reject', response: 'rejected', selected_label: 'Reject' },
+      { label: 'Reject', response: 'rejected', selected_label: 'Reject', is_default: true },
       {
         label: 'Revise',
         response: 'rejected',
@@ -206,7 +207,7 @@ describe('approval adapter', () => {
     expect(adapted.choices).toEqual([
       { label: 'Approach A', response: 'approved', selected_label: 'Approach A' },
       { label: 'Approach B', response: 'approved', selected_label: 'Approach B' },
-      { label: 'Reject', response: 'rejected', selected_label: 'Reject' },
+      { label: 'Reject', response: 'rejected', selected_label: 'Reject', is_default: true },
       {
         label: 'Revise',
         response: 'rejected',
@@ -271,6 +272,7 @@ describe('approval adapter', () => {
         response: 'cancelled',
         selected_label: 'cancel',
         description: 'Return to the input box with your goal command.',
+        is_default: true,
       },
     ]);
   });
@@ -308,6 +310,7 @@ describe('approval adapter', () => {
         response: 'cancelled',
         selected_label: 'cancel',
         description: 'Return to the input box with your goal command.',
+        is_default: true,
       },
     ]);
   });
@@ -325,6 +328,93 @@ describe('approval adapter', () => {
       feedback: 'looks good',
       selectedLabel: 'Approve for this session',
     });
+  });
+
+  it('does not offer a session scope for RequestPermissions while Bash keeps it', () => {
+    const requestPermissions = adaptApprovalRequest({
+      toolCallId: 'tc-request-permissions',
+      toolName: 'RequestPermissions',
+      action: 'Requesting 1 permission rule(s)',
+      display: {
+        kind: 'generic',
+        summary: 'Requesting 1 permission rule(s)',
+        detail: { rules: [{ decision: 'allow', scope: 'session', pattern: 'Bash(*)' }] },
+      },
+    });
+
+    expect(requestPermissions.choices.map((choice) => choice.label)).toEqual([
+      'Approve once',
+      'Reject',
+      'Reject with feedback',
+    ]);
+    expect(
+      requestPermissions.choices.some((choice) => choice.response === 'approved_for_session'),
+    ).toBe(false);
+
+    const bash = adaptApprovalRequest({
+      toolCallId: 'tc-bash-session',
+      toolName: 'Bash',
+      action: 'run',
+      display: { kind: 'command', command: 'git status' },
+    });
+    expect(bash.choices.map((choice) => choice.label)).toContain('Approve for this session');
+  });
+
+  it('marks exactly one default choice per payload on the deny/cancel path', () => {
+    const payloads: ApprovalRequest[] = [
+      {
+        toolCallId: 'tc-default-generic',
+        toolName: 'Write',
+        action: 'Writing README.md',
+        display: { kind: 'generic', summary: 'Writing README.md' },
+      },
+      {
+        toolCallId: 'tc-default-bash',
+        toolName: 'Bash',
+        action: 'run',
+        display: { kind: 'command', command: 'git status' },
+      },
+      {
+        toolCallId: 'tc-default-plan',
+        toolName: 'ExitPlanMode',
+        action: 'Review plan',
+        display: { kind: 'plan_review', plan: '# Plan', path: '/tmp/plan.md' },
+      },
+      {
+        toolCallId: 'tc-default-plan-options',
+        toolName: 'ExitPlanMode',
+        action: 'Review plan',
+        display: {
+          kind: 'plan_review',
+          plan: '# Plan',
+          path: '/tmp/plan.md',
+          options: [
+            { label: 'Approach A', description: 'Small refactor' },
+            { label: 'Approach B', description: 'Full refactor' },
+          ],
+        },
+      },
+      {
+        toolCallId: 'tc-default-goal-manual',
+        toolName: 'CreateGoal',
+        action: 'Creating a goal',
+        display: { kind: 'goal_start', objective: 'Fix the failing tests', mode: 'manual' },
+      },
+      {
+        toolCallId: 'tc-default-goal-yolo',
+        toolName: 'CreateGoal',
+        action: 'Creating a goal',
+        display: { kind: 'goal_start', objective: 'Ship the feature', mode: 'yolo' },
+      },
+    ];
+
+    for (const request of payloads) {
+      const defaults = adaptApprovalRequest(request).choices.filter(
+        (choice) => choice.is_default === true,
+      );
+      expect(defaults).toHaveLength(1);
+      expect(['rejected', 'cancelled']).toContain(defaults[0]?.response);
+    }
   });
 
   it('previews the suggested narrow rule on the Bash always-approve choice', () => {

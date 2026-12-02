@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { SRC_ROOT, checkSource } from '../../scripts/check-import-boundaries.mjs';
+import {
+  SRC_ROOT,
+  checkSource,
+  checkTree,
+  loadBaseline,
+  partitionViolations,
+} from '../../scripts/check-import-boundaries.mjs';
 
 const at = (domain: string, file: string): string => `${SRC_ROOT}/${domain}/${file}`;
 const atHuman = (sub: string, file: string): string => `${SRC_ROOT}/human/${sub}/${file}`;
 const atAdapter = (sub: string, file: string): string => `${SRC_ROOT}/llm-adapter/${sub}/${file}`;
+const atFeature = (feature: string, file: string): string =>
+  `${SRC_ROOT}/features/${feature}/${file}`;
 
 const KOSONG_IMPORT = ['#', 'kosong', 'contract', 'message'].join('/');
 const KOSONG_SELF_IMPORT = ['@hilbras/omnicode-core', 'kosong', 'contract', 'message'].join('/');
@@ -188,5 +196,69 @@ describe('check-import-boundaries', () => {
       at('log', 'log.ts'),
     );
     expect(violations).toHaveLength(0);
+  });
+
+  it('flags a feature importing a sibling feature through the alias', () => {
+    const violations = checkSource(
+      `import { COMPUTER_USE_FLAG_ID } from '#/features/computerUse/computerUse';`,
+      atFeature('goal', 'goalService.ts'),
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.rule).toBe('feature-dependency');
+    expect(violations[0]?.message).toMatch(/'goal' may not import 'computerUse'/);
+  });
+
+  it('flags a feature importing a sibling feature through a relative path', () => {
+    const violations = checkSource(
+      `import { hasPinnedPermissionMode } from '../../tower/tower';`,
+      atFeature('swarm/session', 'sessionSwarmService.ts'),
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.rule).toBe('feature-dependency');
+    expect(violations[0]?.message).toMatch(/'swarm' may not import 'tower'/);
+  });
+
+  it('allows a feature importing its own modules', () => {
+    const violations = checkSource(
+      `import { GoalInjection } from '#/features/goal/injection/goalInjection';`,
+      atFeature('goal', 'goalService.ts'),
+    );
+    expect(violations).toHaveLength(0);
+  });
+
+  it('allows a feature importing the top-level feature seam', () => {
+    const violations = checkSource(
+      `import { Feature } from '#/features/feature';`,
+      atFeature('todo', 'todoFeature.ts'),
+    );
+    expect(violations).toHaveLength(0);
+  });
+
+  it('allows a declared sibling-feature dependency', () => {
+    const violations = checkSource(
+      `import { COMPUTER_USE_FLAG_ID } from '#/features/computerUse/computerUse';`,
+      atFeature('goal', 'goalService.ts'),
+      { goal: { computerUse: 'test rationale' } },
+    );
+    expect(violations).toHaveLength(0);
+  });
+
+  it('flags an undeclared sibling-feature dependency even when another target is declared', () => {
+    const violations = checkSource(
+      `import { hasPinnedPermissionMode } from '#/features/tower/tower';`,
+      atFeature('goal', 'goalService.ts'),
+      { goal: { computerUse: 'test rationale' } },
+    );
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.message).toMatch(/'goal' may not import 'tower'/);
+  });
+
+  it('matches the whole engine tree against the shrink-only import-boundary baseline', () => {
+    const { files, violations } = checkTree();
+    const { unexpected, stale } = partitionViolations(violations, loadBaseline());
+
+    expect(files).toBeGreaterThan(0);
+    expect(unexpected.map((v) => `${v.file}:${v.line} [${v.rule}] ${v.specifier}`)).toEqual([]);
+    expect(stale.map((entry) => `${entry.file} [${entry.rule}] ${entry.specifier}`)).toEqual([]);
   });
 });

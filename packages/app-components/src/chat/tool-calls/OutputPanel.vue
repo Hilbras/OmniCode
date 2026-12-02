@@ -25,19 +25,16 @@ const outputLines = computed(() => props.lines ?? []);
 <style scoped>
 .op {
   font-family: var(--font-mono);
-  font-size: calc(var(--content-font-size) - 2px);
-  line-height: 1.6;
+  font-size: var(--content-font-size);
+  line-height: 1.571;
   font-feature-settings: "liga" 0, "calt" 0;
   font-variant-ligatures: none;
   color: var(--color-text);
-  background: var(--color-well);
-  border: 0.5px solid var(--color-line);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
   white-space: pre-wrap;
   word-break: break-word;
+  text-autospace: no-autospace;
   max-height: calc(12 * 1lh);
-  overflow-y: auto;
+  overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }

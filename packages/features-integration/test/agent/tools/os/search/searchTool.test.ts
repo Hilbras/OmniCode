@@ -3,6 +3,8 @@ import { SearchSessionsTool } from '@hilbras/omnicode-tools/os/search/searchTool
 import { describe, expect, it, vi } from 'vitest';
 
 import { IFlagService } from '@hilbras/omnicode-engine/app/flag/flag';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 import {
   ISessionSearchService,
   type SessionSearchPage,
@@ -194,5 +196,32 @@ describe('SearchSessionsTool', () => {
 
     expect(result.isError).toBe(true);
     expect(result.output).toContain('index unreadable');
+  });
+
+  it('matches a session approval rule for the same query only', () => {
+    const { tool } = makeTool();
+    const same = tool.resolveExecution({ query: 'refactor' });
+    if (!('execute' in same)) throw new Error('expected a runnable execution');
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'SearchSessions',
+        execution: same,
+        args: { query: 'refactor' },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = tool.resolveExecution({ query: 'other' });
+    if (!('execute' in other)) throw new Error('expected a runnable execution');
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'SearchSessions',
+        execution: other,
+        args: { query: 'other' },
+      }),
+    ).toBeUndefined();
   });
 });

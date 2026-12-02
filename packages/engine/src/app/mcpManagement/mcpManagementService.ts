@@ -54,6 +54,7 @@ import {
   type McpServerLocator,
   type McpServerTestResult,
   type McpServerTestTarget,
+  type McpServerToolsResult,
 } from './mcpManagement';
 
 const DEFAULT_AUTH_TIMEOUT_MS = 15 * 60_000;
@@ -140,6 +141,17 @@ export class McpManagementService extends Disposable implements IMcpManagementSe
     const resolved = await this.resolveTestTarget(target);
     return this.withProbe(resolved, target.cwd, (manager) =>
       standaloneTestResult(resolved.name, manager),
+    );
+  }
+
+  async listServerTools(
+    name: string,
+    query: McpRegistryQuery = {},
+  ): Promise<McpServerToolsResult> {
+    await this.waitForReadiness();
+    const resolved = await this.resolveTestTarget({ name, cwd: query.cwd });
+    return this.withProbe(resolved, query.cwd, (manager) =>
+      standaloneToolsResult(resolved.name, manager),
     );
   }
 
@@ -637,6 +649,28 @@ function configuredMcpAuthState(
     return 'not-applicable';
   }
   return undefined;
+}
+
+function standaloneToolsResult(
+  name: string,
+  manager: McpConnectionManager,
+): McpServerToolsResult {
+  const entry = manager.get(name);
+  if (entry?.status !== 'connected') {
+    return {
+      name,
+      connected: false,
+      tools: [],
+      error: entry?.error ?? `MCP server "${name}" finished with status ${entry?.status ?? 'unknown'}`,
+    };
+  }
+  const tools = (manager.resolved(name)?.rawTools ?? []).map((tool) => ({
+    name: tool.name,
+    ...(tool.description === undefined || tool.description === ''
+      ? {}
+      : { description: tool.description }),
+  }));
+  return { name, connected: true, tools };
 }
 
 function standaloneTestResult(name: string, manager: McpConnectionManager): McpServerTestResult {

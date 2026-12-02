@@ -555,9 +555,10 @@ describe('AgentToolSelectService gate', () => {
 
 describe('AgentToolSelectService S0 baseline (gate closed)', () => {
   it('shapeTools returns the identical array when dynamically_loaded_tools is absent', () => {
+    capabilities = makeCapabilities({ tool_use: true });
     const h = createHarness();
     registerBuiltin(h, new EchoTool());
-    registerMcp(h, new StubMcpTool(MCP_ALPHA));
+    registerMcp(h, new StubMcpTool(MCP_ALPHA), 'inline');
     const entries = h.registry.list();
     expect(h.sut.shapeTools(entries)).toBe(entries);
   });
@@ -578,20 +579,20 @@ describe('AgentToolSelectService S0 baseline (gate closed)', () => {
     expect(shaped.every((entry) => entry.deferred === undefined)).toBe(true);
   });
 
-  it('keeps deferred user tools inline while the disclosure gate is closed', () => {
+  it('keeps inline user tools inline while the disclosure gate is closed', () => {
     const h = createHarness();
-    registerUser(h, new EchoTool(USER_DEFERRED), 'deferred');
+    registerUser(h, new EchoTool(USER_INLINE));
 
     const shaped = h.sut.shapeTools(h.registry.list());
 
-    expect(shaped.map((entry) => entry.name)).toContain(USER_DEFERRED);
-    expect(shaped.find((entry) => entry.name === USER_DEFERRED)?.deferred).toBeUndefined();
+    expect(shaped.map((entry) => entry.name)).toContain(USER_INLINE);
+    expect(shaped.find((entry) => entry.name === USER_INLINE)?.deferred).toBeUndefined();
   });
 
   it('shapeTools applies profile filtering and removes select_tools while the gate is closed', () => {
     const h = createHarness();
     registerBuiltin(h, new EchoTool());
-    registerMcp(h, new StubMcpTool(MCP_ALPHA));
+    registerMcp(h, new StubMcpTool(MCP_ALPHA), 'inline');
     const selectTools = h.ix.createInstance(SelectToolsTool);
     disposables.add(h.registry.register(selectTools, { source: 'builtin' }));
     activeToolNames = new Set(['Echo']);
@@ -1322,7 +1323,7 @@ describe('AgentToolSelectService loadable-tools announcements', () => {
   it('stays silent while the gate is closed', async () => {
     flagEnabled = false;
     const h = createHarness();
-    registerMcp(h, new StubMcpTool(MCP_ALPHA));
+    registerMcp(h, new StubMcpTool(MCP_ALPHA), 'inline');
     expect(await announce(h)).toBeUndefined();
   });
 });

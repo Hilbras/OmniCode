@@ -73,14 +73,10 @@ const wsName = computed<string>(() => props.workspace?.name ?? t('workspace.noWo
 .topbar {
   display: flex;
   align-items: center;
-  /* Grow the bar by the top inset so the 50px content row stays below the
-     status bar / notch in standalone PWA mode and landscape. */
   height: calc(50px + var(--safe-top));
   flex: none;
   padding: var(--safe-top) max(12px, var(--safe-right)) 0 max(12px, var(--safe-left));
-  border-bottom: 0.5px solid var(--color-line);
-  /* Frosted glass, the §03 TopBar .frost token recipe — content scrolling
-     underneath reads through like a native nav bar. */
+  border-bottom: var(--p-hairline) solid var(--color-line);
   background: var(--color-topbar-bg-frost);
   -webkit-backdrop-filter: var(--p-topbar-backdrop);
   backdrop-filter: var(--p-topbar-backdrop);
@@ -89,7 +85,6 @@ const wsName = computed<string>(() => props.workspace?.name ?? t('workspace.noWo
   user-select: none;
 }
 
-/* Switcher tap target: status + path line, the full row height. */
 .tb-main {
   flex: 1;
   min-width: 0;
@@ -119,7 +114,6 @@ const wsName = computed<string>(() => props.workspace?.name ?? t('workspace.noWo
   align-items: center;
 }
 
-/* Single centred line: quiet workspace, strong session, faint chevron. */
 .tb-line {
   flex: 1;
   min-width: 0;
@@ -137,7 +131,6 @@ const wsName = computed<string>(() => props.workspace?.name ?? t('workspace.noWo
   text-overflow: ellipsis;
   color: var(--color-text-faint);
 }
-/* No session: the workspace name IS the title. */
 .tb-line .dir.solo {
   max-width: none;
   min-width: 0;
@@ -161,7 +154,6 @@ const wsName = computed<string>(() => props.workspace?.name ?? t('workspace.noWo
   color: var(--color-text-faint);
 }
 
-/* Same dot as the sidebar rows. */
 .unread-dot {
   width: 7px;
   height: 7px;

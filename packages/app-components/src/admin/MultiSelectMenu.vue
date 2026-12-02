@@ -162,7 +162,7 @@ function toggleViaKeyboard(e: KeyboardEvent): void {
   gap: var(--space-1-5);
   min-height: 30px;
   padding: 0 var(--space-2);
-  border: 0.5px solid var(--color-line);
+  border: var(--p-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text);
@@ -185,8 +185,6 @@ function toggleViaKeyboard(e: KeyboardEvent): void {
   color: var(--color-text-faint);
 }
 
-/* Trigger tag: selected workspace chip — neutral selected wash, name
-   ellipsized, × removes without opening the panel. */
 .sa-tag {
   display: inline-flex;
   align-items: center;
@@ -236,8 +234,6 @@ function toggleViaKeyboard(e: KeyboardEvent): void {
   z-index: var(--z-dropdown);
 }
 
-/* Search row: aligned with the MenuItem padding/gap so the input text sits
-   exactly on the option-label grid. */
 .sa-search {
   display: flex;
   align-items: center;
@@ -265,9 +261,6 @@ function toggleViaKeyboard(e: KeyboardEvent): void {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Options area: capped height, own scroll (useAnchoredMenu ignores scrolls
-   from inside .sa-menu, so scrolling here never closes the panel). Search +
-   全选 stay fixed above it. */
 .sa-opts {
   max-height: 320px;
   overflow-y: auto;
@@ -279,7 +272,6 @@ function toggleViaKeyboard(e: KeyboardEvent): void {
   font-size: var(--text-sm);
 }
 
-/* Menu enter/exit — pops out of the trigger corner (Sidebar menu language). */
 .menu-pop-enter-active {
   transition:
     opacity var(--duration-base) var(--ease-out),

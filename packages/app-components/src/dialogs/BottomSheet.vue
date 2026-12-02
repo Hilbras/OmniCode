@@ -99,7 +99,7 @@ onUnmounted(() => {
 .sheet-panel {
   position: relative;
   background: var(--color-surface-raised);
-  border: 0.5px solid var(--color-line);
+  border: var(--p-hairline) solid var(--color-line);
   border-bottom: none;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   box-shadow: var(--shadow-xl);
@@ -111,7 +111,6 @@ onUnmounted(() => {
   color: var(--color-text);
 }
 
-/* Grab handle — also a tap target to close. */
 .sheet-grab {
   flex: none;
   align-self: center;
@@ -157,7 +156,6 @@ onUnmounted(() => {
   padding-bottom: max(16px, var(--safe-bottom));
 }
 
-/* Slide-up + fade transition for the whole sheet (scrim fades, panel slides). */
 .sheet-enter-active,
 .sheet-leave-active {
   transition: opacity var(--duration-slow) var(--ease-out);

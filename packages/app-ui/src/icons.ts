@@ -16,6 +16,6 @@ export const IconResolverKey: InjectionKey<(name: string) => Component | undefin
   Symbol('IconResolver');
 
 /** Pixel size for each <Icon> size token (design-system §02). */
-export const SIZE_PX = { sm: 14, md: 16, lg: 20 } as const;
+export const SIZE_PX = { xs: 12, sm: 14, md: 16, lg: 20 } as const;
 
 export type IconSize = keyof typeof SIZE_PX;

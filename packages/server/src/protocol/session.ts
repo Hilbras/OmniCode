@@ -42,6 +42,10 @@ export type SessionPendingInteraction = z.infer<typeof sessionPendingInteraction
 export const sessionSchema = z.object({
   id: z.string().min(1),
   workspace_id: workspaceIdSchema,
+  cwd: z.string(),
+  activity: z.enum(['idle', 'turn', 'background']),
+  last_turn_outcome: z.enum(['completed', 'interrupted', 'failed']).optional(),
+  host_id: z.string().min(1).optional(),
   title: z.string(),
   created_at: isoDateTimeSchema,
   updated_at: isoDateTimeSchema,
@@ -62,6 +66,23 @@ export const sessionSchema = z.object({
 });
 
 export type Session = z.infer<typeof sessionSchema>;
+
+export const sessionGroupSchema = z.object({
+  workspace_id: workspaceIdSchema,
+  sessions: z.array(sessionSchema),
+  total: z.number().int().nonnegative(),
+  host_id: z.string().min(1).optional(),
+});
+
+export type SessionGroup = z.infer<typeof sessionGroupSchema>;
+
+export const sessionGroupsResponseSchema = z.object({
+  groups: z.array(sessionGroupSchema),
+  total: z.number().int().nonnegative(),
+  has_more: z.boolean(),
+  next_page_token: z.string().nullable().optional(),
+  unavailable_hosts: z.array(z.string()).optional(),
+});
 
 export const sessionCreateSchema = z.object({
   title: z.string().min(1).optional(),

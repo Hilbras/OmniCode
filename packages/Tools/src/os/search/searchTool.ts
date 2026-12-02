@@ -6,7 +6,7 @@ import {
   type SessionSearchPage,
 } from '@hilbras/omnicode-engine/features/sessionSearch/sessionSearch';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
-import { literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
+import { literalRulePattern, matchesGlobRuleSubject } from '@hilbras/omnicode-engine/tool/rule-match';
 import {
   ToolAccesses,
   type ExecutableToolResult,
@@ -47,6 +47,7 @@ export class SearchSessionsTool implements ISearchSessionsTool {
         detail: args.role === undefined ? undefined : `${args.role} messages only`,
       },
       approvalRule: literalRulePattern(this.name, args.query),
+      matchesRule: (ruleArgs) => matchesGlobRuleSubject(ruleArgs, args.query),
       execute: async () => {
         if (!this.flags.enabled(SESSION_SEARCH_FLAG_ID)) {
           return { isError: true, output: SEARCH_DISABLED };

@@ -16,7 +16,7 @@ import {
   type MergeAllAvailableSkillsConfig,
 } from './configSection';
 import { ISkillDiscovery } from './skillDiscovery';
-import { userRoots } from './skillRoots';
+import { userGenericSkillsEnabled, userRoots } from './skillRoots';
 import { SKILL_SOURCE_PRIORITY, type ISkillSource, type SkillContribution } from './skillSource';
 
 export interface IUserFileSkillSource extends ISkillSource {
@@ -64,7 +64,10 @@ export class UserFileSkillSource extends Disposable implements IUserFileSkillSou
     const mergeAllAvailableSkills =
       this.config.get<MergeAllAvailableSkillsConfig>(MERGE_ALL_AVAILABLE_SKILLS_SECTION) ?? true;
     return this.discovery.discover(
-      await userRoots(this.bootstrap.homeDir, this.bootstrap.osHomeDir, { mergeAllAvailableSkills }),
+      await userRoots(this.bootstrap.homeDir, this.bootstrap.osHomeDir, {
+        mergeAllAvailableSkills,
+        includeGenericUserSkills: userGenericSkillsEnabled(),
+      }),
     );
   }
 
@@ -76,7 +79,9 @@ export class UserFileSkillSource extends Disposable implements IUserFileSkillSou
       else candidates.push(candidate);
     };
     addTarget(this.bootstrap.homeDir, join(this.bootstrap.homeDir, 'skills'));
-    addTarget(this.bootstrap.osHomeDir, join(this.bootstrap.osHomeDir, '.agents', 'skills'));
+    if (userGenericSkillsEnabled()) {
+      addTarget(this.bootstrap.osHomeDir, join(this.bootstrap.osHomeDir, '.agents', 'skills'));
+    }
     const ready: Promise<void>[] = [];
     for (const [base, candidates] of candidatesByBase) {
       const handle = watchCandidates(base, candidates, {

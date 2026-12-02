@@ -10,7 +10,8 @@ withDefaults(defineProps<{
   size?: 'md' | 'lg';
   /** `menuitem` inside a Menu (default); `button` in non-menu popovers (e.g. dialogs). */
   /** `menuitemradio` for a mutually exclusive set (pair with aria-checked). */
-  role?: 'menuitem' | 'menuitemradio' | 'button';
+  /** `option` inside a listbox-role Menu (pair with aria-selected). */
+  role?: 'menuitem' | 'menuitemradio' | 'button' | 'option';
 }>(), { size: 'md', role: 'menuitem' });
 
 defineEmits<{ click: [event: MouseEvent] }>();

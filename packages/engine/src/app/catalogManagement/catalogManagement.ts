@@ -29,6 +29,13 @@ export interface McpServersExport {
   readonly mcpServers: Record<string, Record<string, unknown>>;
 }
 
+export interface CatalogContent {
+  readonly name: string;
+  readonly path: string;
+  readonly source: string;
+  readonly content: string;
+}
+
 export interface ICatalogManagementService {
   readonly _serviceBrand: undefined;
 
@@ -36,6 +43,10 @@ export interface ICatalogManagementService {
   disabledSkills(): Promise<readonly string[]>;
   setSkillDisabled(name: string, disabled: boolean): Promise<readonly string[]>;
   listAgentProfiles(query?: CatalogQuery): Promise<readonly AgentFileDefinition[]>;
+  readSkillContent(name: string, query?: CatalogQuery): Promise<CatalogContent | null>;
+  readAgentProfileContent(name: string, query?: CatalogQuery): Promise<CatalogContent | null>;
+  deleteSkill(name: string, query?: CatalogQuery): Promise<boolean>;
+  deleteAgentProfile(name: string, query?: CatalogQuery): Promise<boolean>;
   createSkill(input: CatalogCreateInput): Promise<SkillDefinition>;
   createAgentProfile(input: CatalogCreateInput): Promise<AgentFileDefinition>;
   importSkills(archive: Buffer): Promise<CatalogImportSummary>;

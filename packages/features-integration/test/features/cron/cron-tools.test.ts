@@ -10,6 +10,8 @@ import { CronListTool } from '@hilbras/omnicode-tools/features/cron/tools/cron-l
 import { describe, expect, it } from 'vitest';
 
 import type { CronJobOrigin } from '@hilbras/omnicode-engine/agent/contextMemory/types';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 import { makeAgentScopeContext } from '@hilbras/omnicode-engine/agent/scopeContext/scopeContext';
 import { type IAgentCronService } from '@hilbras/omnicode-engine/features/cron/cronService';
 import type { CronTask, CronTaskInit } from '@hilbras/omnicode-engine/features/cron/cronTask';
@@ -234,6 +236,42 @@ describe('CronCreateTool', () => {
       recurring: true
       nextFireAt: <iso>"
     `);
+  });
+
+  it('matches a session approval rule for the same cron payload only', () => {
+    const harness = createToolHarness();
+    const tool = new CronCreateTool(harness.cron, scopeContext);
+    const same = tool.resolveExecution({
+      cron: '*/5 * * * *',
+      prompt: 'ping',
+      recurring: true,
+    });
+    if (!isRunnableExecution(same)) throw new Error('expected a runnable execution');
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'CronCreate',
+        execution: same,
+        args: { cron: '*/5 * * * *', prompt: 'ping', recurring: true },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = tool.resolveExecution({
+      cron: '*/5 * * * *',
+      prompt: 'pong',
+      recurring: true,
+    });
+    if (!isRunnableExecution(other)) throw new Error('expected a runnable execution');
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'CronCreate',
+        execution: other,
+        args: { cron: '*/5 * * * *', prompt: 'pong', recurring: true },
+      }),
+    ).toBeUndefined();
   });
 
   it('stores explicit one-shot tasks with recurring=false', async () => {

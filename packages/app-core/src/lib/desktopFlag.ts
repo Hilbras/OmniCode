@@ -70,6 +70,17 @@ function detect(): DesktopEnv {
 
 const env = detect();
 
+/** True when a desktop preload bridge is present. The bridge is the reliable
+ *  signal for optional desktop-only capabilities; the URL flag below is the
+ *  signal for layout. Checked at call time so a late-injected bridge is seen. */
+export function hasDesktopBridge(): boolean {
+  const global = globalThis as { omnicodeDesktop?: unknown; kimiDesktop?: unknown };
+  if (global.omnicodeDesktop !== undefined || global.kimiDesktop !== undefined) return true;
+  if (typeof window === 'undefined') return false;
+  const bridged = window as { omnicodeDesktop?: unknown; kimiDesktop?: unknown };
+  return bridged.omnicodeDesktop !== undefined || bridged.kimiDesktop !== undefined;
+}
+
 /** True when running inside the Omnicode Desktop app (any platform). */
 export const isDesktop = env.isDesktop;
 

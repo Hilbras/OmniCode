@@ -38,6 +38,7 @@ interface McpStub {
   readonly service: IMcpManagementService;
   readonly calls: string[];
   readonly state: {
+    lastAdd?: GlobalMcpServerConfig;
     lastUpdate?: GlobalMcpServerConfig;
     lastTestTarget?: McpServerTestTarget;
     lastResetLocator?: McpServerLocator;
@@ -81,6 +82,7 @@ function makeMcpStub(): McpStub {
     addServer: async (server, query) => {
       calls.push(`addServer:${server.name}`);
       state.mutationCwds.push(query?.cwd);
+      state.lastAdd = server;
       servers.set(server.name, server);
       return list();
     },
@@ -102,6 +104,10 @@ function makeMcpStub(): McpStub {
       state.mutationCwds.push(query?.cwd);
       servers.delete(name);
       return list();
+    },
+    listServerTools: async (name) => {
+      calls.push('listServerTools');
+      return { name, connected: true, tools: [{ name: 'alpha', description: 'First tool' }] };
     },
     testServer: async (target) => {
       calls.push('testServer');
@@ -269,6 +275,64 @@ describe('server /api/v2/mcp', () => {
       ]);
     });
 
+    it('strips allowWorkspaceCommand from write bodies and keeps args and inheritEnv', async () => {
+      const stub = makeMcpStub();
+      await boot(stub);
+
+      const added = await call<McpManagedServer[]>('POST', '/api/v2/mcp/servers', {
+        name: 'a',
+        transport: 'stdio',
+        command: 'run-a',
+        args: ['--verbose'],
+        inheritEnv: false,
+        allowWorkspaceCommand: true,
+      });
+      expect(added.body.code).toBe(0);
+      expect(stub.state.lastAdd).toEqual({
+        name: 'a',
+        transport: 'stdio',
+        command: 'run-a',
+        args: ['--verbose'],
+        inheritEnv: false,
+      });
+
+      const updated = await call<McpManagedServer[]>('PUT', '/api/v2/mcp/servers/a', {
+        transport: 'stdio',
+        command: 'run-b',
+        args: ['--fast'],
+        inheritEnv: false,
+        allowWorkspaceCommand: true,
+      });
+      expect(updated.body.code).toBe(0);
+      expect(stub.state.lastUpdate).toEqual({
+        name: 'a',
+        transport: 'stdio',
+        command: 'run-b',
+        args: ['--fast'],
+        inheritEnv: false,
+      });
+
+      const inline = {
+        name: 'inline',
+        transport: 'stdio',
+        command: 'inline-cmd',
+        args: ['--inline'],
+        inheritEnv: false,
+        allowWorkspaceCommand: true,
+      };
+      const tested = await call('POST', '/api/v2/mcp/servers:test', { server: inline });
+      expect(tested.body.code).toBe(0);
+      expect(stub.state.lastTestTarget).toEqual({
+        server: {
+          name: 'inline',
+          transport: 'stdio',
+          command: 'inline-cmd',
+          args: ['--inline'],
+          inheritEnv: false,
+        },
+      });
+    });
+
     it('maps an unknown server name to 40408', async () => {
       const stub = makeMcpStub();
       await boot(stub);
@@ -297,6 +361,19 @@ describe('server /api/v2/mcp', () => {
       expect(badBegin.body.code).toBe(40001);
 
       expect(stub.calls).toEqual([]);
+    });
+
+    it('lists tools for one server', async () => {
+      const stub = makeMcpStub();
+      await boot(stub);
+      const res = await call('POST', '/api/v2/mcp/servers:tools', { name: 'a' });
+      expect(res.body.code).toBe(0);
+      expect(res.body.data).toMatchObject({
+        name: 'a',
+        connected: true,
+        tools: [{ name: 'alpha', description: 'First tool' }],
+      });
+      expect(stub.calls).toEqual(['listServerTools']);
     });
 
     it('maps the engine request.invalid rejection to 40001', async () => {

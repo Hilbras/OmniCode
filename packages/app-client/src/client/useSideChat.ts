@@ -857,8 +857,8 @@ export function useSideChat(rawState: ExtendedState, deps: UseSideChatDeps) {
     }
   }
 
-  function closeSideChat(): void {
-    const sid = rawState.activeSessionId;
+  function closeSideChat(_agentId?: string, sessionId?: string): void {
+    const sid = sessionId ?? rawState.activeSessionId;
     if (!sid) return;
     const { [sid]: _removed, ...rest } = sideChatTargetBySession.value;
     void _removed;
@@ -941,8 +941,77 @@ export function useSideChat(rawState: ExtendedState, deps: UseSideChatDeps) {
     }
   }
 
+  function sideChatTargetsOfSession(sessionId: string): SideChatTarget[] {
+    const target = sideChatTargetBySession.value[sessionId];
+    return target ? [{ agentId: target.agentId, seq: 0 }] : [];
+  }
+
+  function restoreSideChatTarget(sessionId: string, target: SideChatTarget): void {
+    knownSideChatAgentIds.add(target.agentId);
+    sideChatTargetBySession.value = {
+      ...sideChatTargetBySession.value,
+      [sessionId]: { agentId: target.agentId },
+    };
+    const ids = sideChatAgentIdsBySession.get(sessionId) ?? new Set<string>();
+    ids.add(target.agentId);
+    sideChatAgentIdsBySession.set(sessionId, ids);
+  }
+
+  function sideChatSendingOf(agentId: string): boolean {
+    return rawState.sideChatSendingByAgent[agentId] === true;
+  }
+
+  function sideChatRunningOf(agentId: string): boolean {
+    if (sideChatSendingOf(agentId)) return true;
+    for (const tasks of Object.values(rawState.tasksBySession)) {
+      if (tasks.some((task) => task.id === agentId && task.status === 'running')) return true;
+    }
+    return false;
+  }
+
+  function sideChatTurnsOf(agentId: string): ChatTurn[] {
+    return sideChatTurnsProjector({
+      messages: rawState.sideChatMessagesByAgent[agentId] ?? [],
+      approvals: SIDE_CHAT_NO_APPROVALS,
+      getFileUrl: getSideChatFileUrl,
+      sessionActive: sideChatRunningOf(agentId),
+    });
+  }
+
+  function sideChatTurnErrorOf(_agentId: string): null {
+    return null;
+  }
+
+  async function cancelSideChatOn(parent: string, agentId: string): Promise<boolean> {
+    if (!parent || !agentId) return false;
+    if (!sideChatRunningOf(agentId) && !sideChatSendingOf(agentId)) return false;
+    try {
+      const result = await api.cancelSession(parent, { agentId });
+      return result.cancelled;
+    } catch (err) {
+      pushOperationFailure('cancelSideChat', err, { sessionId: parent });
+      return false;
+    }
+  }
+
+  async function cancelSideChat(): Promise<boolean> {
+    const target = activeSideChatTarget.value;
+    if (!target) return false;
+    return cancelSideChatOn(target.parentId, target.agentId);
+  }
+
   return {
     sideChatTargetBySession,
+    sideChatTargetsOfSession,
+    restoreSideChatTarget,
+    sideChatSendingOf,
+    sideChatRunningOf,
+    sideChatTurnsOf,
+    sideChatTurnErrorOf,
+    openSideChatOn,
+    sendSideChatPromptOn,
+    cancelSideChat,
+    cancelSideChatOn,
     sideChatSessionId,
     sideChatVisible,
     sideChatSending,
@@ -955,7 +1024,6 @@ export function useSideChat(rawState: ExtendedState, deps: UseSideChatDeps) {
     isSideChatAgent,
     wasSideChatAgent,
     openSideChat,
-    openSideChatOn,
     closeSideChat,
     sendSideChatPrompt,
     setSideChatPendingDraft,

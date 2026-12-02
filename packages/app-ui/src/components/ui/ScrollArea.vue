@@ -226,7 +226,6 @@ defineExpose({ viewport, updateMetrics });
 .ui-scroll-area__viewport {
   width: 100%;
   height: 100%;
-  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .ui-scroll-area__viewport::-webkit-scrollbar { display: none; }
@@ -247,11 +246,11 @@ defineExpose({ viewport, updateMetrics });
   pointer-events: auto;
 }
 .ui-scroll-area__bar--vertical {
-  inset: 2px 2px 2px auto;
+  inset: var(--ui-scroll-area-track-inset, 2px) 2px var(--ui-scroll-area-track-inset, 2px) auto;
   width: 10px;
 }
 .ui-scroll-area__bar--horizontal {
-  inset: auto 2px 2px 2px;
+  inset: auto var(--ui-scroll-area-track-inset, 2px) 2px var(--ui-scroll-area-track-inset, 2px);
   height: 10px;
 }
 .ui-scroll-area__thumb {

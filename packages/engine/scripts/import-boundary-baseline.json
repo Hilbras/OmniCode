@@ -1,0 +1,71 @@
+{
+  "note": "Shrink-only baseline for scripts/check-import-boundaries.mjs. Every entry must match one observed violation by package-relative file, rule id and literal specifier; an entry with no matching violation fails the gate, so fixed violations must be deleted from this file. Do not add an entry to silence a new violation.",
+  "entries": [
+    {
+      "file": "src/agent/fullCompaction/fullCompactionService.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/llm/errors",
+      "reason": "isContextOverflowStatusError classifies provider overflow responses for compaction; the helper lives in the human kernel and needs a vocabulary or contract re-export before this direct import can be removed."
+    },
+    {
+      "file": "src/agent/fullCompaction/fullCompactionService.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/llm/requester/bases/opaque-rejection",
+      "reason": "isOpaqueRejection comes from the requester-internal bases tree; the v2 compaction service needs a contract-level re-export before this import can leave the adapter boundary."
+    },
+    {
+      "file": "src/agent/loop/loop.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/agent/turn",
+      "reason": "UserEntry is the queued-turn shape the loop machine hands to v2 code; the type needs a home in the loop machine adapter or human vocabulary before this import can be removed."
+    },
+    {
+      "file": "src/agent/loop/loopService.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/agent/turn",
+      "reason": "the loop service creates and types queued user entries with createUserEntry/UserEntry; both need a vocabulary or machine-adapter home before this import can be removed."
+    },
+    {
+      "file": "src/agent/loop/projection.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/agent/turn",
+      "reason": "prompt projection maps UserEntry values queued by the loop machine; the type must move to the adapter or vocabulary boundary before this import can be removed."
+    },
+    {
+      "file": "src/agent/media/videoUpload.ts",
+      "rule": "human-implementation-leak",
+      "specifier": "#human/llm/errors",
+      "reason": "errorStatusCode is the shared provider-error classifier behind media upload auth detection; it needs a contract/errors re-export before this direct human import can be removed."
+    },
+    {
+      "file": "src/features/goal/goalService.ts",
+      "rule": "feature-dependency",
+      "specifier": "#/features/computerUse/computerUse",
+      "reason": "COMPUTER_USE_FLAG_ID is the shared opt-in flag: the goal timeout watchdog only arms when computer use is enabled, so both features read one flag id; the id needs a core-owned home before this edge can be removed."
+    },
+    {
+      "file": "src/features/goal/goalService.ts",
+      "rule": "feature-dependency",
+      "specifier": "#/features/computerUse/continuationPolicy",
+      "reason": "isStop classifies the computer-use run checkpoint decision the goal watchdog reads before continuing a goal; the predicate needs a shared contract before this edge can be removed."
+    },
+    {
+      "file": "src/features/goal/goalService.ts",
+      "rule": "feature-dependency",
+      "specifier": "#/features/computerUse/runSupervisor",
+      "reason": "IAgentRunSupervisor is the DI contract the goal watchdog resolves to read the run checkpoint for a goal; the interface needs a core-owned home before this edge can be removed."
+    },
+    {
+      "file": "src/features/swarm/session/sessionSwarmService.ts",
+      "rule": "feature-dependency",
+      "specifier": "#/features/tower/tower",
+      "reason": "hasPinnedPermissionMode keeps a rebuilt swarm session from re-applying a permission mode that the profile pins; the helper lives in tower/tower, so this edge needs a shared contract before it can be removed."
+    },
+    {
+      "file": "src/human/agent/origin.ts",
+      "rule": "human-escapes-kernel",
+      "specifier": "../../agent/prompt/promptMetadataText",
+      "reason": "the human origin module imports the v2 promptDisplayTextFromContentParts helper by relative path; the helper must move into human, or origin out of human, before this entry can be removed."
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import {
   stripDynamicToolContext,
 } from './dynamicTools';
 import { TOOL_SELECT_FLAG_ID } from './flag';
+import { toolDisclosureEnabled } from './toolDisclosurePolicy';
 import {
   IAgentToolSelectService,
   SELECT_TOOLS_TOOL_NAME,
@@ -83,11 +84,16 @@ export class AgentToolSelectService extends Service implements IAgentToolSelectS
 
   enabled(): boolean {
     const capabilities = this.profile.getModelCapabilities();
-    return (
-      capabilities.dynamically_loaded_tools === true &&
-      capabilities.tool_use &&
-      this.flags.enabled(TOOL_SELECT_FLAG_ID)
-    );
+    return toolDisclosureEnabled({
+      toolUse: capabilities.tool_use === true,
+      dynamicallyLoadedTools: capabilities.dynamically_loaded_tools === true,
+      flagEnabled: this.flags.enabled(TOOL_SELECT_FLAG_ID),
+      hasDeferredTools: this.hasDeferredTools(),
+    });
+  }
+
+  private hasDeferredTools(): boolean {
+    return this.toolRegistry.list().some((entry) => entry.disclosure === 'deferred');
   }
 
   shapeTools(entries: readonly ToolInfo[]): readonly ShapedToolEntry[] {

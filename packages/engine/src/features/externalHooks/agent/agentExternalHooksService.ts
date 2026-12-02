@@ -174,7 +174,7 @@ export class AgentExternalHooksService extends Service implements IAgentExternal
         const decision = await this.runPreToolUse(event);
         if (decision === undefined) return;
         if (decision.kind === 'approve') {
-          event.allow();
+          event.approveAsk();
           return;
         }
         event.veto(denyToolExecution(decision.reason));

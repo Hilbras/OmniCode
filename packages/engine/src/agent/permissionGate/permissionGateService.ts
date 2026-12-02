@@ -51,7 +51,11 @@ export class AgentPermissionGate extends Service implements IAgentPermissionGate
     });
     const { result, policyName } = evaluation;
     if (result.kind === 'ask') {
-      event.waitUntil(() => this.toolApproval.requestToolApproval(event, result, policyName));
+      event.waitUntil(async () =>
+        event.approveAskRequested
+          ? undefined
+          : this.toolApproval.requestToolApproval(event, result, policyName),
+      );
       return;
     }
     if (result.kind === 'approve') {

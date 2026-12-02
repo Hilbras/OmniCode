@@ -1,5 +1,5 @@
 import { Service } from '@hilbras/omnicode-base/di/service';
-import type { IAgentReminderService } from '#/features/reminder/reminderService';
+import type { IAgentReminderService } from '#/agent/reminder/contract';
 import { IAgentContextMemoryService } from '#/agent/contextMemory/contextMemory';
 import type { ContextMessage } from '#/agent/contextMemory/types';
 import { IFlagService } from '#/app/flag/flag';

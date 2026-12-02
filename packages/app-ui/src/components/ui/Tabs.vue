@@ -27,12 +27,12 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 </template>
 
 <style scoped>
-.ui-tabs { display: flex; gap: 0; border-bottom: 0.5px solid var(--color-line); }
+.ui-tabs { display: flex; gap: 0; border-bottom: var(--p-hairline) solid var(--color-line); }
 .ui-tabs__item {
   padding: var(--space-2) 14px;
-  margin-bottom: -0.5px;
+  margin-bottom: calc(var(--p-hairline) * -1);
   border: none;
-  border-bottom: 0.5px solid transparent;
+  border-bottom: var(--p-hairline) solid transparent;
   background: transparent;
   color: var(--color-text-muted);
   font-family: var(--font-ui);

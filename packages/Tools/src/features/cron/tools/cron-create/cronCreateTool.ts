@@ -2,7 +2,7 @@ import { registerAgentToolService } from '@hilbras/omnicode-engine/agent/toolReg
 
 import { type ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
-import { literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
+import { escapeRuleSubjectLiteral, literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
 import { IAgentScopeContext } from '@hilbras/omnicode-engine/agent/scopeContext/scopeContext';
 import { IAgentCronService } from '@hilbras/omnicode-engine/features/cron/cronService';
 import { computeNextCronRun, cronToHuman, hasFireWithinYears, parseCronExpression, type ParsedCronExpression } from '@hilbras/omnicode-engine/features/cron/internal/cron-expr';
@@ -107,18 +107,18 @@ export class CronCreateTool implements ICronCreateTool {
       }
     }
 
+    const ruleSubject = JSON.stringify({
+      cron: normalizedCron,
+      prompt: args.prompt,
+      recurring,
+    });
+
     return {
       description: recurring
         ? `Scheduling cron ${normalizedCron}`
         : `Scheduling one-shot ${normalizedCron}`,
-      approvalRule: literalRulePattern(
-        this.name,
-        JSON.stringify({
-          cron: normalizedCron,
-          prompt: args.prompt,
-          recurring,
-        }),
-      ),
+      approvalRule: literalRulePattern(this.name, ruleSubject),
+      matchesRule: (ruleArgs) => ruleArgs === escapeRuleSubjectLiteral(ruleSubject),
       execute: async () => {
         const nowMs = this.cron.now();
 

@@ -1,7 +1,9 @@
 import { Service } from '@hilbras/omnicode-base/di/service';
 import { defineState } from '#/state/state';
-import type { IAgentReminderService } from '#/features/reminder/reminderService';
-import type { ContextInjectionContext } from '#/features/reminder/types';
+import type {
+  ContextInjectionContext,
+  IAgentReminderService,
+} from '#/agent/reminder/contract';
 import type { IAgentPermissionModeService } from '#/agent/permissionMode/permissionMode';
 import type { PermissionMode } from '#/agent/permissionPolicy/types';
 import { IAgentStateService } from '#/agent/state/agentState';

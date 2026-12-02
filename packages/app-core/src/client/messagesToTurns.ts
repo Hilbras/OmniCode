@@ -19,6 +19,7 @@ import {
 import type { AgentMember, ApprovalBlock, ChatTurn, CronTurnData, DiffViewLine, ToolCall, ToolMedia, TurnAttachment, TurnBlock } from './types';
 import { buildDiffLines, buildVerbatimDiffLines } from './diffLines';
 import { normalizeToolName } from '../lib/normalizeToolName';
+import { BROWSER_TOOL_NAME } from '../lib/browserToolName';
 
 const READ_MEDIA_TOOL_RE = /^read[_-]?media(?:file)?$/i;
 const DATA_URL_RE = /^data:([^;]+);base64,(.*)$/s;
@@ -403,6 +404,15 @@ export function buildApprovalBlock(a: AppApprovalRequest): ApprovalBlock {
   const d = (a.display ?? {}) as Record<string, unknown>;
   const kind = typeof d['kind'] === 'string' ? d['kind'] : '';
 
+  // Desktop-browser tool approvals carry the raw operation as `display.detail`
+  // rather than a typed display kind; the presentation layer renders it.
+  if (a.toolName === BROWSER_TOOL_NAME) {
+    const detail = d['detail'];
+    const input = detail !== null && typeof detail === 'object' && !Array.isArray(detail)
+      ? detail as Record<string, unknown> : {};
+    return { kind: 'browser', input };
+  }
+
   if (kind === 'diff') {
     const path = typeof d['path'] === 'string' ? d['path'] : '';
     if (Array.isArray(d['diff'])) {
@@ -433,7 +443,7 @@ export function buildApprovalBlock(a: AppApprovalRequest): ApprovalBlock {
       return { kind: 'diff', path, diff };
     }
     const detail = typeof d['detail'] === 'string' ? d['detail'] : undefined;
-    return { kind: 'fileop', op: operation || kind, path, detail };
+    return { kind: 'fileop', op: operation || kind, path, detail, tool: a.toolName || undefined };
   }
 
   if (kind === 'shell' || kind === 'command') {
@@ -468,6 +478,7 @@ export function buildApprovalBlock(a: AppApprovalRequest): ApprovalBlock {
       op,
       path: typeof d['path'] === 'string' ? d['path'] : '',
       detail: typeof d['detail'] === 'string' ? d['detail'] : undefined,
+      tool: a.toolName || undefined,
     };
   }
 

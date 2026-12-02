@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allowClosure,
   findGrantCollisions,
+  isWriteToolName,
   ruleTool,
 } from '#/agent/permissionRules/ruleAliasClosure';
 
@@ -29,6 +30,16 @@ describe('allowClosure', () => {
 
   it('does not widen MCP grants across servers', () => {
     expect(allowClosure('mcp__github__*')).toEqual(['mcp__github__*']);
+  });
+});
+
+describe('isWriteToolName', () => {
+  it('accepts every write-family member and rejects other tools', () => {
+    for (const tool of ['Edit', 'Write', 'ApplyPatch', 'NotebookEdit', 'RestoreFile']) {
+      expect(isWriteToolName(tool)).toBe(true);
+    }
+    expect(isWriteToolName('Read')).toBe(false);
+    expect(isWriteToolName(undefined)).toBe(false);
   });
 });
 

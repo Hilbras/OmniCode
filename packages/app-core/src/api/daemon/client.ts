@@ -56,6 +56,9 @@ import type {
   PromptSubmission,
   PromptSubmitResult,
   QuestionResponse,
+  RemoteControlStatus,
+  SessionContextItemDetail,
+  SessionContextItemsResponse,
   SessionsPage,
   SessionContextSummary,
   SessionPlan,
@@ -72,6 +75,7 @@ import type {
   V2BatchSessionResponse,
 } from '../types';
 import { DaemonHttpClient, FORK_TIMEOUT_MS, type RestQuery } from './http';
+import type { RcDeviceList } from '../../lib/rcDevicesApi';
 import { FileTooLargeError, isDaemonApiError, unsupportedCapability } from '../errors';
 import type { AgentProjector } from './projector';
 
@@ -515,6 +519,57 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       backend: data.backend === 'v2' ? 'v2' : 'v1',
       webTitle: data.web_title ?? '',
     };
+  }
+
+  async getRemoteControlStatus(): Promise<RemoteControlStatus> {
+    return this.http.get<RemoteControlStatus>('/remote-control');
+  }
+
+  async setRemoteControlEnabled(enabled: boolean): Promise<RemoteControlStatus> {
+    return this.http.post<RemoteControlStatus>('/remote-control', { enabled });
+  }
+
+  async listRemoteControlDevices(): Promise<RcDeviceList> {
+    return this.http.get<RcDeviceList>('/remote-control/devices');
+  }
+
+  async renameRemoteControlDevice(deviceId: string, alias: string): Promise<void> {
+    await this.http.patch<{ ok: true }>(`/remote-control/devices/${encodeURIComponent(deviceId)}`, { alias });
+  }
+
+  async deactivateRemoteControlDevice(deviceId: string): Promise<void> {
+    await this.http.post<{ ok: true }>(`/remote-control/devices/${encodeURIComponent(deviceId)}/deactivate`, {});
+  }
+
+  async deleteRemoteControlDevice(deviceId: string): Promise<void> {
+    await this.http.delete<{ ok: true }>(`/remote-control/devices/${encodeURIComponent(deviceId)}`);
+  }
+
+  async getSessionContextItems(
+    sessionId: string,
+    query?: { agentId?: string; role?: string; roles?: readonly string[]; offset?: number; limit?: number },
+    _options?: ReadRequestOptions,
+  ): Promise<SessionContextItemsResponse> {
+    return this.http.get<SessionContextItemsResponse>(
+      `/sessions/${encodeURIComponent(sessionId)}/context/items`,
+      {
+        agent_id: query?.agentId,
+        role: query?.roles?.length ? query.roles : query?.role,
+        offset: query?.offset !== undefined ? String(query.offset) : undefined,
+        limit: query?.limit !== undefined ? String(query.limit) : undefined,
+      },
+    );
+  }
+
+  async getSessionContextItem(
+    sessionId: string,
+    itemId: string,
+    agentId?: string,
+  ): Promise<SessionContextItemDetail> {
+    return this.http.get<SessionContextItemDetail>(
+      `/sessions/${encodeURIComponent(sessionId)}/context/items/${encodeURIComponent(itemId)}`,
+      { agent_id: agentId },
+    );
   }
 
   uiCapabilities(): UiCapabilities {
@@ -1956,6 +2011,7 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
       defaultPermissionMode: 'default_permission_mode',
       defaultPlanMode: 'default_plan_mode',
       autoSessionTitle: 'auto_session_title',
+      disableFeedbackSurvey: 'disable_feedback_survey',
       permission: 'permission',
       hooks: 'hooks',
       services: 'services',
@@ -2606,12 +2662,23 @@ export class DaemonOmnicodeWebApi implements OmnicodeWebApi {
     } catch {
       sessionRoot = undefined;
     }
+    // A single requested root on a session read that failed is the panel's
+    // primary folder; probe it directly instead of failing every row.
+    if (sessionRoot === undefined && input.roots.length === 1) {
+      sessionRoot = input.roots[0];
+    }
     let status: GitStatusBatchResult['results'][string] | undefined;
     if (sessionRoot !== undefined) {
       try {
         status = await this.getGitStatus(sessionId);
       } catch (error) {
-        errors[sessionRoot] = { code: 0, msg: error instanceof Error ? error.message : String(error) };
+        // Preserve the daemon code: 40908 means "not a git repository", which
+        // the session-info rows render as their non-git state. Folding it into
+        // code 0 would report a load failure for a healthy folder.
+        errors[sessionRoot] = {
+          code: (isDaemonApiError(error) ? error.code : 0) ?? 0,
+          msg: error instanceof Error ? error.message : String(error),
+        };
       }
     }
     for (const root of input.roots) {

@@ -20,7 +20,10 @@ export type OAuthRegionSupport = 'pending' | 'supported' | 'unsupported';
 export interface OAuthLoginCard {
   region?: OAuthRegion;
   titleKey: string;
-  hintKey: string;
+  /** Optional: the domain-branded card variant carries no separate hint. */
+  hintKey?: string;
+  /** Optional domain shown as the branded part of the card title. */
+  domain?: string;
   /** True while the daemon-support probe is still in flight — the cards stay
       visible (nothing visibly swaps on the common region-aware path) but must
       not be clickable: on a pre-region daemon a click would send a region the
@@ -32,7 +35,10 @@ export interface OAuthLoginCard {
 export interface OAuthLoginCardSpec {
   region: OAuthRegion;
   titleKey: string;
-  hintKey: string;
+  /** Optional: the domain-branded card variant carries no separate hint. */
+  hintKey?: string;
+  /** Optional domain shown as the branded part of the card title. */
+  domain?: string;
 }
 
 /** The cards to show on the choice step.

@@ -303,8 +303,8 @@ describe('Vercel tool approval rules', () => {
     const execution = runnableExecution(tool.resolveExecution({ project: 'my-app' }));
 
     expect(execution.approvalRule).toBe('VercelListDeployments');
-    expect(execution.matchesRule?.('vercel:my-app')).toBe(true);
-    expect(execution.matchesRule?.('vercel:other-app')).toBe(false);
+    expect(execution.matchesRule?.('vercel:my-app', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('vercel:other-app', 'allow')).toBe(false);
   });
 
   it('matches the deployment subject for deployment scoped tools', () => {
@@ -315,8 +315,8 @@ describe('Vercel tool approval rules', () => {
     const execution = runnableExecution(tool.resolveExecution({ deployment: 'dpl_1' }));
 
     expect(execution.approvalRule).toBe('VercelGetDeployment');
-    expect(execution.matchesRule?.('vercel:deployment:dpl_1')).toBe(true);
-    expect(execution.matchesRule?.('vercel:deployment:dpl_2')).toBe(false);
+    expect(execution.matchesRule?.('vercel:deployment:dpl_1', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('vercel:deployment:dpl_2', 'allow')).toBe(false);
   });
 
   it('matches a fixed subject for the account tools', () => {
@@ -329,8 +329,8 @@ describe('Vercel tool approval rules', () => {
       new VercelGetAuthenticatedUserTool(service, flags).resolveExecution({}),
     );
 
-    expect(projects.matchesRule?.('vercel:projects')).toBe(true);
-    expect(projects.matchesRule?.('vercel:user')).toBe(false);
-    expect(user.matchesRule?.('vercel:user')).toBe(true);
+    expect(projects.matchesRule?.('vercel:projects', 'allow')).toBe(true);
+    expect(projects.matchesRule?.('vercel:user', 'allow')).toBe(false);
+    expect(user.matchesRule?.('vercel:user', 'allow')).toBe(true);
   });
 });

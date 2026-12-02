@@ -82,6 +82,26 @@ describe('planPermissionEscalation', () => {
     expect(sameTool.rejected[0]?.reason).toBe('weaken-existing-deny');
   });
 
+  it('refuses a write-tool allow that would weaken a deny on another write tool', () => {
+    const plan = planPermissionEscalation({
+      requested: [rule({ pattern: 'Write(src/**)' })],
+      allowedTools: ['Edit', 'Write', 'Read'],
+      existingRules: [rule({ decision: 'deny', pattern: 'Edit(secrets/**)' })],
+    });
+    expect(plan.accepted).toEqual([]);
+    expect(plan.rejected[0]?.reason).toBe('weaken-existing-deny');
+  });
+
+  it('still accepts a disjoint tool allow beside a write deny', () => {
+    const plan = planPermissionEscalation({
+      requested: [rule({ pattern: 'Read(src/**)' })],
+      allowedTools: ['Edit', 'Write', 'Read'],
+      existingRules: [rule({ decision: 'deny', pattern: 'Edit(secrets/**)' })],
+    });
+    expect(plan.accepted).toHaveLength(1);
+    expect(plan.rejected).toEqual([]);
+  });
+
   it('accepts a strengthening deny rule', () => {
     const plan = planPermissionEscalation({
       requested: [rule({ decision: 'deny', pattern: 'Bash(rm -rf *)' })],

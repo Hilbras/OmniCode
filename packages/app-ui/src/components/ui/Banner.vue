@@ -25,7 +25,7 @@ withDefaults(defineProps<{ variant?: 'info' | 'warning' | 'danger' }>(), { varia
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border: 0.5px solid var(--color-line);
+  border: var(--p-hairline) solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-muted);
@@ -34,6 +34,7 @@ withDefaults(defineProps<{ variant?: 'info' | 'warning' | 'danger' }>(), { varia
   line-height: var(--leading-normal);
 }
 .ui-banner__icon { display: inline-flex; flex: none; }
+.ui-banner__text { flex: 1; min-width: 0; }
 .ui-banner__icon svg { width: 18px; height: 18px; }
 .ui-banner--info { background: var(--color-accent-soft); border-color: var(--color-accent-bd); }
 .ui-banner--warning { background: var(--color-warning-soft); border-color: var(--color-warning-bd); }

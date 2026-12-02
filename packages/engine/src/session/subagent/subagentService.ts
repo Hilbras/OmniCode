@@ -17,7 +17,7 @@ import { applyProfilePromptPrefix } from '#/app/agentProfileCatalog/promptPrefix
 import { IConfigService } from '#/app/config/config';
 import { LifecycleScope } from '#/app/scopes';
 import { Error2, ErrorCodes } from '#/errors';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
+import { IAgentReminderService } from '#/agent/reminder/contract';
 import { createHooks } from '#/hooks';
 import { IModelCatalog, type Model } from '#/llm-adapter/model/catalog';
 import type { Runtime } from '#/runtime/runtime';

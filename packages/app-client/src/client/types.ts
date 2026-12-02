@@ -57,6 +57,14 @@ export interface PromptSkillActivation {
 
 /** A prompt ready to submit: the text plus the rich-text snapshot, uploaded
     attachments and skill selections that travel with it. */
+export interface SideChatTurnError {
+  code?: string;
+  message?: string;
+  statusCode?: number;
+  requestId?: string;
+  endReason?: string;
+}
+
 export interface PromptEnvelope {
   text: string;
   snapshot?: ComposerDocumentSnapshot;

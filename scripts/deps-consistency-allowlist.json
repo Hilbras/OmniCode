@@ -1,1 +1,3 @@
-{}
+{
+  "markstream-vue": "2026-11-27: apps/omnicode-web vendors the Kimi 2.x markdown renderer (markstream-vue 2.0.19); packages/app-markdown still tracks 1.1.4. Remove when the shared package moves to 2.x."
+}

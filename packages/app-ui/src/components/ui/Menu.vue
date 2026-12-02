@@ -6,8 +6,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { registerMenuSurface } from '../../composables/menuStack';
 
 // `menu` for action lists (the default); `dialog` for popovers whose content
-// isn't menuitems (search inputs, grids — e.g. SessionEmojiPicker).
-withDefaults(defineProps<{ role?: 'menu' | 'dialog' }>(), { role: 'menu' });
+// isn't menuitems (search inputs, grids — e.g. SessionEmojiPicker); `listbox`
+// for selection lists whose entries carry role="option".
+withDefaults(defineProps<{ role?: 'menu' | 'dialog' | 'listbox' }>(), { role: 'menu' });
 
 // Expose the panel element so call sites can anchor / outside-click against the
 // menu surface (positioning is intentionally left to the consumer).
@@ -36,7 +37,7 @@ onBeforeUnmount(() => releaseSurface?.());
   background: var(--color-menu-bg);
   -webkit-backdrop-filter: var(--p-menu-backdrop);
   backdrop-filter: var(--p-menu-backdrop);
-  border: 0.5px solid var(--color-line);
+  border: var(--p-hairline) solid var(--color-line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-menu);
   display: flex;

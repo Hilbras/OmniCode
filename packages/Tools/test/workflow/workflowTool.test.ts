@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { IAgentToolExecutorService } from '@hilbras/omnicode-engine/agent/toolExecutor/toolExecutor';
+import { matchPermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/matchesRule';
+import type { PermissionRule } from '@hilbras/omnicode-engine/agent/permissionRules/permissionRules';
 import type { ExecutableToolContext, RunnableToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 
 import { WorkflowTool } from '#/workflow/workflowTool';
@@ -73,6 +75,37 @@ describe('Workflow tool', () => {
     expect(result.isError).toBe(true);
     expect(seen).toEqual([]);
     expect(text(result)).toContain('dependency cycle');
+  });
+
+  it('matches a session approval rule for the same workflow id only', () => {
+    const { tool } = compose();
+    const same = tool.resolveExecution({
+      id: 'explore',
+      steps: [{ id: 'a', tool: 'Read', args: { path: 'a.ts' } }],
+    }) as RunnableToolExecution;
+    const rule: PermissionRule = { decision: 'allow', scope: 'user', pattern: same.approvalRule };
+
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'Workflow',
+        execution: same,
+        args: { id: 'explore' },
+      })?.strategy,
+    ).toBe('matches_rule');
+
+    const other = tool.resolveExecution({
+      id: 'other',
+      steps: [{ id: 'a', tool: 'Read', args: { path: 'a.ts' } }],
+    }) as RunnableToolExecution;
+    expect(
+      matchPermissionRule({
+        rule,
+        toolName: 'Workflow',
+        execution: other,
+        args: { id: 'other' },
+      }),
+    ).toBeUndefined();
   });
 });
 

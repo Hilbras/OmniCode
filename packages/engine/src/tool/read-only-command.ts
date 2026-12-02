@@ -176,24 +176,120 @@ function invocationFromCommand(command: BashSyntaxNode): { name: string; args: s
   return { name, args: rest };
 }
 
-function isReadOnlyGitInvocation(args: readonly string[]): boolean {
-  const rest = dropLeadingOptions(args, new Set(['-C', '--git-dir', '--work-tree', '-c']));
-  let i = 0;
-  while (i < rest.length && rest[i]!.startsWith('-')) {
-    const arg = rest[i]!;
-    if (arg === '--no-pager' || arg === '--no-ext-diff') {
+const FIND_WRITE_PREDICATE_PREFIXES = ['-exec', '-ok', '-fls', '-fprint'] as const;
+
+function isReadOnlyFindInvocation(args: readonly string[]): boolean {
+  return !args.some(
+    (arg) => arg === '-delete' || FIND_WRITE_PREDICATE_PREFIXES.some((prefix) => arg.startsWith(prefix)),
+  );
+}
+
+const SORT_WRITE_OPTIONS = ['--output', '--compress-program'] as const;
+
+function isReadOnlySortInvocation(args: readonly string[]): boolean {
+  return !args.some(
+    (arg) =>
+      (arg.startsWith('-o') && !arg.startsWith('--')) ||
+      SORT_WRITE_OPTIONS.some((option) => arg === option || arg.startsWith(`${option}=`)),
+  );
+}
+
+const UNIQ_VALUE_OPTIONS = new Set<string>([
+  '-f',
+  '--skip-fields',
+  '-s',
+  '--skip-chars',
+  '-w',
+  '--check-chars',
+]);
+
+function isReadOnlyUniqInvocation(args: readonly string[]): boolean {
+  let operands = 0;
+  let optionsEnded = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (!optionsEnded && arg === '--') {
+      optionsEnded = true;
+      continue;
+    }
+    if (!optionsEnded && arg.startsWith('-') && arg !== '-') {
+      if (!UNIQ_VALUE_OPTIONS.has(arg)) continue;
+      if (i + 1 >= args.length) return false;
       i += 1;
       continue;
     }
-    if ((arg === '-C' || arg === '--git-dir' || arg === '--work-tree' || arg === '-c') && i + 1 < rest.length) {
-      i += 2;
-      continue;
+    operands += 1;
+  }
+  return operands < 2;
+}
+
+function isShortOptionClusterContaining(arg: string, letter: string): boolean {
+  return arg.startsWith('-') && !arg.startsWith('--') && arg.includes(letter);
+}
+
+function isReadOnlyTreeInvocation(args: readonly string[]): boolean {
+  return !args.some(
+    (arg) => arg === '--output' || arg.startsWith('--output=') || isShortOptionClusterContaining(arg, 'o'),
+  );
+}
+
+function isReadOnlyFileInvocation(args: readonly string[]): boolean {
+  return !args.some((arg) => arg === '--compile' || isShortOptionClusterContaining(arg, 'C'));
+}
+
+const GIT_GLOBAL_FLAGS = new Set<string>(['--no-pager', '--no-ext-diff']);
+const GIT_GLOBAL_DENIED_SHORT_OPTIONS = ['-c', '-C'] as const;
+const GIT_GLOBAL_DENIED_LONG_OPTIONS = new Set<string>([
+  '--config-env',
+  '--exec-path',
+  '--git-dir',
+  '--work-tree',
+]);
+
+function isDeniedGitGlobalOption(arg: string): boolean {
+  if (GIT_GLOBAL_DENIED_SHORT_OPTIONS.some((option) => arg.startsWith(option))) return true;
+  for (const option of GIT_GLOBAL_DENIED_LONG_OPTIONS) {
+    if (arg === option || arg.startsWith(`${option}=`)) return true;
+  }
+  return false;
+}
+
+function isDeniedGitSubcommandOption(subcommand: string, arg: string): boolean {
+  if (arg === '--output' || arg.startsWith('--output=')) return true;
+  if (arg === '--open-files-in-pager' || arg.startsWith('--open-files-in-pager=')) return true;
+  return subcommand === 'grep' && arg.startsWith('-O');
+}
+
+function isReadOnlyGitInvocation(args: readonly string[]): boolean {
+  let i = 0;
+  while (i < args.length) {
+    const arg = args[i]!;
+    if (arg === '--') {
+      i += 1;
+      break;
     }
+    if (!arg.startsWith('-')) break;
+    if (isDeniedGitGlobalOption(arg)) return false;
+    if (!GIT_GLOBAL_FLAGS.has(arg)) return false;
     i += 1;
   }
-  const subcommand = rest[i];
+  const subcommand = args[i];
   if (subcommand === undefined) return true;
   if (!READ_ONLY_GIT_SUBCOMMANDS.has(subcommand)) return false;
+  return !args.slice(i + 1).some((arg) => isDeniedGitSubcommandOption(subcommand, arg));
+}
+
+/**
+ * Verbs that read only while their arguments cannot write an output file or
+ * spawn a program; a bare verb-name check is not enough for them.
+ */
+function isReadOnlyInvocation(name: string, args: readonly string[]): boolean {
+  if (name === 'find') return isReadOnlyFindInvocation(args);
+  if (name === 'sort') return isReadOnlySortInvocation(args);
+  if (name === 'uniq') return isReadOnlyUniqInvocation(args);
+  if (name === 'tree') return isReadOnlyTreeInvocation(args);
+  if (name === 'file') return isReadOnlyFileInvocation(args);
+  if (name === 'git') return isReadOnlyGitInvocation(args);
   return true;
 }
 
@@ -227,7 +323,6 @@ export function isReadOnlyBashCommand(args: unknown, parser: IBashParserService)
       return true;
     }
     if (!READ_ONLY_BASH_COMMANDS.has(invocation.name)) return false;
-    if (invocation.name === 'git') return isReadOnlyGitInvocation(invocation.args);
-    return true;
+    return isReadOnlyInvocation(invocation.name, invocation.args);
   });
 }

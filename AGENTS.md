@@ -244,6 +244,7 @@ constraints and decisions; do not narrate the diff.
 | `apps/omnicode-vis/server` | Hono visualisation daemon. |
 | `apps/omnicode-vis/web` | React 19 + Vite visualisation app. |
 | `apps/omnicode-web` | Vue 3 + Vite web shell over the shared `packages/app-*` packages; the full renderer port remains owned by `docs/plans/web-app-and-electron-plan.md`. |
+| `apps/omnicode-desktop` | Electron shell around the built `apps/omnicode-web` renderer; starts the server in-process on loopback, serves the renderer over `app://renderer`, and injects origin/token through the `kimiDesktop` preload bridge. |
 | `packages/base` | DI container, scopes, fibers, collections, logging. |
 | `packages/auth` | Authentication primitives. |
 | `packages/Kaos` | Execution environment: filesystem, processes, SSH, sandbox seams. |
@@ -311,6 +312,7 @@ CLI development:
 ```bash
 pnpm dev:cli
 pnpm dev:server
+pnpm dev:desktop
 ```
 
 Build:
@@ -318,7 +320,22 @@ Build:
 ```bash
 pnpm build
 pnpm build:cli
+pnpm build:desktop
+pnpm dist:desktop
 ```
+
+The desktop build runs the web renderer build with `__KIMI_CODE_DESKTOP__` set and emits
+`apps/omnicode-desktop/desktop-dist` plus the Electron bundles in `out/`;
+`pnpm --filter @hilbras/omnicode-desktop start` runs the built app. `pnpm dist:desktop`
+runs electron-builder for the current platform (Linux builds a `.deb` only and updates
+through `DebUpdater`; dmg/zip or NSIS elsewhere) into
+`apps/omnicode-desktop/dist-app`. The packaged app reads the rolling fixed-tag feed
+(`desktop-latest`/`desktop-canary-latest` under `Hilbras/OmniCode` releases);
+`pnpm --filter @hilbras/omnicode-desktop publish:update` uploads the deb and channel
+YAML. Set `OMNICODE_DESKTOP_UPDATE_URL` (and optionally `OMNICODE_DESKTOP_NOTES_BASE`)
+at launch for a generic/CDN feed. Stable/canary channels come from the package version;
+`-preview.` builds never update. The update system design and acceptance criteria live
+in `docs/plans/desktop-update-system.md`.
 
 Typecheck:
 
@@ -353,12 +370,15 @@ pnpm check:project
 pnpm check:generated
 pnpm check:tests
 pnpm check:command-paths
+pnpm check:motion
 pnpm check:typecheck
 pnpm check:skills
 ```
 
 `pnpm check:package` and `pnpm check:cli-artifact` are not in that chain: both need
-a build first, so CI runs them in its `package-hygiene` job.
+a build first, so CI runs them in its `package-hygiene` job. `pnpm check:bundle` also
+needs a web build: it reads `apps/omnicode-web/dist/.vite/manifest.json` and fails on the
+initial JS/CSS budget instead of silently growing the entry graph.
 
 The local delivery gate is `pnpm preflight` (install check, guards, lint, a full-graph
 typecheck, fourteen targeted suites, eval gate — 17 steps). Its typecheck step is

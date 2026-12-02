@@ -10,7 +10,6 @@ import {
   isError2,
   MAX_ARCHIVE_BYTES,
   type CatalogCreateInput,
-  type GlobalMcpServerConfig,
   type Scope,
 } from '@hilbras/omnicode-core';
 import { z } from 'zod';
@@ -18,6 +17,7 @@ import { z } from 'zod';
 import { defineRoute } from '../../middleware/defineRoute';
 import { errEnvelope, okEnvelope } from '../../protocol/envelope';
 import { ErrorCode } from '../../protocol/error-codes';
+import { mcpServerConfigSchema } from '../../protocol/rest-mcp';
 
 interface UploadPart {
   readonly file: AsyncIterable<Buffer>;
@@ -27,6 +27,7 @@ interface UploadPart {
 interface CatalogRequest {
   readonly id: string;
   readonly body?: unknown;
+  readonly params?: { readonly name?: string };
   readonly query: { readonly cwd?: string };
   readonly headers: Record<string, unknown>;
   readonly file?: () => Promise<UploadPart | undefined>;
@@ -46,6 +47,11 @@ interface V2CatalogRouteHost {
     handler: (req: CatalogRequest, reply: CatalogReply) => Promise<void> | void,
   ): unknown;
   post(
+    path: string,
+    options: { preHandler: unknown[]; schema?: Record<string, unknown> },
+    handler: (req: CatalogRequest, reply: CatalogReply) => Promise<void> | void,
+  ): unknown;
+  delete(
     path: string,
     options: { preHandler: unknown[]; schema?: Record<string, unknown> },
     handler: (req: CatalogRequest, reply: CatalogReply) => Promise<void> | void,
@@ -85,12 +91,23 @@ const importSummarySchema = z.object({
   errors: z.array(z.string()),
 });
 
+const catalogDeleteResultSchema = z.object({ deleted: z.boolean() });
+
+const catalogContentSchema = z
+  .object({
+    name: z.string(),
+    path: z.string(),
+    source: z.string(),
+    content: z.string(),
+  })
+  .nullable();
+
 const mcpServersExportSchema = z.object({
   mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())),
 });
 
 const mcpServersImportBodySchema = z.object({
-  mcpServers: z.record(z.string(), z.record(z.string(), z.unknown())),
+  mcpServers: z.record(z.string(), mcpServerConfigSchema),
 });
 
 const detailsSchema = z.array(z.object({ path: z.string(), message: z.string() }));
@@ -260,6 +277,35 @@ export function registerV2CatalogRoutes(app: V2CatalogRouteHost, core: Scope): v
     listSkills.path,
     listSkills.options,
     listSkills.handler as unknown as Parameters<V2CatalogRouteHost['get']>[2],
+  );
+
+  const readSkillContent = defineRoute(
+    {
+      method: 'GET',
+      path: '/skills/{name}/content',
+      params: z.object({ name: z.string().min(1) }),
+      querystring: catalogQuerySchema,
+      success: { data: catalogContentSchema },
+      errors: errorSchemas,
+      description:
+        'Read one skill file as text. Returns null when no skill with that name is visible to the catalog.',
+      tags: ['v2-catalog'],
+    },
+    async (req, reply) => {
+      try {
+        const content = await catalog().readSkillContent(req.params?.name ?? '', {
+          cwd: req.query.cwd,
+        });
+        reply.send(okEnvelope(content, req.id));
+      } catch (error) {
+        mapped(reply, req.id, error);
+      }
+    },
+  );
+  app.get(
+    readSkillContent.path,
+    readSkillContent.options,
+    readSkillContent.handler as unknown as Parameters<V2CatalogRouteHost['get']>[2],
   );
 
   const createSkill = defineRoute(
@@ -447,6 +493,93 @@ export function registerV2CatalogRoutes(app: V2CatalogRouteHost, core: Scope): v
     createAgent.handler as unknown as Parameters<V2CatalogRouteHost['post']>[2],
   );
 
+  const deleteSkillRoute = defineRoute(
+    {
+      method: 'DELETE',
+      path: '/skills/{name}',
+      params: z.object({ name: z.string().min(1) }),
+      querystring: catalogQuerySchema,
+      success: { data: catalogDeleteResultSchema },
+      errors: errorSchemas,
+      description:
+        'Delete a user-level skill directory. Builtin, plugin, project and extra skills are refused with `deleted: false`.',
+      tags: ['v2-catalog'],
+    },
+    async (req, reply) => {
+      try {
+        const deleted = await catalog().deleteSkill(req.params?.name ?? '', {
+          cwd: req.query.cwd,
+        });
+        reply.send(okEnvelope({ deleted }, req.id));
+      } catch (error) {
+        mapped(reply, req.id, error);
+      }
+    },
+  );
+  app.delete(
+    deleteSkillRoute.path,
+    deleteSkillRoute.options,
+    deleteSkillRoute.handler as unknown as Parameters<V2CatalogRouteHost['delete']>[2],
+  );
+
+  const deleteAgentRoute = defineRoute(
+    {
+      method: 'DELETE',
+      path: '/agents/{name}',
+      params: z.object({ name: z.string().min(1) }),
+      querystring: catalogQuerySchema,
+      success: { data: catalogDeleteResultSchema },
+      errors: errorSchemas,
+      description:
+        'Delete a user-level agent profile file. Profiles from other sources are refused with `deleted: false`.',
+      tags: ['v2-catalog'],
+    },
+    async (req, reply) => {
+      try {
+        const deleted = await catalog().deleteAgentProfile(req.params?.name ?? '', {
+          cwd: req.query.cwd,
+        });
+        reply.send(okEnvelope({ deleted }, req.id));
+      } catch (error) {
+        mapped(reply, req.id, error);
+      }
+    },
+  );
+  app.delete(
+    deleteAgentRoute.path,
+    deleteAgentRoute.options,
+    deleteAgentRoute.handler as unknown as Parameters<V2CatalogRouteHost['delete']>[2],
+  );
+
+  const readAgentContent = defineRoute(
+    {
+      method: 'GET',
+      path: '/agents/{name}/content',
+      params: z.object({ name: z.string().min(1) }),
+      querystring: catalogQuerySchema,
+      success: { data: catalogContentSchema },
+      errors: errorSchemas,
+      description:
+        'Read one agent profile file as text. Returns null when no profile with that name is visible to the catalog.',
+      tags: ['v2-catalog'],
+    },
+    async (req, reply) => {
+      try {
+        const content = await catalog().readAgentProfileContent(req.params?.name ?? '', {
+          cwd: req.query.cwd,
+        });
+        reply.send(okEnvelope(content, req.id));
+      } catch (error) {
+        mapped(reply, req.id, error);
+      }
+    },
+  );
+  app.get(
+    readAgentContent.path,
+    readAgentContent.options,
+    readAgentContent.handler as unknown as Parameters<V2CatalogRouteHost['get']>[2],
+  );
+
   const importAgents = defineRoute(
     {
       method: 'POST',
@@ -551,7 +684,7 @@ export function registerV2CatalogRoutes(app: V2CatalogRouteHost, core: Scope): v
             continue;
           }
           try {
-            await mcp.addServer({ ...config, name } as GlobalMcpServerConfig, {
+            await mcp.addServer({ ...config, name }, {
               cwd: req.query.cwd,
             });
             imported.push(name);

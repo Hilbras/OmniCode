@@ -154,9 +154,17 @@ export function useAppDialogs(dialogDeps?: AppDialogsDeps) {
 
   async function openModelPicker(targetSid?: string): Promise<void> {
     modelPickerTargetSid.value = targetSid;
-    modelsLoading.value = true;
     modelsUnavailable.value = false;
     showModelPicker.value = true;
+    // The picker opens instantly on the already-loaded catalog. Provider
+    // refreshes are explicit (Settings → Providers or a cold catalog): doing
+    // one on every open makes an unrelated provider outage look like the
+    // picker failed, even though its cached models are perfectly usable.
+    if (client.models.value.length > 0) {
+      modelsLoading.value = false;
+      return;
+    }
+    modelsLoading.value = true;
     try {
       await client.refreshAllProviders();
     } catch {

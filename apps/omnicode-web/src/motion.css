@@ -1,0 +1,84 @@
+:root {
+  --motion-press: 90ms;
+  --motion-hover: 120ms;
+  --motion-state: 160ms;
+  --motion-view: 200ms;
+  --motion-distance-1: 2px;
+  --motion-distance-2: 4px;
+  --motion-distance-3: 8px;
+  --motion-scale-press: 0.985;
+}
+
+.motion-press {
+  transition: transform var(--motion-press) var(--ease-out), opacity var(--motion-hover) var(--ease-out);
+}
+.motion-press:active {
+  transform: scale(var(--motion-scale-press));
+  opacity: 0.92;
+}
+
+.motion-lift {
+  transition: transform var(--motion-hover) var(--ease-out), box-shadow var(--motion-hover) var(--ease-out), background-color var(--motion-hover) var(--ease-out);
+}
+.motion-lift:hover {
+  transform: translateY(calc(-1 * var(--motion-distance-1)));
+}
+
+.motion-fade {
+  transition: opacity var(--motion-state) var(--ease-out);
+}
+.motion-fade-enter-from,
+.motion-fade-leave-to {
+  opacity: 0;
+}
+
+.motion-slide-up {
+  transition: transform var(--motion-view) var(--ease-out), opacity var(--motion-view) var(--ease-out);
+}
+.motion-slide-up-enter-from,
+.motion-slide-up-leave-to {
+  transform: translateY(var(--motion-distance-2));
+  opacity: 0;
+}
+
+.motion-slide-inline {
+  transition: transform var(--motion-view) var(--ease-out), opacity var(--motion-view) var(--ease-out);
+}
+.motion-slide-inline-enter-from,
+.motion-slide-inline-leave-to {
+  transform: translateX(var(--motion-distance-3));
+  opacity: 0;
+}
+
+.motion-stagger > * {
+  transition: transform var(--motion-state) var(--ease-out), opacity var(--motion-state) var(--ease-out);
+}
+.motion-stagger > *:nth-child(1) { transition-delay: 0ms; }
+.motion-stagger > *:nth-child(2) { transition-delay: 16ms; }
+.motion-stagger > *:nth-child(3) { transition-delay: 32ms; }
+.motion-stagger > *:nth-child(4) { transition-delay: 48ms; }
+.motion-stagger > *:nth-child(n + 5) { transition-delay: 64ms; }
+
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+}
+:root[data-motion='off'] .motion-press:active {
+  transform: none;
+}
+
+:root[data-motion='off'] #app,
+:root[data-motion='reduced'] #app {
+  animation: none;
+}

@@ -31,6 +31,8 @@ export interface BeforeExecuteDecision {
 export interface BeforeToolExecuteEvent extends ResolvedToolExecutionHookContext {
   veto(result: ExecutableToolResult): void;
   allow(): void;
+  approveAsk(): void;
+  readonly approveAskRequested: boolean;
   pass(metadata?: unknown): void;
   waitUntil(factory: () => Promise<BeforeExecuteDecision | undefined>): void;
 }

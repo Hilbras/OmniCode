@@ -24,7 +24,7 @@ import type { OAuthRegion } from '@hilbras/app-core/api';
 
 export type { OAuthRegion };
 
-export type OAuthLoginStep = 'starting' | 'device-code' | 'success' | 'expired' | 'error';
+export type OAuthLoginStep = 'starting' | 'device-code' | 'success' | 'denied' | 'expired' | 'error';
 
 export interface OAuthFlowData {
   flowId: string;
@@ -38,6 +38,7 @@ export interface OAuthFlowData {
 export type OAuthLoginStartResult =
   | ({ flowId: string; provider: string; status: 'pending' } & Omit<OAuthFlowData, 'flowId'> & {
         expiresAt: string;
+        error?: string;
       })
   | { flowId: string; provider: string; status: 'authenticated' };
 
@@ -47,7 +48,7 @@ export interface OAuthLoginFlowCallbacks {
   onStartOAuthLogin: (region?: OAuthRegion) => Promise<OAuthLoginStartResult | null>;
   onPollOAuthLogin: () => Promise<{
     flowId: string;
-    status: 'pending' | 'authenticated' | 'expired' | 'cancelled';
+    status: 'pending' | 'authenticated' | 'expired' | 'cancelled' | 'denied';
     resolvedAt?: string;
   } | null>;
   onCancelOAuthLogin: () => Promise<void>;
@@ -75,6 +76,7 @@ export function useOAuthLoginFlow(options: UseOAuthLoginFlowOptions) {
   // True when the error step came from repeated poll failures (daemon gone)
   // rather than startOAuthLogin failing (unsupported endpoint) — picks the copy.
   const pollError = ref(false);
+  const errorMessage = ref<string | null>(null);
   const flow = ref<OAuthFlowData | null>(null);
   const secondsLeft = ref(0);
   // True when the auto-open driver could not deliver the verification URL
@@ -184,6 +186,21 @@ export function useOAuthLoginFlow(options: UseOAuthLoginFlowOptions) {
       consecutivePollFailures = 0;
       if (result.status === 'authenticated') {
         reachSuccess(1200);
+      } else if (result.status === 'denied') {
+        // The user refused on the authorization page: terminal, unlike a
+        // transient poll failure. Keep polling would strand the dialog on the
+        // code screen after the authorization was already refused.
+        stopTimers();
+        dropAuthWake();
+        step.value = 'denied';
+        options.autoOpen?.settle(false);
+        track('oauth_login_step', {
+          stage: 'denied',
+          ok: false,
+          method: 'oauth',
+          duration_ms: Date.now() - flowStartedAt,
+          error_class: 'denied',
+        });
       } else if (result.status === 'expired' || result.status === 'cancelled') {
         stopTimers();
         dropAuthWake();
@@ -230,6 +247,7 @@ export function useOAuthLoginFlow(options: UseOAuthLoginFlowOptions) {
     dropAuthWake();
     flow.value = null;
     pollError.value = false;
+    errorMessage.value = null;
     consecutivePollFailures = 0;
     flowCancelled = false;
     flowStartedAt = Date.now();
@@ -263,6 +281,7 @@ export function useOAuthLoginFlow(options: UseOAuthLoginFlowOptions) {
       });
       return;
     }
+    errorMessage.value = result.status !== 'authenticated' && result.error ? result.error : null;
 
     // Already-authenticated fast path: the server had a usable cached token and
     // did not issue a device code. Skip the device-code UI entirely and surface
@@ -355,5 +374,5 @@ export function useOAuthLoginFlow(options: UseOAuthLoginFlowOptions) {
     });
   }
 
-  return { step, pollError, flow, secondsLeft, autoOpenBlocked, startFlow, cancelFlow, pollNow };
+  return { step, pollError, errorMessage, flow, secondsLeft, autoOpenBlocked, startFlow, cancelFlow, pollNow };
 }

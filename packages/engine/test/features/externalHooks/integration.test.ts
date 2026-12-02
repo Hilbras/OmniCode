@@ -28,7 +28,10 @@ import { TurnEnded } from '#/agent/loop/turnOps';
 import { IAgentPermissionGate } from '#/agent/permissionGate/permissionGate';
 import { AgentPermissionGate } from '#/agent/permissionGate/permissionGateService';
 import { IAgentPermissionModeService } from '#/agent/permissionMode/permissionMode';
-import { IAgentPermissionPolicyService } from '#/agent/permissionPolicy/permissionPolicy';
+import {
+  IAgentPermissionPolicyService,
+  type PermissionPolicyEvaluation,
+} from '#/agent/permissionPolicy/permissionPolicy';
 import { IAgentPermissionRulesService } from '#/agent/permissionRules/permissionRules';
 import { PromptQueued } from '#/agent/prompt/promptEvents';
 import { IAgentScopeContext, makeAgentScopeContext } from '#/agent/scopeContext/scopeContext';
@@ -40,8 +43,12 @@ import {
   PermissionApprovalRequested,
   PermissionApprovalResolved,
 } from '#/agent/toolApproval/toolApprovalService';
+import { BeforeToolExecuteEmitter } from '#/agent/toolExecutor/beforeToolExecuteEvent';
 import { IAgentToolExecutorService } from '#/agent/toolExecutor/toolExecutor';
-import type { ResolvedToolExecutionHookContext } from '#/agent/toolExecutor/toolHooks';
+import type {
+  BeforeExecuteDecision,
+  ResolvedToolExecutionHookContext,
+} from '#/agent/toolExecutor/toolHooks';
 import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { IConfigService } from '#/app/config/config';
 import { IEventBus, ISessionEventBus } from '#/app/event/eventBus';
@@ -59,6 +66,7 @@ import {
   hooksFromToml,
   hooksToToml,
 } from '#/features/externalHooks/configSection';
+import type { HookDecision } from '#/features/externalHooks/internal/types';
 import { ISessionExternalHooksService } from '#/features/externalHooks/session/sessionExternalHooks';
 import { SessionExternalHooksService } from '#/features/externalHooks/session/sessionExternalHooksService';
 import { createHooks, OrderedHookSlot } from '#/hooks';
@@ -306,6 +314,93 @@ function activateAgentEventBus(ix: TestInstantiationService): IEventBus {
   const agent = ix.get(IAgentScopeContext).agentContext;
   ix.get(ISessionEventBus).activateAgent(agent);
   return ix.get(IEventBus);
+}
+
+interface ApprovalHarnessOptions {
+  readonly policy: PermissionPolicyEvaluation | undefined;
+  readonly hookDecision: HookDecision;
+  readonly hookFirst?: boolean;
+  readonly requestToolApprovalResult?: BeforeExecuteDecision;
+  readonly resolvePermissionResolutionResult?: BeforeExecuteDecision;
+}
+
+function setupApprovalHarness(options: ApprovalHarnessOptions) {
+  const disposables = new DisposableStore();
+  const executorEvents = stubToolExecutorEvents();
+  const requestToolApproval = vi.fn(async () => options.requestToolApprovalResult);
+  const resolvePermissionResolution = vi.fn(
+    async () => options.resolvePermissionResolutionResult,
+  );
+
+  const ix = createServices(disposables, {
+    strict: true,
+    additionalServices: (reg) => {
+      registerStateServices(reg);
+      registerTestAgentWireServices(reg, 'wire/external-hooks');
+      reg.defineInstance(IBootstrapService, stubBootstrap());
+      reg.defineInstance(ISessionContext, stubSessionContext());
+      reg.defineInstance(ISessionMetadata, stubSessionMetadata());
+      reg.definePartialInstance(IConfigService, {});
+      reg.definePartialInstance(IPluginService, {});
+      reg.defineInstance(IAgentContextMemoryService, stubContextMemory());
+      reg.defineInstance(IAgentLoopService, stubLoopWithHooks());
+      registerAgentEventBus(reg);
+      reg.defineInstance(IAgentToolExecutorService, executorEvents.executor);
+      reg.defineInstance(IAgentPermissionModeService, stubPermissionModeService(() => 'manual'));
+      reg.defineInstance(
+        IAgentPermissionPolicyService,
+        stubPermissionPolicyService(() => options.policy),
+      );
+      reg.defineInstance(
+        IAgentPermissionRulesService,
+        stubPermissionRulesService(() => []),
+      );
+      reg.defineInstance(IAgentToolApprovalService, {
+        _serviceBrand: undefined,
+        resolvePermissionResolution,
+        requestToolApproval,
+        formatDenyMessage: (message: string) => message,
+        formatApprovalRejectionMessage: () => '',
+      } as unknown as IAgentToolApprovalService);
+      reg.define(IAgentPermissionGate, AgentPermissionGate);
+      reg.definePartialInstance(IAgentFullCompactionService, {
+        hooks: createHooks(['onWillCompact']),
+      });
+      reg.definePartialInstance(IAgentTaskService, {});
+    },
+  });
+  activateAgentEventBus(ix);
+  ix.set(
+    IExternalHooksRunnerService,
+    stubHookRunner({
+      trigger: async () => [],
+      fireAndForgetTrigger: async () => [],
+      triggerBlock: async () => undefined,
+      resolveDecision: async () => options.hookDecision,
+      hasHooksFor: () => true,
+    }),
+  );
+  ix.set(IAgentExternalHooksService, new SyncDescriptor(AgentExternalHooksService));
+
+  if (options.hookFirst === true) {
+    ix.get(IAgentExternalHooksService);
+    ix.get(IAgentPermissionGate);
+  } else {
+    ix.get(IAgentPermissionGate);
+    ix.get(IAgentExternalHooksService);
+  }
+
+  return {
+    ix,
+    executorEvents,
+    requestToolApproval,
+    resolvePermissionResolution,
+    fire: () => executorEvents.fireBeforeExecute(makeReadContext()),
+    dispose: () => {
+      ix.dispose();
+      disposables.dispose();
+    },
+  };
 }
 
 describe('IExternalHooksRunnerService integration', () => {
@@ -1623,6 +1718,102 @@ describe('IExternalHooksRunnerService integration', () => {
     } finally {
       ix?.dispose();
       disposables.dispose();
+    }
+  });
+
+  it('runs a deferred veto factory after approveAsk instead of returning early', async () => {
+    const emitter = new BeforeToolExecuteEmitter();
+    let factoryRan = false;
+    emitter.event((event) => event.approveAsk());
+    emitter.event((event) => {
+      event.waitUntil(async () => {
+        factoryRan = true;
+        return { veto: { output: 'deferred veto', isError: true } };
+      });
+    });
+
+    const decision = await emitter.fireBeforeExecute(makeReadContext());
+
+    expect(factoryRan).toBe(true);
+    expect(decision).toEqual({ veto: { output: 'deferred veto', isError: true } });
+  });
+
+  it('keeps a policy deny authoritative when the hook is instantiated before the gate', async () => {
+    const harness = setupApprovalHarness({
+      hookFirst: true,
+      hookDecision: { kind: 'approve', reason: 'hook says yes' },
+      policy: {
+        policyName: 'user-configured-deny',
+        result: { kind: 'deny', message: 'denied by policy' },
+      },
+      resolvePermissionResolutionResult: {
+        veto: { output: 'denied by policy', isError: true },
+      },
+    });
+    try {
+      const decision = await harness.fire();
+
+      expect(decision).toEqual({ veto: { output: 'denied by policy', isError: true } });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('converts a policy ask into an allow when a hook approves', async () => {
+    const harness = setupApprovalHarness({
+      hookFirst: true,
+      hookDecision: { kind: 'approve', reason: 'allowed by org policy' },
+      policy: { policyName: 'p', result: { kind: 'ask' } },
+    });
+    try {
+      const decision = await harness.fire();
+
+      expect(decision).toBeUndefined();
+      expect(harness.requestToolApproval).not.toHaveBeenCalled();
+      expect(harness.resolvePermissionResolution).not.toHaveBeenCalled();
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('requests approval for a policy ask when no hook approves', async () => {
+    const harness = setupApprovalHarness({
+      hookDecision: undefined,
+      policy: { policyName: 'p', result: { kind: 'ask' } },
+      requestToolApprovalResult: {
+        veto: { output: 'approval required', isError: true },
+      },
+    });
+    try {
+      const decision = await harness.fire();
+
+      expect(decision).toEqual({ veto: { output: 'approval required', isError: true } });
+      expect(harness.requestToolApproval).toHaveBeenCalledTimes(1);
+      expect(harness.resolvePermissionResolution).not.toHaveBeenCalled();
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('still runs a deferred veto factory registered after a hook approve', async () => {
+    const harness = setupApprovalHarness({
+      hookFirst: true,
+      hookDecision: { kind: 'approve', reason: 'allowed by org policy' },
+      policy: { policyName: 'p', result: { kind: 'ask' } },
+    });
+    try {
+      harness.executorEvents.executor.onBeforeExecuteTool((event) => {
+        event.waitUntil(async () => ({
+          veto: { output: 'deferred veto', isError: true },
+        }));
+      });
+
+      const decision = await harness.fire();
+
+      expect(decision).toEqual({ veto: { output: 'deferred veto', isError: true } });
+      expect(harness.requestToolApproval).not.toHaveBeenCalled();
+    } finally {
+      harness.dispose();
     }
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApprovalController } from '#/tui/reverse-rpc/approval/controller';
 import { createApprovalRequestHandler } from '#/tui/reverse-rpc/approval/handler';
+import type { ApprovalPanelData, DisplayBlock } from '#/tui/reverse-rpc/types';
 
 function approvalEvent(overrides: Partial<ApprovalRequest> = {}): ApprovalRequest {
   return {
@@ -21,23 +22,37 @@ function approvalEvent(overrides: Partial<ApprovalRequest> = {}): ApprovalReques
   };
 }
 
-describe('approval reverse-rpc', () => {
-  it('auto-approves queued requests with the same action when the current is approved for session', async () => {
-    const controller = new ApprovalController();
-    const panel = (id: string, action: string) => ({
-      id,
-      tool_call_id: id,
-      tool_name: 'Bash',
-      action,
-      description: '',
-      display: [],
-      choices: [],
-    });
+function shellDisplay(command: string): DisplayBlock[] {
+  return [{ type: 'shell', language: 'bash', command, cwd: '/tmp' }];
+}
 
-    const first = controller.show(panel('tc-1', 'run command: ls'));
-    const second = controller.show(panel('tc-2', 'run command: ls'));
-    const third = controller.show(panel('tc-3', 'edit src/x.ts'));
-    const fourth = controller.show(panel('tc-4', 'run command: ls'));
+function panel(id: string, overrides: Partial<ApprovalPanelData> = {}): ApprovalPanelData {
+  return {
+    id,
+    tool_call_id: id,
+    tool_name: 'Bash',
+    action: 'run command: ls',
+    description: '',
+    display: [],
+    choices: [],
+    ...overrides,
+  };
+}
+
+describe('approval reverse-rpc', () => {
+  it('auto-approves queued requests with the same action and arguments when the current is approved for session', async () => {
+    const controller = new ApprovalController();
+
+    const first = controller.show(
+      panel('tc-1', { action: 'run command: ls', display: shellDisplay('ls') }),
+    );
+    const second = controller.show(
+      panel('tc-2', { action: 'run command: ls', display: shellDisplay('ls') }),
+    );
+    const third = controller.show(panel('tc-3', { action: 'edit src/x.ts' }));
+    const fourth = controller.show(
+      panel('tc-4', { action: 'run command: ls', display: shellDisplay('ls') }),
+    );
 
     controller.respond({ decision: 'approved', scope: 'session', feedback: 'ok' });
 
@@ -46,9 +61,9 @@ describe('approval reverse-rpc', () => {
       scope: 'session',
       feedback: 'ok',
     });
-    // Queued same-action requests inherit a session-scoped approval without
-    // surfacing another panel. The user's feedback is not carried over —
-    // it described the first request only.
+    // Queued requests with the same action, tool, and arguments inherit a
+    // session-scoped approval without surfacing another panel. The user's
+    // feedback is not carried over — it described the first request only.
     await expect(second).resolves.toEqual({ decision: 'approved', scope: 'session' });
     await expect(fourth).resolves.toEqual({ decision: 'approved', scope: 'session' });
     // A different-action request still waits for an explicit decision.
@@ -58,17 +73,49 @@ describe('approval reverse-rpc', () => {
     await expect(third).resolves.toEqual({ decision: 'rejected' });
   });
 
+  it('keeps a queued request pending when the action matches but the arguments differ', async () => {
+    const controller = new ApprovalController();
+    // Bash's action is a truncated command prefix, so two distinct commands
+    // can render the exact same action text.
+    const action = 'Running: npm run build --workspace=packages/engi…';
+    const first = controller.show(
+      panel('tc-1', {
+        action,
+        display: shellDisplay('npm run build --workspace=packages/engine'),
+      }),
+    );
+    const second = controller.show(
+      panel('tc-2', {
+        action,
+        display: shellDisplay('npm run build --workspace=packages/cli'),
+      }),
+    );
+
+    controller.respond({ decision: 'approved', scope: 'session' });
+
+    await expect(first).resolves.toEqual({ decision: 'approved', scope: 'session' });
+    // The second call runs a different command; a session approval for the
+    // first must not apply to it.
+    expect(controller.hasPending()).toBe(true);
+    controller.respond({ decision: 'rejected' });
+    await expect(second).resolves.toEqual({ decision: 'rejected' });
+  });
+
+  it('keeps a queued request pending when the action matches but the tool differs', async () => {
+    const controller = new ApprovalController();
+    const first = controller.show(panel('tc-1', { tool_name: 'Bash' }));
+    const second = controller.show(panel('tc-2', { tool_name: 'Write' }));
+
+    controller.respond({ decision: 'approved', scope: 'session' });
+
+    await expect(first).resolves.toEqual({ decision: 'approved', scope: 'session' });
+    expect(controller.hasPending()).toBe(true);
+    controller.respond({ decision: 'rejected' });
+    await expect(second).resolves.toEqual({ decision: 'rejected' });
+  });
+
   it('does not auto-approve queued requests when only approved-once is chosen', async () => {
     const controller = new ApprovalController();
-    const panel = (id: string) => ({
-      id,
-      tool_call_id: id,
-      tool_name: 'Bash',
-      action: 'run command: ls',
-      description: '',
-      display: [],
-      choices: [],
-    });
 
     const first = controller.show(panel('tc-1'));
     const second = controller.show(panel('tc-2'));

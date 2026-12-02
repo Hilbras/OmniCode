@@ -25,7 +25,8 @@ import {
 } from '@hilbras/omnicode-engine/tool/output-accumulator';
 import { registerAgentToolService } from '@hilbras/omnicode-engine/agent/toolRegistry/toolContribution';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
-import { literalRulePattern, matchesGlobRuleSubject } from '@hilbras/omnicode-engine/tool/rule-match';
+import { literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
+import { matchesCommandRule } from '@hilbras/omnicode-engine/tool/commandRuleMatch';
 import { renderPrompt } from '@hilbras/omnicode-base/utils/render-prompt';
 import { userCancellationReason } from '@hilbras/omnicode-base/utils/abort';
 import bashDescriptionTemplate from './bash.md?raw';
@@ -155,7 +156,7 @@ export class BashTool implements IBashTool {
         suggestedRule: suggestAllowRule(args.command),
       },
       approvalRule: literalRulePattern(this.name, args.command),
-      matchesRule: (ruleArgs) => matchesGlobRuleSubject(ruleArgs, args.command),
+      matchesRule: (ruleArgs, decision) => matchesCommandRule(ruleArgs, args.command, decision),
       execute: ({ signal, onUpdate, onForegroundTaskStart, toolCallId, metadata }) =>
         this.execution(
           args,

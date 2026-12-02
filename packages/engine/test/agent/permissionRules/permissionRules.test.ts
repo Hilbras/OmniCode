@@ -4,6 +4,10 @@ import { SyncDescriptor } from '@hilbras/omnicode-base/di/descriptors';
 import { DisposableStore } from '@hilbras/omnicode-base/di/lifecycle';
 import { TestInstantiationService } from '@hilbras/omnicode-base/di/test';
 import {
+  PERMISSION_SECTION,
+  type PermissionConfig,
+} from '#/agent/permissionRules/configSection';
+import {
   IAgentPermissionRulesService,
   type PermissionApprovalResultRecord,
   type PermissionRule,
@@ -11,6 +15,7 @@ import {
 import { permissionRulesKey } from '#/agent/permissionRules/permissionRulesOps';
 import { AgentPermissionRulesService } from '#/agent/permissionRules/permissionRulesService';
 import { IAgentStateService } from '#/agent/state/agentState';
+import { IConfigService } from '#/app/config/config';
 import { InMemoryStorageService } from '#/persistence/backends/memory/inMemoryStorageService';
 import { AppendLogStore } from '#/persistence/backends/node-fs/appendLogStore';
 import { IAppendLogStore } from '#/persistence/interface/appendLogStore';
@@ -34,15 +39,23 @@ const allowRule: PermissionRule = {
   pattern: 'Read(**)',
 };
 const denyRule: PermissionRule = { decision: 'deny', scope: 'user', pattern: 'Bash(rm *)' };
+const configuredDenyRule: PermissionRule = {
+  decision: 'deny',
+  scope: 'user',
+  pattern: 'Bash(rm -rf*)',
+};
 
-function sessionApproval(pattern: string): PermissionApprovalResultRecord {
+function sessionApproval(
+  pattern: string,
+  scope: 'session' | 'always' = 'session',
+): PermissionApprovalResultRecord {
   return {
     turnId: 1,
     toolCallId: 'call-1',
     toolName: 'Bash',
     action: 'Bash(rm -rf /tmp/x)',
     sessionApprovalRule: pattern,
-    result: { decision: 'approved', scope: 'session' },
+    result: { decision: 'approved', scope },
   };
 }
 
@@ -51,11 +64,18 @@ let ix: TestInstantiationService;
 let log: IAppendLogStore;
 let dispatcher: IEventDispatcher;
 let svc: IAgentPermissionRulesService;
+let permissionConfig: PermissionConfig | undefined;
 
 beforeEach(() => {
   disposables = new DisposableStore();
   ix = disposables.add(new TestInstantiationService());
+  permissionConfig = undefined;
   ix.stub(IFileSystemStorageService, new InMemoryStorageService());
+  ix.stub(IConfigService, {
+    _serviceBrand: undefined,
+    get: ((domain: string) =>
+      domain === PERMISSION_SECTION ? permissionConfig : undefined) as IConfigService['get'],
+  });
   ix.set(IAppendLogStore, new SyncDescriptor(AppendLogStore));
   ix.set(IAgentPermissionRulesService, new SyncDescriptor(AgentPermissionRulesService));
   log = ix.get(IAppendLogStore);
@@ -101,7 +121,13 @@ describe('AgentPermissionRulesService (wire-backed)', () => {
     expect(svc.sessionApprovalRulePatterns).toEqual(['Bash(rm *)']);
   });
 
-  it('ignores non-session approvals for the pattern set', () => {
+  it('records an always approval pattern for the current session', () => {
+    svc.recordApprovalResult(sessionApproval('Bash(rm *)', 'always'));
+
+    expect(svc.sessionApprovalRulePatterns).toEqual(['Bash(rm *)']);
+  });
+
+  it('ignores one-time approvals for the pattern set', () => {
     const oneTime: PermissionApprovalResultRecord = {
       turnId: 2,
       toolCallId: 'call-2',
@@ -137,6 +163,11 @@ describe('AgentPermissionRulesService (wire-backed)', () => {
   it('replay rebuilds session approval patterns only (rules are not persisted)', async () => {
     svc.addRules([allowRule, denyRule]);
     svc.recordApprovalResult(sessionApproval('Bash(rm *)'));
+    svc.recordApprovalResult({
+      ...sessionApproval('Bash(git push *)', 'always'),
+      turnId: 2,
+      toolCallId: 'call-2',
+    });
     const records = await readRecords();
 
     const ix2 = disposables.add(new TestInstantiationService());
@@ -159,7 +190,7 @@ describe('AgentPermissionRulesService (wire-backed)', () => {
 
     expect(freshState.get(permissionRulesKey)).toEqual({
       rules: [],
-      sessionApprovalRulePatterns: ['Bash(rm *)'],
+      sessionApprovalRulePatterns: ['Bash(rm *)', 'Bash(git push *)'],
     });
     const written: WireRecord[] = [];
     for await (const record of log2.read<WireRecord>(
@@ -170,5 +201,22 @@ describe('AgentPermissionRulesService (wire-backed)', () => {
     }
     expect(written[0]).toMatchObject({ type: 'metadata' });
     expect(written.slice(1)).toEqual(records);
+  });
+
+  it('seeds configured permission rules on restore without duplicates', async () => {
+    permissionConfig = { rules: [configuredDenyRule, { ...configuredDenyRule }] };
+
+    await dispatcher.restore();
+
+    expect(svc.rules).toEqual([configuredDenyRule]);
+  });
+
+  it('does not seed a configured rule that is already present', async () => {
+    svc.addRules([configuredDenyRule]);
+    permissionConfig = { rules: [configuredDenyRule] };
+
+    await dispatcher.restore();
+
+    expect(svc.rules).toEqual([configuredDenyRule]);
   });
 });

@@ -91,6 +91,18 @@ describe('skillRoots', () => {
         true,
       );
     });
+
+    it('can skip the generic .agents/skills root while keeping brand skills', async () => {
+      const homeDir = join(root, 'brand-home');
+      const osHomeDir = join(root, 'os-home');
+      await mkdir(join(homeDir, 'skills/notes'), { recursive: true });
+      await mkdir(join(osHomeDir, '.agents/skills/notes'), { recursive: true });
+
+      const roots = await userRoots(homeDir, osHomeDir, { includeGenericUserSkills: false });
+
+      expect(roots.some((r) => r.path.endsWith('/skills') && r.source === 'user')).toBe(true);
+      expect(roots.some((r) => r.path.endsWith('.agents/skills'))).toBe(false);
+    });
   });
 
   describe('configuredRoots', () => {

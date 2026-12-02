@@ -9,6 +9,7 @@ import type {
   TranscriptOperation,
 } from '@hilbras/omnicode-transcript';
 import type { ConversationTurnsPage } from '../conversation/types';
+import type { RcDeviceList } from '../lib/rcDevicesApi';
 
 export type { ConversationTurnsPage };
 
@@ -1237,7 +1238,7 @@ export interface AppConfig {
   /** Secondary model recipe: the model subagents (Agent/AgentSwarm tools) bind
       by default when the server's `secondary-model` experimental flag is on.
       Read/write via GET/POST /config (`secondary_model` wire field). */
-  secondaryModel?: { model?: string; defaultEffort?: string };
+  secondaryModel?: { model?: string; defaultEffort?: string } | null;
   models?: Record<string, unknown>;
   thinking?: { enabled?: boolean; effort?: string };
   planMode?: boolean;
@@ -1247,6 +1248,8 @@ export interface AppConfig {
   /** Managed AI session titles: the daemon generates a title after the first
       turn unless this is false (config `auto_session_title`). */
   autoSessionTitle?: boolean;
+  /** Desktop renderer parity: suppress the post-turn rating prompt. */
+  disableFeedbackSurvey?: boolean;
   permission?: unknown;
   hooks?: unknown[];
   services?: unknown;
@@ -1459,6 +1462,12 @@ export interface OmnicodeWebApi {
   /** Capabilities of the ported UI surface, so renderers can hide actions the
    *  daemon cannot perform instead of showing a button that only fails. */
   uiCapabilities(): UiCapabilities;
+  getRemoteControlStatus(): Promise<RemoteControlStatus>;
+  setRemoteControlEnabled(enabled: boolean): Promise<RemoteControlStatus>;
+  listRemoteControlDevices(): Promise<RcDeviceList>;
+  renameRemoteControlDevice(deviceId: string, alias: string): Promise<void>;
+  deactivateRemoteControlDevice(deviceId: string): Promise<void>;
+  deleteRemoteControlDevice(deviceId: string): Promise<void>;
   listSessions(input?: PageRequest & { busy?: boolean; workspaceId?: string; includeArchive?: boolean; archivedOnly?: boolean; excludeEmpty?: boolean }): Promise<SessionsPage>;
   /** GET /api/v2/sessions — domain 分组的 session 列表查询（契约见 types.ts 的
       v2 注释块）。当前由 mock 实现（见 client.ts 的 V2_SESSIONS_SOURCE）。 */
@@ -1761,6 +1770,8 @@ export interface OmnicodeWebApi {
   /** Context-breakdown card summary. This daemon has no context-summary route:
    *  rejects explicitly with a no-route error the UI reports as a degraded
    *  card. */
+  getSessionContextItems(sessionId: string, query?: { agentId?: string; role?: string; roles?: readonly string[]; offset?: number; limit?: number }, options?: ReadRequestOptions): Promise<SessionContextItemsResponse>;
+  getSessionContextItem(sessionId: string, itemId: string, agentId?: string): Promise<SessionContextItemDetail>;
   getSessionContextSummary(
     sessionId: string,
     agentId?: string,
@@ -2207,7 +2218,7 @@ export type ManagedQuotaResult =
   | { kind: 'ok'; quota: ManagedQuota }
   | { kind: 'error'; message: string; status?: number };
 
-export const MANAGED_KIMI_CODE_PROVIDER_ID = 'managed:omnicode-code';
+export const MANAGED_KIMI_CODE_PROVIDER_ID = 'managed:omnicode';
 
 export interface SessionContextGroup {
   role: string;

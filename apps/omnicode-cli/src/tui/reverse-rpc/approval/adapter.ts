@@ -7,12 +7,12 @@ import type { ApprovalPanelChoice, ApprovalPanelData, DisplayBlock } from '#/tui
 const DEFAULT_APPROVAL_CHOICES: ApprovalPanelChoice[] = [
   { label: 'Approve once', response: 'approved' },
   { label: 'Approve for this session', response: 'approved_for_session' },
-  { label: 'Reject', response: 'rejected' },
+  { label: 'Reject', response: 'rejected', is_default: true },
   { label: 'Reject with feedback', response: 'rejected', requires_feedback: true },
 ];
 
 const PLAN_REJECT_CHOICES: ApprovalPanelChoice[] = [
-  { label: 'Reject', response: 'rejected', selected_label: 'Reject' },
+  { label: 'Reject', response: 'rejected', selected_label: 'Reject', is_default: true },
   { label: 'Revise', response: 'rejected', selected_label: 'Revise', requires_feedback: true },
   {
     label: 'Reject and Exit',
@@ -355,7 +355,11 @@ function adaptChoices(toolName: string, display: ToolInputDisplay): ApprovalPane
     return adaptGoalStartChoices(display);
   }
 
-  const choices = DEFAULT_APPROVAL_CHOICES.map((choice) => cloneChoice(choice));
+  const choices = DEFAULT_APPROVAL_CHOICES.map((choice) => cloneChoice(choice)).filter(
+    // The engine deliberately refuses to replay a session approval for the
+    // permission-granting tool; do not offer a scope it will ignore.
+    (choice) => !(toolName === 'RequestPermissions' && choice.response === 'approved_for_session'),
+  );
   if (toolName === 'Bash') {
     choices.splice(2, 0, {
       label: 'Approve always (save rule)',
@@ -389,6 +393,7 @@ function adaptGoalStartChoices(
           response: 'cancelled',
           selected_label: 'cancel',
           description: option.description,
+          is_default: true,
         }
       : {
           label: option.label,

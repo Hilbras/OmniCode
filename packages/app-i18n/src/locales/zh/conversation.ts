@@ -155,7 +155,7 @@ export default {
   steerWaitingTooltip: '等待前序步骤收尾',
   steerInjectedTooltip: '已插入当前回合',
   forkFromHere: '从此处分叉',
-  sessionRatingQuestion: '这次会话中，Kimi 表现如何？',
+  sessionRatingQuestion: '这次会话中，OmniCode 表现如何？',
   sessionRatingBad: '差',
   sessionRatingFine: '一般',
   sessionRatingGood: '好',

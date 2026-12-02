@@ -198,8 +198,8 @@ describe('WriteTool', () => {
       throw new TypeError('expected runnable execution');
     }
 
-    expect(insideSrc.matchesRule?.('!./src/**')).toBe(false);
-    expect(outsideSrc.matchesRule?.('!./src/**')).toBe(true);
+    expect(insideSrc.matchesRule?.('!./src/**', 'allow')).toBe(false);
+    expect(outsideSrc.matchesRule?.('!./src/**', 'allow')).toBe(true);
   });
 
   it('writes content through fs and reports bytes written', async () => {

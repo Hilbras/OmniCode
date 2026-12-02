@@ -4,6 +4,7 @@ import { Error2, ErrorCodes } from '#/errors';
 import { globMatch, pathGlobMatch } from '#/tool/rule-match';
 import type { RunnableToolExecution, ToolAccesses } from '#/tool/toolContract';
 import type { PermissionRule } from './permissionRules';
+import { isWriteToolName } from './ruleAliasClosure';
 
 export type PermissionSpecifierKind = 'command' | 'path' | 'domain' | 'literal';
 
@@ -93,7 +94,11 @@ export function matchPermissionRule({
   }
 
   if (parsed.toolName !== '*' && !picomatch.isMatch(toolName, parsed.toolName)) {
-    return undefined;
+    // A deny/ask rule follows the write family so switching write tools cannot
+    // bypass it. Allow rules stay exact: an Edit allow must not grant Write.
+    const writeFamily =
+      rule.decision !== 'allow' && isWriteToolName(parsed.toolName) && isWriteToolName(toolName);
+    if (!writeFamily) return undefined;
   }
 
   if (parsed.argPattern === undefined) {
@@ -101,6 +106,11 @@ export function matchPermissionRule({
   }
 
   if (parsed.specifierKind === 'command') {
+    if (execution.matchesRule !== undefined) {
+      return execution.matchesRule(parsed.argPattern, rule.decision)
+        ? { rule, strategy: 'specifier_command', hasRuleArgs: true }
+        : undefined;
+    }
     const command = stringField(args, 'command');
     if (command !== undefined && globMatch(command, parsed.argPattern)) {
       return { rule, strategy: 'specifier_command', hasRuleArgs: true };
@@ -130,7 +140,7 @@ export function matchPermissionRule({
     return undefined;
   }
 
-  return execution.matchesRule?.(parsed.argPattern) === true
+  return execution.matchesRule?.(parsed.argPattern, rule.decision) === true
     ? { rule, strategy: 'matches_rule', hasRuleArgs: true }
     : undefined;
 }

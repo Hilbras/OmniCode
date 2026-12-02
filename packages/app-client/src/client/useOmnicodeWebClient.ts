@@ -3,7 +3,7 @@
 // Platform differences arrive via ./deps injection (api / t / tracer / native
 // terminal / telemetry), registered by each app's composition root.
 
-import { computed, reactive, ref, shallowReactive, watch } from 'vue';
+import { computed, reactive, ref, shallowReactive, toRef, watch } from 'vue';
 import { formatDuration as formatTaskDuration } from '@hilbras/app-core/lib';
 import {
   getOmnicodeWebApi,
@@ -80,7 +80,7 @@ import { promptAttachmentToTurnAttachment } from './attachmentsToContent';
 import { useModelProviderState } from './useModelProviderState';
 import { useSideChat } from './useSideChat';
 import { useTaskPoller } from './useTaskPoller';
-import type { ExtendedState, ManagedMembership, PromptEnvelope } from './types';
+import type { ExtendedState, ManagedMembership, PromptAttachment, PromptEnvelope } from './types';
 import { createAuxiliaryTranscriptPool } from '../composables/useAuxiliaryTranscripts';
 import { createMainTranscriptHost } from '../composables/useMainTranscriptHost';
 import type { MainTranscriptEntry } from '../composables/useMainTranscripts';
@@ -98,9 +98,17 @@ import {
 import { useSessionAdmin } from './useSessionAdmin';
 import { useDocumentTitle } from '../composables/useDocumentTitle';
 import { sessionsStore } from '../stores/sessions';
+import { goalStore } from '../stores/goal';
+import { modeStore } from '../stores/mode';
+import { promptStore } from '../stores/prompt';
+import { tasksStore } from '../stores/tasks';
 import { approvalsStore } from '../stores/approvals';
 import { filesStore } from '../stores/files';
 import { workspacesStore, type WorkspaceTrustError } from '../stores/workspaces';
+import { getDraftPromotion } from './draftPromotion';
+import { waitForSessionExecution, type SessionExecutionState } from '../lib/sessionExecutionReadiness';
+import type { BootStage } from '@hilbras/app-core/lib';
+import type { PromptEnvelopeContent } from './types';
 
 const appearance = useAppearance();
 import type {
@@ -4610,6 +4618,7 @@ const queued = computed<QueuedPromptView[]>(() => {
       promptAttachmentToTurnAttachment(api, a, index),
     ),
     editText: q.editText,
+    snapshot: q.snapshot,
   }));
 });
 
@@ -5029,7 +5038,7 @@ async function ensureWorkspaceTrust(id: string, options?: ReadRequestOptions) {
 async function startSessionAndSendPrompt(
   workspaceId: string,
   prompt: PromptEnvelope,
-): Promise<{ sessionId: string | null; promptRejected: boolean }> {
+): Promise<{ sessionId: string | null; promptRejected: boolean; concurrent?: boolean }> {
   const sessionId = await workspaceState.startSessionAndSendPrompt(
     workspaceId,
     prompt.text,
@@ -5538,6 +5547,43 @@ const availableOpenInApps = computed<string[]>(() => rawState.availableOpenInApp
 // status stream is deliberately NOT the trigger: background agents keep it
 // non-idle past the main turn's end, which would hold the indicator and the queue.
 // ---------------------------------------------------------------------------
+
+function sendPromptCompat(
+  prompt: PromptEnvelope,
+  editText?: string,
+  opts?: { recoverConflicts?: boolean; forceQueue?: boolean },
+): Promise<'ok' | 'rejected' | 'queued'>;
+function sendPromptCompat(
+  text: string,
+  attachments?: PromptAttachment[],
+  editText?: string,
+): Promise<'ok' | 'rejected' | 'queued'>;
+async function sendPromptCompat(
+  promptOrText: PromptEnvelope | string,
+  second?: string | PromptAttachment[],
+  third?: { recoverConflicts?: boolean; forceQueue?: boolean } | string,
+): Promise<'ok' | 'rejected' | 'queued'> {
+  if (typeof promptOrText === 'string') {
+    const outcome = await workspaceState.sendPrompt(
+      promptOrText,
+      Array.isArray(second) ? second : undefined,
+      typeof third === 'string' ? third : undefined,
+    );
+    return outcome === 'uncertain' ? 'rejected' : outcome;
+  }
+  if (typeof third === 'object' && third !== null && third.forceQueue === true) {
+    workspaceState.enqueue(promptOrText.text, promptOrText.attachments, typeof second === 'string' ? second : undefined);
+    const queuedSid = rawState.activeSessionId;
+    if (queuedSid !== null && queuedSid !== undefined) workspaceState.flushQueueHead(queuedSid);
+    return 'queued';
+  }
+  const outcome = await workspaceState.sendPrompt(
+    promptOrText.text,
+    promptOrText.attachments,
+    typeof second === 'string' ? second : undefined,
+  );
+  return outcome === 'rejected' || outcome === 'uncertain' ? 'rejected' : outcome;
+}
 
 const workspaceState = useWorkspaceState(rawState, {
   taskPoller,
@@ -6090,6 +6136,179 @@ async function exportSessionWithToast(id?: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Compatibility surface for the restored renderer
+// ---------------------------------------------------------------------------
+// The desktop-derived web renderer was written against the pre-migration
+// facade. These thin adapters keep that UI on the current stores without
+// reviving the duplicated vendor packages.
+
+const bootStage = ref<BootStage>('auth');
+const bootRetries = ref(0);
+watch(
+  initialized,
+  (ready) => {
+    if (ready) bootStage.value = 'session';
+  },
+  { immediate: true },
+);
+watch(
+  connection,
+  (state) => {
+    if (initialized.value) return;
+    bootStage.value = state === 'connected' ? 'sessions' : 'auth';
+  },
+  { immediate: true },
+);
+
+const sendFailureVerdict = ref<{ verdict: ChatGateVerdict; sessionId?: string } | null>(null);
+
+function createPromptEnvelope(input: PromptEnvelopeContent): PromptEnvelope {
+  return {
+    text: input.text,
+    snapshot: input.snapshot === undefined ? undefined : structuredClone(input.snapshot),
+    attachments: [...(input.attachments ?? [])],
+    skills: [...(input.skills ?? [])],
+  };
+}
+
+function wouldEnqueuePrompt(targetSid?: string): boolean {
+  const sid = targetSid ?? rawState.activeSessionId;
+  if (!sid) return false;
+  return (
+    activity.value !== 'idle' ||
+    rawState.inFlightBySession[sid] === true ||
+    (promptStore().queuedBySession[sid]?.length ?? 0) > 0
+  );
+}
+
+function wouldSteerPrompt(targetSid?: string): boolean {
+  const sid = targetSid ?? rawState.activeSessionId;
+  if (!sid || !wouldEnqueuePrompt(sid)) return false;
+  return modeStore().towerModeBySession[sid] === true;
+}
+
+async function ensureChatReady(): Promise<ChatGateVerdict | 'server-auth-required'> {
+  const current = chatGateVerdict.value;
+  if (current === 'ok') return 'ok';
+  const auth = await workspaceState.checkAuth();
+  if (auth === 'server-auth-required') return 'server-auth-required';
+  if (!modelsStore().hasModels) {
+    await modelProvider.refreshAllProviders().catch(() => undefined);
+  }
+  const verdict = chatGateVerdict.value;
+  if (verdict !== 'ok') {
+    const sid = rawState.activeSessionId;
+    sendFailureVerdict.value = sid ? { verdict, sessionId: sid } : { verdict };
+  }
+  return verdict;
+}
+
+function dismissSendFailureVerdict(): void {
+  sendFailureVerdict.value = null;
+}
+
+async function continueSession(targetSid?: string): Promise<'ok' | 'rejected' | 'noop'> {
+  const sid = targetSid ?? rawState.activeSessionId;
+  if (!sid) return 'noop';
+  try {
+    await getOmnicodeWebApi().continueSession(sid);
+    return 'ok';
+  } catch (err) {
+    pushOperationFailure('continueSession', err, { sessionId: sid });
+    return 'rejected';
+  }
+}
+
+function sessionExecutionState(sessionId: string): SessionExecutionState {
+  if (sessionId !== rawState.activeSessionId) return { turnId: null, status: 'unknown' };
+  const turnId = turns.value.at(-1)?.id ?? null;
+  return turnId === null
+    ? { turnId: null, status: 'idle' }
+    : { turnId, status: turnActive.value ? 'running' : 'idle' };
+}
+
+function retainSessionExecution(sessionId: string): (() => void) & { ready: Promise<void> } {
+  prefetchSession(sessionId);
+  let released = false;
+  const release = (): void => {
+    if (released) return;
+    released = true;
+    mainTranscriptHost.pool.deactivate(sessionId);
+  };
+  return Object.assign(release, { ready: Promise.resolve() });
+}
+
+async function awaitSessionExecutionState(
+  sessionId: string,
+  timeoutMs: number,
+): Promise<SessionExecutionState> {
+  return waitForSessionExecution({
+    read: () => sessionExecutionState(sessionId),
+    turnActive: () => sessionId === rawState.activeSessionId && turnActive.value,
+    timeoutMs,
+  });
+}
+
+async function sendTowerPrompt(text: string, editText?: string): Promise<void> {
+  const sid = rawState.activeSessionId;
+  if (!sid) {
+    const workspaceId = workspacesStore().activeWorkspaceId;
+    if (workspaceId === null) return;
+    await workspaceState.startSessionAndSendPrompt(workspaceId, text);
+    return;
+  }
+  const busy = activity.value !== 'idle' || rawState.inFlightBySession[sid] === true;
+  if (busy && modeStore().towerModeBySession[sid] === true) {
+    await workspaceState.steerPrompt(text);
+    return;
+  }
+  await workspaceState.sendPrompt(text, undefined, editText);
+}
+
+function showActionToast(input: { kind: string; name?: string }): void {
+  const title =
+    input.kind === 'attachmentOpen' && input.name !== undefined
+      ? t('composer.attachmentOpenUnsupported', { name: input.name })
+      : t('warnings.operationFailedTitle');
+  pushWarning({ severity: 'info', title });
+}
+
+const panelConversations = {
+  getEntry: (): undefined => undefined,
+  activate: (): undefined => undefined,
+  deactivate: (): void => undefined,
+  loadOlder: async (): Promise<void> => undefined,
+};
+
+async function openSideChatOnCompat(
+  parent: string,
+  prompt?: string | PromptEnvelopeContent,
+): Promise<{ target: { agentId: string; seq: number } | null; sent: boolean }> {
+  const text = typeof prompt === 'string' ? prompt : prompt?.text;
+  const ok = await sideChat.openSideChatOn(parent, text);
+  const target = sideChat.sideChatTargetsOfSession(parent).at(-1) ?? null;
+  return { target, sent: ok && text !== undefined && text.trim().length > 0 };
+}
+
+async function startSessionAndOpenSideChatCompat(
+  workspaceId: string,
+  prompt?: string | PromptEnvelopeContent,
+): Promise<{ sessionId: string; target: { agentId: string; seq: number } | null; sent: boolean } | null> {
+  const text = typeof prompt === 'string' ? prompt : prompt?.text;
+  const sessionId = await workspaceState.startSessionAndOpenSideChat(workspaceId, text);
+  if (sessionId === null) return null;
+  const target = sideChat.sideChatTargetsOfSession(sessionId).at(-1) ?? null;
+  return { sessionId, target, sent: text !== undefined && text.trim().length > 0 };
+}
+
+const fileDiffLoadedSeq = ref(0);
+watch(fileDiff, () => {
+  fileDiffLoadedSeq.value += 1;
+});
+const selectedDiffRoot = computed(() => status.value.cwd);
+const fileDiffRefreshing = computed(() => filesStore().fileDiffLoading);
+
+// ---------------------------------------------------------------------------
 // Composable return
 // ---------------------------------------------------------------------------
 
@@ -6101,6 +6320,13 @@ export function useOmnicodeWebClient() {
     workspace,
     sessions,
     activeSessionId,
+    bootStage,
+    bootRetries,
+    getDraftPromotion,
+    getSessionExecutionState: sessionExecutionState,
+    retainSessionExecution,
+    awaitSessionExecutionState: awaitSessionExecutionState,
+    isSessionDeleted: (id: string) => sessionListStore().hasDeletedTombstone(id),
 
     // Workspace view props
     workspacesView,
@@ -6155,6 +6381,10 @@ export function useOmnicodeWebClient() {
     sessionCost,
     fileDiff,
     selectedDiffPath: computed(() => filesStore().selectedDiffPath),
+    selectedDiffRoot,
+    fileDiffLoadedSeq: computed(() => fileDiffLoadedSeq.value),
+    fileDiffLoadStartedSeq: computed(() => fileDiffLoadedSeq.value),
+    fileDiffRefreshing,
     fileDiffLoading: computed(() => filesStore().fileDiffLoading),
     fileDiffTexts: computed(() => filesStore().fileDiffTexts),
     fileDiffEmptyFile: computed(() => filesStore().fileDiffEmptyFile),
@@ -6308,18 +6538,59 @@ export function useOmnicodeWebClient() {
     openWorkspace: workspaceState.openWorkspace,
     openWorkspaceDraft: workspaceState.openWorkspaceDraft,
     startSessionAndSendPrompt,
-    startSessionAndActivateSkill: workspaceState.startSessionAndActivateSkill,
-    startSessionAndOpenSideChat: workspaceState.startSessionAndOpenSideChat,
+    startSessionAndActivateSkill: async (
+      workspaceId: string,
+      skillName: string,
+      args?: string,
+      attachments?: PromptEnvelope['attachments'],
+      _snapshot?: unknown,
+      _skillPath?: string,
+    ): Promise<{ sessionId: string | null; activated: boolean }> =>
+      workspaceState.startSessionAndActivateSkill(workspaceId, skillName, args, attachments),
     addWorkspaceByPath: workspaceState.addWorkspaceByPath,
-    browseFs: workspaceState.browseFs,
-    getFsHome: workspaceState.getFsHome,
+    browseFs: (path?: string, signal?: AbortSignal, hostId?: string) =>
+      workspacesStore().browseFs(path, signal, hostId),
+    getFsHome: (hostId?: string) => workspacesStore().getFsHome(hostId),
+    mkdirFs: (path: string, hostId?: string) => workspacesStore().mkdirFs(path, hostId),
 
-    sendPrompt: workspaceState.sendPrompt,
+    sendPrompt: sendPromptCompat,
+    compact: (instruction?: string): 'sent' | 'queued' | 'duplicate' | 'compacting' | undefined => {
+      const sid = rawState.activeSessionId;
+      if (!sid) return undefined;
+      if (compaction.value !== null) return 'compacting';
+      workspaceState.compact(instruction);
+      return 'sent';
+    },
+    createPromptEnvelope,
+    wouldEnqueuePrompt,
+    wouldSteerPrompt,
+    steerPromptDirect: async (prompt: PromptEnvelope, targetSid?: string): Promise<'ok' | 'rejected' | 'noop'> => {
+      if (targetSid !== undefined && targetSid !== rawState.activeSessionId) return 'noop';
+      await workspaceState.steerPrompt(prompt.text, prompt.attachments);
+      return 'ok';
+    },
+    ensureChatReady,
+    continueSession,
+    sendFailureVerdict,
+    dismissSendFailureVerdict,
+    sendTowerPrompt,
     steerPrompt: workspaceState.steerPrompt,
     steerQueued: workspaceState.steerQueued,
     // Side chat (BTW side-channel agent)
     sideChatVisible: sideChat.sideChatVisible,
     sideChatSessionId: sideChat.sideChatSessionId,
+    sideChatTargetsOfSession: sideChat.sideChatTargetsOfSession,
+    sideChatSendingOf: sideChat.sideChatSendingOf,
+    sideChatRunningOf: sideChat.sideChatRunningOf,
+    sideChatTurnsOf: sideChat.sideChatTurnsOf,
+    sendSideChatPromptOn: sideChat.sendSideChatPromptOn,
+    sideChatTurnErrorOf: sideChat.sideChatTurnErrorOf,
+    restoreSideChatTarget: sideChat.restoreSideChatTarget,
+    openSideChatOn: openSideChatOnCompat,
+    startSessionAndOpenSideChat: startSessionAndOpenSideChatCompat,
+    cancelSideChat: sideChat.cancelSideChat,
+    cancelSideChatOn: sideChat.cancelSideChatOn,
+    auxiliaryConversations: panelConversations,
     sideChatTurns: sideChat.sideChatTurns,
     sideChatRunning: sideChat.sideChatRunning,
     sideChatSending: sideChat.sideChatSending,
@@ -6339,6 +6610,8 @@ export function useOmnicodeWebClient() {
     pendingQuestionActions: workspaceState.pendingQuestionActions,
     pendingApprovalActions: workspaceState.pendingApprovalActions,
     cancelTask: workspaceState.cancelTask,
+    pendingTaskCancellations: workspaceState.pendingTaskCancellations,
+    draftEntryNonce: toRef(promptStore(), 'draftEntryNonce'),
 
     // New Phase 1 actions
     setPermission: workspaceState.setPermission,
@@ -6347,9 +6620,32 @@ export function useOmnicodeWebClient() {
     togglePlanMode: workspaceState.togglePlanMode,
     setSwarmMode: workspaceState.setSwarmMode,
     toggleSwarmMode: workspaceState.toggleSwarmMode,
+    towerMode: computed(() => modeStore().towerMode),
+    setTowerMode: (on: boolean, base?: string) => modeStore().setTowerMode(on, base),
+    toggleTowerMode: () => modeStore().toggleTowerMode(),
+    editGoalObjective: (objective: string) => goalStore().editGoalObjective(objective),
+    detachTask: (toolCallId: string) => tasksStore().detachTask(toolCallId),
+    showActionToast,
     setGoalMode: workspaceState.setGoalMode,
     toggleGoalMode: workspaceState.toggleGoalMode,
-    createGoal: workspaceState.createGoal,
+    createGoal: async (
+      content: PromptEnvelopeContent,
+      opts?: { delivery?: 'send' | 'steer' | 'queue'; editText?: string },
+    ): Promise<{ sessionId: string | null; promptRejected: boolean; concurrent?: boolean }> => {
+      const created = await workspaceState.createGoal(content.text);
+      const sid = created ?? rawState.activeSessionId ?? null;
+      if (sid === null) return { sessionId: null, promptRejected: true };
+      if (opts?.delivery === 'steer') {
+        await workspaceState.steerPrompt(content.text, content.attachments);
+        return { sessionId: sid, promptRejected: false };
+      }
+      const outcome = await workspaceState.sendPrompt(
+        content.text,
+        content.attachments,
+        opts?.editText,
+      );
+      return { sessionId: sid, promptRejected: outcome === 'rejected' };
+    },
     controlGoal: workspaceState.controlGoal,
     enqueue: workspaceState.enqueue,
     dismissWarning: workspaceState.dismissWarning,
@@ -6371,7 +6667,6 @@ export function useOmnicodeWebClient() {
     restoreSessionWithToast,
     reloadSession,
     loadArchivedSessions: workspaceState.loadArchivedSessions,
-    compact: workspaceState.compact,
     forkSession: workspaceState.forkSession,
     undo: workspaceState.undo,
 
@@ -6379,8 +6674,8 @@ export function useOmnicodeWebClient() {
     unqueue: workspaceState.unqueue,
     reorderQueue: workspaceState.reorderQueue,
     searchFiles: workspaceState.searchFiles,
-    loadGitStatus: filesStore().loadGitStatus,
-    loadFileDiff: filesStore().loadFileDiff,
+    loadGitStatus: (sessionId: string, options?: ReadRequestOptions | { root?: string }) => filesStore().loadGitStatus(sessionId, options as ReadRequestOptions),
+    loadFileDiff: (path: string, _options?: { root?: string; preserveCurrent?: boolean }) => filesStore().loadFileDiff(path),
     clearFileDiff: filesStore().clearFileDiff,
 
     // File system actions
@@ -6402,6 +6697,10 @@ export function useOmnicodeWebClient() {
     skillsLoaded,
     activateSkill: modelProvider.activateSkill,
     setModel: modelProvider.setModel,
+    selectModel: async (modelId: string): Promise<void> => {
+      await modelProvider.setModel(modelId);
+    },
+    setSessionModel: modelProvider.setSessionModel,
     toggleStarModel: modelProvider.toggleStarModel,
     addProvider: modelProvider.addProvider,
     updateProvider: modelProvider.updateProvider,

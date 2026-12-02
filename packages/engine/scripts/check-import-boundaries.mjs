@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const PKG_ROOT = resolve(import.meta.dirname, '..');
+const BASELINE_PATH = join(PKG_ROOT, 'scripts/import-boundary-baseline.json');
 export const SRC_ROOT = join(PKG_ROOT, 'src');
 const TEST_ROOT = join(PKG_ROOT, 'test');
 const HUMAN_ROOT = join(SRC_ROOT, 'human');
+const FEATURES_ROOT = join(SRC_ROOT, 'features');
 const ADAPTER_ROOT = join(SRC_ROOT, 'llm-adapter');
 const LOOP_MACHINE_ADAPTER_ROOT = join(SRC_ROOT, 'agent/loop/machine');
 const SESSION_LIFECYCLE_ADAPTER_ROOT = join(SRC_ROOT, 'session/agentLifecycle');
@@ -21,6 +23,28 @@ const BASES_DIR_RE = /\/llm\/requester\/bases(?:\/|$)/;
 const BASES_INTERNAL_MODULE_RE =
   /\/llm\/requester\/bases\/[^/]+\/(?:format|lower|patterns|reasoning-key)$/;
 const TEST_DIR_RE = /\/test(?:\/|$)/;
+
+const RULE = Object.freeze({
+  kosongKernelDeleted: 'kosong-kernel-deleted',
+  protocolBaseInternal: 'protocol-base-internal',
+  humanEscapesKernel: 'human-escapes-kernel',
+  formatTraitBoundary: 'format-trait-boundary',
+  humanImplementationLeak: 'human-implementation-leak',
+  featureDependency: 'feature-dependency',
+});
+const RULE_IDS = new Set(Object.values(RULE));
+
+// Sibling feature edges are refused unless reviewed here. Shape:
+// { <source feature>: { <target feature>: '<why this edge is intentional>' } }
+export const FEATURE_DEPENDENCIES = Object.freeze({});
+
+function violation(file, line, rule, specifier, message) {
+  return { file, line, rule, specifier, message };
+}
+
+function toRelativePosix(absFile) {
+  return relative(PKG_ROOT, absFile).split(sep).join('/');
+}
 
 function traitBoundaryViolation(absFile, targetAbs, specifier) {
   const message = `format and trait never import each other ('${specifier}') — both sides speak only the neutral wire/chunk types in the protocol's contract.ts`;
@@ -94,6 +118,24 @@ function stripTs(path) {
   return path.endsWith('.ts') ? path.slice(0, -'.ts'.length) : path;
 }
 
+function featureNameOf(absFile) {
+  const stripped = stripTs(absFile);
+  if (!isInside(FEATURES_ROOT, stripped)) return undefined;
+  const [first, second] = relative(FEATURES_ROOT, stripped).split(sep);
+  if (first === undefined || second === undefined) return undefined;
+  return first;
+}
+
+function featureDependencyViolation(absFile, targetAbs, specifier, dependencies) {
+  const sourceFeature = featureNameOf(absFile);
+  const targetFeature = featureNameOf(targetAbs);
+  if (sourceFeature === undefined || targetFeature === undefined) return undefined;
+  if (sourceFeature === targetFeature) return undefined;
+  const declared = dependencies?.[sourceFeature];
+  if (declared !== undefined && Object.hasOwn(declared, targetFeature)) return undefined;
+  return `features must not import sibling features ('${specifier}') — '${sourceFeature}' may not import '${targetFeature}'; if the edge is intentional, declare it in FEATURE_DEPENDENCIES['${sourceFeature}'] with a rationale in packages/engine/scripts/check-import-boundaries.mjs`;
+}
+
 function resolveIntraV2(specifier, fromFile) {
   if (specifier.startsWith('#human/')) {
     return join(HUMAN_ROOT, specifier.slice('#human/'.length));
@@ -116,7 +158,7 @@ function resolveIntraV2(specifier, fromFile) {
 const IMPORT_RE =
   /(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 
-export function checkSource(source, absFile) {
+export function checkSource(source, absFile, dependencies = FEATURE_DEPENDENCIES) {
   const violations = [];
   const inSrc = !relative(SRC_ROOT, absFile).startsWith('..');
   const inHuman = isInside(HUMAN_ROOT, absFile);
@@ -133,11 +175,15 @@ export function checkSource(source, absFile) {
     const line = source.slice(0, match.index).split('\n').length;
 
     if (KOSONG_PATH_RE.test(specifier)) {
-      violations.push({
-        file: absFile,
-        line,
-        message: `the kosong kernel is deleted (${specifier}) — request/provider code lives in #human/llm, the v2 compatibility boundary is #/llm-adapter`,
-      });
+      violations.push(
+        violation(
+          absFile,
+          line,
+          RULE.kosongKernelDeleted,
+          specifier,
+          `the kosong kernel is deleted (${specifier}) — request/provider code lives in #human/llm, the v2 compatibility boundary is #/llm-adapter`,
+        ),
+      );
       continue;
     }
 
@@ -147,7 +193,20 @@ export function checkSource(source, absFile) {
     if (targetAbs !== undefined) {
       const basesInternal = basesInternalViolation(absFile, stripTs(targetAbs), specifier);
       if (basesInternal !== undefined) {
-        violations.push({ file: absFile, line, message: basesInternal });
+        violations.push(
+          violation(absFile, line, RULE.protocolBaseInternal, specifier, basesInternal),
+        );
+      }
+      const featureDependency = featureDependencyViolation(
+        absFile,
+        stripTs(targetAbs),
+        specifier,
+        dependencies,
+      );
+      if (featureDependency !== undefined) {
+        violations.push(
+          violation(absFile, line, RULE.featureDependency, specifier, featureDependency),
+        );
       }
     }
 
@@ -155,25 +214,35 @@ export function checkSource(source, absFile) {
       if (specifier.startsWith('#/')) {
         const first = specifier.slice(2).split('/')[0];
         if (first !== undefined && V2_ONLY_FIRST_SEGMENTS.has(first)) {
-          violations.push({
-            file: absFile,
-            line,
-            message: `human must not import outside its kernel ('${specifier}') — human is the pure LLM/agent kernel: it never imports llm-adapter or v2 domains`,
-          });
+          violations.push(
+            violation(
+              absFile,
+              line,
+              RULE.humanEscapesKernel,
+              specifier,
+              `human must not import outside its kernel ('${specifier}') — human is the pure LLM/agent kernel: it never imports llm-adapter or v2 domains`,
+            ),
+          );
           continue;
         }
       }
       if (targetAbs !== undefined && !isInside(HUMAN_ROOT, targetAbs)) {
-        violations.push({
-          file: absFile,
-          line,
-          message: `human must not import outside its kernel ('${specifier}') — human is the pure LLM/agent kernel: it never imports llm-adapter or v2 domains`,
-        });
+        violations.push(
+          violation(
+            absFile,
+            line,
+            RULE.humanEscapesKernel,
+            specifier,
+            `human must not import outside its kernel ('${specifier}') — human is the pure LLM/agent kernel: it never imports llm-adapter or v2 domains`,
+          ),
+        );
       }
       if (targetAbs !== undefined) {
         const traitBoundary = traitBoundaryViolation(absFile, stripTs(targetAbs), specifier);
         if (traitBoundary !== undefined) {
-          violations.push({ file: absFile, line, message: traitBoundary });
+          violations.push(
+            violation(absFile, line, RULE.formatTraitBoundary, specifier, traitBoundary),
+          );
         }
       }
       continue;
@@ -181,11 +250,15 @@ export function checkSource(source, absFile) {
 
     const humanSub = humanSubpathOf(specifier);
     if (humanSub !== undefined && !inAdapter && !HUMAN_VOCABULARY.has(stripTs(humanSub))) {
-      violations.push({
-        file: absFile,
-        line,
-        message: `only llm-adapter, agent/loop/machine and session/agentLifecycle may import the human implementation ('${specifier}') — v2 code outside those adapter layers is limited to the vocabulary modules (${[...HUMAN_VOCABULARY].join(', ')})`,
-      });
+      violations.push(
+        violation(
+          absFile,
+          line,
+          RULE.humanImplementationLeak,
+          specifier,
+          `only llm-adapter, agent/loop/machine and session/agentLifecycle may import the human implementation ('${specifier}') — v2 code outside those adapter layers is limited to the vocabulary modules (${[...HUMAN_VOCABULARY].join(', ')})`,
+        ),
+      );
     }
   }
 
@@ -208,17 +281,125 @@ function walk(dir) {
   return out;
 }
 
-function main() {
+export function checkTree() {
   const files = [...walk(SRC_ROOT), ...walk(TEST_ROOT)];
-  const violations = files.flatMap((f) => checkFile(f));
-  if (violations.length === 0) {
-    console.log(`check-import-boundaries: OK (${files.length} files)`);
+  return {
+    files: files.length,
+    violations: files.flatMap((file) => checkFile(file)),
+  };
+}
+
+function normalizeBaselineFile(file) {
+  return file.replaceAll('\\', '/').replace(/^\.\//, '');
+}
+
+function baselineFile(index, file) {
+  if (typeof file !== 'string') {
+    throw new Error(`import-boundary-baseline.json entries[${index}].file must be a string`);
+  }
+  const normalized = normalizeBaselineFile(file);
+  if (
+    normalized === '' ||
+    normalized.startsWith('/') ||
+    normalized.split('/').some((segment) => segment === '..' || segment === '.')
+  ) {
+    throw new Error(
+      `import-boundary-baseline.json entries[${index}].file must be a package-relative POSIX path: ${JSON.stringify(file)}`,
+    );
+  }
+  return normalized;
+}
+
+export function loadBaseline() {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`cannot read scripts/import-boundary-baseline.json: ${reason}`);
+  }
+  if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.entries)) {
+    throw new Error(
+      'scripts/import-boundary-baseline.json must be an object with an "entries" array',
+    );
+  }
+  return parsed.entries.map((entry, index) => {
+    if (entry === null || typeof entry !== 'object') {
+      throw new Error(`import-boundary-baseline.json entries[${index}] must be an object`);
+    }
+    const { file, rule, specifier, reason } = entry;
+    if (typeof rule !== 'string' || !RULE_IDS.has(rule)) {
+      throw new Error(
+        `import-boundary-baseline.json entries[${index}].rule is not a known rule id: ${JSON.stringify(rule)}`,
+      );
+    }
+    if (typeof specifier !== 'string') {
+      throw new Error(
+        `import-boundary-baseline.json entries[${index}].specifier must be a string`,
+      );
+    }
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      throw new Error(`import-boundary-baseline.json entries[${index}].reason must be non-empty`);
+    }
+    return { file: baselineFile(index, file), rule, specifier, reason };
+  });
+}
+
+export function partitionViolations(violations, baseline) {
+  const pending = [...baseline];
+  const baselined = [];
+  const unexpected = [];
+  for (const current of violations) {
+    const file = toRelativePosix(current.file);
+    const index = pending.findIndex(
+      (entry) =>
+        entry.file === file && entry.rule === current.rule && entry.specifier === current.specifier,
+    );
+    if (index === -1) {
+      unexpected.push(current);
+      continue;
+    }
+    pending.splice(index, 1);
+    baselined.push(current);
+  }
+  return { baselined, unexpected, stale: pending };
+}
+
+function describeViolation(v) {
+  return `${toRelativePosix(v.file)}:${v.line} [${v.rule}] ${v.message}`;
+}
+
+function main() {
+  let baseline;
+  try {
+    baseline = loadBaseline();
+  } catch (error) {
+    console.error(
+      `check-import-boundaries: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return 1;
+  }
+
+  const { files, violations } = checkTree();
+  const { baselined, unexpected, stale } = partitionViolations(violations, baseline);
+
+  if (unexpected.length === 0 && stale.length === 0) {
+    console.log(`check-import-boundaries: OK (${files} files, ${baselined.length} baselined)`);
     return 0;
   }
-  for (const v of violations) {
-    console.error(`${relative(PKG_ROOT, v.file)}:${v.line}: ${v.message}`);
+
+  for (const current of unexpected) {
+    console.error(describeViolation(current));
   }
-  console.error(`\ncheck-import-boundaries: ${violations.length} violation(s)`);
+  for (const entry of stale) {
+    console.error(
+      `check-import-boundaries: stale baseline entry ${entry.file} [${entry.rule}] '${entry.specifier}' — no matching violation; delete it from scripts/import-boundary-baseline.json`,
+    );
+  }
+  const staleLabel = stale.length === 1 ? 'entry' : 'entries';
+  console.error(
+    `\ncheck-import-boundaries: ${unexpected.length} unexpected violation(s), ${stale.length} stale baseline ${staleLabel}`,
+  );
   return 1;
 }
 

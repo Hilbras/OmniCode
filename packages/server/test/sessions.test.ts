@@ -496,6 +496,46 @@ describe('server-v2 /api/v1/sessions', () => {
     expect(got.body.data.agent_config).toEqual({ model: 'stub' });
   });
 
+  it('applies agent_config.model at session creation before the first prompt', async () => {
+    await server?.close();
+    server = undefined;
+    const cwd = home as string;
+    await writeFile(
+      join(cwd, 'config.toml'),
+      [
+        'default_model = "stub"',
+        '',
+        '[providers.stub]',
+        'type = "openai"',
+        'base_url = "http://127.0.0.1:9999"',
+        'api_key = "stub"',
+        '',
+        '[models.stub]',
+        'provider = "stub"',
+        'model = "stub"',
+        'max_context_size = 1000',
+        '',
+      ].join('\n'),
+      'utf-8',
+    );
+    server = await startServer({
+      hostIdentity: TEST_HOST_IDENTITY,
+      host: '127.0.0.1',
+      port: 0,
+      homeDir: home,
+      logLevel: 'silent',
+      debugEndpoints: true,
+    });
+    base = `http://127.0.0.1:${server.port}`;
+
+    const created = await postJson<SessionWire>('/api/v1/sessions', {
+      metadata: { cwd },
+      agent_config: { model: 'stub' },
+    });
+    expect(created.body.code).toBe(0);
+    expect(created.body.data.agent_config).toEqual({ model: 'stub' });
+  });
+
   it('reports the journaled event watermark as last_seq', async () => {
     const cwd = home as string;
     const created = await postJson<SessionWire>('/api/v1/sessions', { metadata: { cwd } });
@@ -607,6 +647,26 @@ describe('server-v2 /api/v1/sessions', () => {
 
     const got = await getJson<SessionWire>(`/api/v1/sessions/${id}`);
     expect(got.body.data.title).toBe('renamed');
+  });
+
+  it('wraps the profile response in a session envelope for KAP clients', async () => {
+    const created = await postJson<SessionWire>('/api/v1/sessions', {
+      metadata: { cwd: home as string },
+    });
+    const id = created.body.data.id;
+
+    const res = await fetch(`${base}/api/v1/sessions/${id}/profile`, {
+      method: 'POST',
+      headers: authHeaders(server as RunningServer, {
+        'content-type': 'application/json',
+        'x-kimi-client-id': 'kimi-web',
+      }),
+      body: JSON.stringify({ title: 'kap renamed' }),
+    } as never);
+    const body = (await res.json()) as Envelope<{ session: SessionWire }>;
+    expect(body.code).toBe(0);
+    expect(body.data.session.id).toBe(id);
+    expect(body.data.session.title).toBe('kap renamed');
   });
 
   it('returns title-unavailable when generation cannot run', async () => {
@@ -804,6 +864,38 @@ describe('server-v2 /api/v1/sessions', () => {
     expect(after.body.data.permission).toBe('yolo');
   });
 
+  it('translates KAP permission modes in profile updates', async () => {
+    const created = await postJson<SessionWire>('/api/v1/sessions', {
+      metadata: { cwd: home as string },
+    });
+    const id = created.body.data.id;
+
+    async function putKapPermission(mode: string): Promise<void> {
+      const res = await fetch(`${base}/api/v1/sessions/${id}/profile`, {
+        method: 'POST',
+        headers: authHeaders(server as RunningServer, {
+          'content-type': 'application/json',
+          'x-kimi-client-id': 'kimi-web',
+        }),
+        body: JSON.stringify({ agent_config: { permission_mode: mode } }),
+      } as never);
+      const body = (await res.json()) as Envelope<{ session: SessionWire }>;
+      expect(body.code).toBe(0);
+    }
+
+    async function statusPermission(): Promise<string> {
+      const status = await getJson<{ permission: string }>(`/api/v1/sessions/${id}/status`);
+      return status.body.data.permission;
+    }
+
+    await putKapPermission('auto');
+    expect(await statusPermission()).toBe('yolo');
+    await putKapPermission('yolo');
+    expect(await statusPermission()).toBe('auto');
+    await putKapPermission('manual');
+    expect(await statusPermission()).toBe('manual');
+  });
+
   it('rejects tower_mode agent_config when the tower feature is unavailable', async () => {
     const cwd = home as string;
     const created = await postJson<SessionWire>('/api/v1/sessions', { metadata: { cwd } });
@@ -900,6 +992,19 @@ describe('server-v2 /api/v1/sessions', () => {
     } finally {
       await rig.cancel();
     }
+  });
+
+  it('accepts :continue as a session action instead of rejecting the suffix', async () => {
+    const cwd = home as string;
+    const created = await postJson<SessionWire>('/api/v1/sessions', { metadata: { cwd } });
+    const id = created.body.data.id;
+
+    const continued = await postJson<{ continued: boolean }>(`/api/v1/sessions/${id}:continue`);
+    expect(continued.status).toBe(200);
+    expect(continued.body.code).toBe(0);
+    expect(continued.body.data).toEqual({ continued: true });
+
+    await postJson(`/api/v1/sessions/${id}:abort`);
   });
 
   it('archives a session via :archive and reflects archived flag on get', async () => {

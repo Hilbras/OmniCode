@@ -6,7 +6,7 @@ import { ISessionWorkspaceContext } from '@hilbras/omnicode-engine/session/works
 import { ToolAccesses, type ToolExecution } from '@hilbras/omnicode-engine/tool/toolContract';
 import { registerAgentToolService } from '@hilbras/omnicode-engine/agent/toolRegistry/toolContribution';
 import { toInputJsonSchema } from '@hilbras/omnicode-engine/tool/input-schema';
-import { literalRulePattern } from '@hilbras/omnicode-engine/tool/rule-match';
+import { literalRulePattern, matchesPathRuleSubject } from '@hilbras/omnicode-engine/tool/rule-match';
 import {
   resolvePathAccessPath,
   type WorkspaceConfig,
@@ -56,6 +56,12 @@ export class LspTool implements ILspTool {
       description: `${args.action} ${args.path}`,
       display: { kind: 'generic', summary: `${args.action} ${args.path}` },
       approvalRule: literalRulePattern(this.name, path),
+      matchesRule: (ruleArgs) =>
+        matchesPathRuleSubject(ruleArgs, path, {
+          cwd: workspace.workspaceDir,
+          pathClass: env.pathClass,
+          homeDir: env.homeDir,
+        }),
       execute: async () => {
         if (sandboxRefusal !== undefined) {
           return { isError: true, output: sandboxRefusal };

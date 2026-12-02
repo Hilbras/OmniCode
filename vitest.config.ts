@@ -9,6 +9,7 @@ export default defineConfig({
       'apps/omnicode-vis/server',
       'apps/omnicode-vis/web',
       'apps/omnicode-web/vitest.config.ts',
+      'apps/omnicode-desktop/vitest.config.ts',
     ],
     coverage: {
       provider: 'v8',

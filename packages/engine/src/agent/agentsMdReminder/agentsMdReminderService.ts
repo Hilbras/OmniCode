@@ -22,8 +22,11 @@ import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { LifecycleScope } from '#/app/scopes';
 import type { AgentsMdReminderShownEvent } from '#/app/telemetry/events';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
-import { IAgentReminderService } from '#/features/reminder/reminderService';
-import type { ContextInjectionContext, ContextInjectionResult } from '#/features/reminder/types';
+import {
+  IAgentReminderService,
+  type ContextInjectionContext,
+  type ContextInjectionResult,
+} from '#/agent/reminder/contract';
 import type { IHostFileSystem } from '#/os/interface/hostFileSystem';
 import { ISessionContext } from '#/session/sessionContext/sessionContext';
 import { ISessionInstructionsProvider } from '#/session/sessionInstructions/instructionsProvider';

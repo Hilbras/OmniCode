@@ -56,10 +56,6 @@ const kind = computed(() => normalize(props.status));
   background: var(--color-accent);
   position: relative;
 }
-/* Expanding ring on a pseudo-element: transform/opacity run on the
-   compositor, unlike a box-shadow pulse which repaints on the main thread
-   every frame for every running row. Same 1.4s cadence as before: the ring
-   grows from the dot's edge to a 6px halo while fading out. */
 .kw-dot--running::after {
   content: '';
   position: absolute;
@@ -70,10 +66,6 @@ const kind = computed(() => normalize(props.status));
 }
 @keyframes kw-dot-pulse {
   0% { transform: scale(1); opacity: 1; }
-  /* 7px dot + 6px halo on each side ≈ 2.7× the dot's diameter. */
   100% { transform: scale(2.7); opacity: 0; }
 }
-/* No component-level reduced-motion override: the apps' global rule now
-   covers ::before/::after and caps this ring to a single 0.001ms iteration,
-   same as every other pseudo-element animation. */
 </style>

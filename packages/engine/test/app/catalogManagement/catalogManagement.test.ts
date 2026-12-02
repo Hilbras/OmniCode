@@ -40,6 +40,7 @@ function mcpStub(servers: readonly McpManagedServer[] = []): IMcpManagementServi
     updateServer: async () => servers,
     removeServer: async () => servers,
     testServer: async () => ({ success: true, output: '' }),
+    listServerTools: async () => ({ name: 'x', connected: true, tools: [] }),
     listAuthStatuses: async () => [],
     inspectServers: async () => [],
     resolveServerByName: async () => ({ source: 'global', name: 'x' }),

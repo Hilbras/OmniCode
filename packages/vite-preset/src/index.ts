@@ -54,18 +54,24 @@ function rawIconPlugin(icons: Plugin): Plugin {
 export interface OmnicodeRendererViteOptions {
   readonly root: string;
   readonly iconsDir: string;
+  /** Extra unplugin-icons custom collections, keyed by collection name. */
+  readonly iconCollections?: Record<string, string>;
   readonly defines?: Record<string, string>;
   readonly target?: string;
 }
 
 export function omnicodeRendererViteConfig(opts: OmnicodeRendererViteOptions): UserConfig {
   const { root, iconsDir, defines, target = 'es2022' } = opts;
+  const customCollections: Record<string, ReturnType<typeof FileSystemIconLoader>> = {
+    omnicode: FileSystemIconLoader(iconsDir),
+  };
+  for (const [name, dir] of Object.entries(opts.iconCollections ?? {})) {
+    customCollections[name] = FileSystemIconLoader(dir);
+  }
   const iconPlugins = [
     Icons({
       compiler: 'vue3',
-      customCollections: {
-        omnicode: FileSystemIconLoader(iconsDir),
-      },
+      customCollections,
     }),
   ].flat();
   const icons = iconPlugins.find(

@@ -103,6 +103,11 @@ export interface ApprovalPanelChoice {
   response: 'approved' | 'approved_for_session' | 'approved_for_always' | 'rejected' | 'cancelled';
   selected_label?: string | undefined;
   requires_feedback?: boolean | undefined;
+  /**
+   * Choice the panel cursor starts on. The adapter marks at most one choice per
+   * payload — the deny/cancel path — so a bare Enter never approves by default.
+   */
+  is_default?: boolean | undefined;
   // Optional helper text shown dim beneath the label. Omitted/empty renders
   // exactly as a plain label-only choice.
   description?: string | undefined;

@@ -60,7 +60,7 @@ export const permissionRulesKey = defineState(
     const pattern = e.sessionApprovalRule;
     if (
       e.result.decision !== 'approved' ||
-      e.result.scope !== 'session' ||
+      (e.result.scope !== 'session' && e.result.scope !== 'always') ||
       pattern === undefined ||
       s.sessionApprovalRulePatterns.includes(pattern)
     ) {

@@ -491,8 +491,8 @@ describe('ReadTool', () => {
     const execution = await tool.resolveExecution({ path: '/etc/passwd' });
     if (execution.isError === true) throw new TypeError('expected runnable execution');
 
-    expect(execution.matchesRule?.('/etc/**')).toBe(true);
-    expect(execution.matchesRule?.('/var/**')).toBe(false);
+    expect(execution.matchesRule?.('/etc/**', 'allow')).toBe(true);
+    expect(execution.matchesRule?.('/var/**', 'allow')).toBe(false);
   });
 
   it('reads text content with stable one-based line numbers', async () => {

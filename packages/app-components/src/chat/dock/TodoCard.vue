@@ -59,10 +59,6 @@ const { t } = useI18n();
 }
 .tc-glyph.g-done { color: var(--color-success); }
 .tc-glyph.g-pending { border: var(--p-ring-stroke) solid var(--color-line-strong); }
-/* The xs Spinner's ring lands on the same --p-ic-md circle the check icon
-   and the pending ring draw, at the shared 1.5px stroke — the primitive owns
-   that geometry now. The arc keeps the row's ink colour instead of the
-   default accent. */
 .tc-glyph .tc-spin {
   color: var(--color-text);
 }
@@ -78,7 +74,6 @@ const { t } = useI18n();
 }
 .tc-empty-ico { width: var(--p-empty-ico); height: var(--p-empty-ico); color: var(--color-line-strong); }
 
-/* Mobile (~/todo tab): match the chat font bump; row spacing opens up. */
 @media (max-width: 640px) {
   .todo-card { font-size: var(--text-lg); }
   .tc-row { padding: var(--space-2) var(--space-3); }

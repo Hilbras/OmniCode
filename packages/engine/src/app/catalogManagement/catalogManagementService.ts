@@ -50,6 +50,7 @@ import type {
 
 import {
   ICatalogManagementService,
+  type CatalogContent,
   type CatalogCreateInput,
   type CatalogImportSummary,
   type CatalogQuery,
@@ -99,6 +100,47 @@ export class CatalogManagementService implements ICatalogManagementService {
       }
     }
     return [...byName.values()].toSorted((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async readSkillContent(name: string, query: CatalogQuery = {}): Promise<CatalogContent | null> {
+    const key = name.toLowerCase();
+    const skill = (await this.listSkills(query)).find((entry) => entry.name.toLowerCase() === key);
+    if (skill === undefined) return null;
+    return { name: skill.name, path: skill.path, source: skill.source, content: skill.content };
+  }
+
+  async readAgentProfileContent(
+    name: string,
+    query: CatalogQuery = {},
+  ): Promise<CatalogContent | null> {
+    const key = name.toLowerCase();
+    const agent = (await this.listAgentProfiles(query)).find(
+      (entry) => entry.name.toLowerCase() === key,
+    );
+    if (agent === undefined) return null;
+    return { name: agent.name, path: agent.path, source: agent.source, content: agent.prompt };
+  }
+
+  async deleteSkill(name: string, query: CatalogQuery = {}): Promise<boolean> {
+    const key = name.toLowerCase();
+    const skill = (await this.listSkills(query)).find((entry) => entry.name.toLowerCase() === key);
+    if (skill === undefined || skill.source !== 'user') return false;
+    await this.fs.remove(skill.dir);
+    const disabled = new Set((await this.disabledSkills()).map((entry) => entry.toLowerCase()));
+    if (disabled.delete(key)) {
+      await this.config.replace(DISABLED_SKILLS_SECTION, [...disabled].toSorted(), ConfigTarget.User);
+    }
+    return true;
+  }
+
+  async deleteAgentProfile(name: string, query: CatalogQuery = {}): Promise<boolean> {
+    const key = name.toLowerCase();
+    const agent = (await this.listAgentProfiles(query)).find(
+      (entry) => entry.name.toLowerCase() === key,
+    );
+    if (agent === undefined || agent.source !== 'user') return false;
+    await this.fs.remove(agent.path);
+    return true;
   }
 
   async disabledSkills(): Promise<readonly string[]> {

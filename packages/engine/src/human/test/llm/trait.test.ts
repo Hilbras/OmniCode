@@ -30,6 +30,7 @@ import {
 } from '#/llm/message';
 import type { LlmModel } from '#/llm/model';
 import type { AnthropicWireContentBlock } from '#/llm/requester/bases/anthropic/contract';
+import { resolveDefaultMaxTokens } from '#/llm/requester/bases/anthropic/profile';
 import type { ModelThinkingMetadata } from '#/llm/thinking';
 import { createProvider } from '#/llm/provider/definition';
 import {
@@ -845,7 +846,7 @@ describe('withMaxCompletionTokens', () => {
     );
     expect(client.body()['max_tokens']).toBe(300);
     await requester.generate({ model }, { messages }, { signal: new AbortController().signal });
-    expect(client.body()['max_tokens']).toBeUndefined();
+    expect(client.body()['max_tokens']).toBe(128000);
 
     const sonnet35 = { ...model, model: 'claude-3-5-sonnet-20241022' };
     await requester.generate(
@@ -853,7 +854,7 @@ describe('withMaxCompletionTokens', () => {
       { messages },
       { signal: new AbortController().signal },
     );
-    expect(client.body()['max_tokens']).toBeUndefined();
+    expect(client.body()['max_tokens']).toBe(8192);
     await requester.generate(
       { model: sonnet35, maxCompletionTokens: 128000 },
       { messages },
@@ -865,7 +866,27 @@ describe('withMaxCompletionTokens', () => {
       { messages },
       { signal: new AbortController().signal },
     );
-    expect(client.body()['max_tokens']).toBeUndefined();
+    expect(client.body()['max_tokens']).toBe(64000);
+  });
+});
+
+describe('resolveDefaultMaxTokens', () => {
+  it('returns the documented ceiling for known families and inherited minors', () => {
+    expect(resolveDefaultMaxTokens('claude-opus-4-5-20251101')).toBe(64000);
+    expect(resolveDefaultMaxTokens('claude-3-5-sonnet-20241022')).toBe(8192);
+    expect(resolveDefaultMaxTokens('claude-sonnet-4-2')).toBe(64000);
+  });
+
+  it('falls back to the 128k ceiling when the model has no Claude version', () => {
+    expect(resolveDefaultMaxTokens('test-model')).toBe(128000);
+    expect(resolveDefaultMaxTokens('gpt-5')).toBe(128000);
+  });
+
+  it('clamps positive overrides to the known ceiling and ignores non-positive overrides', () => {
+    expect(resolveDefaultMaxTokens('claude-3-5-sonnet-20241022', 128000)).toBe(8192);
+    expect(resolveDefaultMaxTokens('claude-sonnet-4-2', 1000)).toBe(1000);
+    expect(resolveDefaultMaxTokens('claude-opus-4-7', 0)).toBe(128000);
+    expect(resolveDefaultMaxTokens('unknown-model', -1)).toBe(128000);
   });
 });
 
@@ -1527,7 +1548,7 @@ describe('anthropic thinking kwargs', () => {
     expect(body['output_config']).toEqual({ effort: 'high' });
     expect(body['betaFeatures']).toBeUndefined();
     expect(body['betas']).toEqual(['context-management-2025-06-27']);
-    expect(body['max_tokens']).toBeUndefined();
+    expect(body['max_tokens']).toBe(128000);
     expect(client.betaCalled()).toBe(true);
     let bodyMessages = body['messages'] as Record<string, unknown>[];
     expect(bodyMessages[0]?.['content']).toEqual([
