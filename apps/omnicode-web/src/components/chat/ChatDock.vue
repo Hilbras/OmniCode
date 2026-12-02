@@ -724,21 +724,22 @@ defineExpose({ loadForEdit, insertQuote, insertScreenshotAnnotation, insertPathM
 .chat-dock.align-mobile { max-width: none; }
 
 .chat-dock::before {
-  --fade: 48px;
-  --veil: 72px;
+  --fade: 16px;
+  --veil: 32px;
   content: "";
   position: absolute;
   top: calc(-1 * var(--fade));
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: calc(var(--dock-inline-right, 16px) + var(--panes-scrollbar-width, 0px));
+  bottom: 12px;
+  left: var(--dock-inline-left, 16px);
   z-index: 0;
   pointer-events: none;
+  border-radius: var(--radius-composer);
   background: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--color-bg) 0%, transparent),
-    color-mix(in srgb, var(--color-bg) 30%, transparent) 21px,
-    color-mix(in srgb, var(--color-bg) 70%, transparent) 45px,
+    color-mix(in srgb, var(--color-bg) 30%, transparent) 8px,
+    color-mix(in srgb, var(--color-bg) 70%, transparent) 20px,
     var(--color-bg) var(--veil)
   );
 }

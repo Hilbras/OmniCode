@@ -73,8 +73,19 @@ const workspaces = workspacesStore();
 const sessionStore = sessionsStore();
 const sessionList = sessionListStore();
 
-const allGroups = computed(() => sessionViews.workspaceGroups);
-const groups = computed(() => sessionViews.unpinnedWorkspaceGroups);
+const tasksWorkspaceId = computed(() => workspaces.tasksWorkspaceId);
+
+function withTasksPresentation<T extends { workspace: WorkspaceView }>(list: T[]): T[] {
+  const id = tasksWorkspaceId.value;
+  if (id === null) return list;
+  const tasks = list.find((group) => group.workspace.id === id);
+  const rest = list.filter((group) => group.workspace.id !== id);
+  if (tasks === undefined) return rest;
+  return [{ ...tasks, workspace: { ...tasks.workspace, name: t('sidebar.tasks') } }, ...rest];
+}
+
+const allGroups = computed(() => withTasksPresentation(sessionViews.workspaceGroups));
+const groups = computed(() => withTasksPresentation(sessionViews.unpinnedWorkspaceGroups));
 const pinnedWorkspaceGroups = computed(() => sessionViews.pinnedWorkspaceGroups);
 const pinnedSessions = computed(() => sessionViews.pinnedSessions);
 const pinnedWorkspaceIds = computed(() => workspaces.pinnedWorkspaceIds);
@@ -406,9 +417,12 @@ function expandGroupIfCollapsed(wsId: string | null, sessionId?: string): void {
   if (wsId !== null && isCollapsed(wsId)) toggleCollapse(wsId);
 }
 
-const openGroups = computed(() =>
-  visibleOpenGroups(groups.value, activeWorkspaceId.value, sidebarTabs.value),
-);
+const openGroups = computed(() => {
+  const visible = visibleOpenGroups(groups.value, activeWorkspaceId.value, sidebarTabs.value);
+  const tasks = groups.value.find((group) => group.workspace.id === tasksWorkspaceId.value);
+  if (tasks === undefined || visible.includes(tasks)) return visible;
+  return [tasks, ...visible];
+});
 
 const displayedOpenGroups = computed(() => [...pinnedWorkspaceGroups.value, ...openGroups.value]);
 

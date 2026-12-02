@@ -45,6 +45,8 @@ export default {
   tabOpen: 'Open',
   tabDone: 'Done',
   tabWorkspaces: 'Projects',
+  tasks: 'Tasks',
+  tasksNewChat: 'New task',
   complete: 'Done',
   markDone: 'Mark as done',
   markUnread: 'Mark as unread',

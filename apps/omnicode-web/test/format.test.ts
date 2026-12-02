@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatBytes, formatDuration } from '../src/lib/format';
+import { formatDuration as formatElapsed } from '../src/vendor/app-core/src/lib/formatDuration';
 
 describe('formatBytes', () => {
   it('formats byte-scale values', () => {
@@ -26,5 +27,16 @@ describe('formatDuration', () => {
     expect(formatDuration(60)).toBe('1m');
     expect(formatDuration(90)).toBe('1m 30s');
     expect(formatDuration(3600)).toBe('60m');
+  });
+});
+
+describe('formatElapsed (thinking timer)', () => {
+  it('separates hour, minute and second parts with spaces', () => {
+    expect(formatElapsed(45_000)).toBe('45s');
+    expect(formatElapsed(90_000)).toBe('1m 30s');
+    expect(formatElapsed(3_600_000)).toBe('1h');
+    expect(formatElapsed(3_660_000)).toBe('1h 1m');
+    expect(formatElapsed(3_661_000)).toBe('1h 1m 1s');
+    expect(formatElapsed(3_605_000)).toBe('1h 5s');
   });
 });

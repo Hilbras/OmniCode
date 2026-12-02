@@ -286,6 +286,23 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
     () => new Map(workspacesView.value.map((w) => [w.id, w])),
   );
 
+  const tasksRoot = computed<string | null>(() => {
+    const home = fsHome.value;
+    if (home === null || home === '') return null;
+    const separator = home.includes('\\') ? '\\' : '/';
+    return `${home.replace(/[\\/]+$/u, '')}${separator}OmniCodeTasks`;
+  });
+
+  const tasksWorkspaceId = computed<string | null>(() => {
+    const root = tasksRoot.value;
+    if (root === null) return null;
+    const rootKey = workspaceRootKey(root);
+    const match = workspacesView.value.find(
+      (workspace) => workspace.hostId === undefined && workspaceRootKey(workspace.root) === rootKey,
+    );
+    return match?.id ?? null;
+  });
+
   const visibleWorkspaceIds = computed<ReadonlySet<string>>(
     () => new Set(workspacesView.value.filter((w) => !hostsStore().unavailable(w.hostId)).map((w) => w.id)),
   );
@@ -468,7 +485,27 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
     }
   }
 
-  async function loadWorkspaces(
+  let tasksBootstrapAttempted = false;
+
+async function ensureTasksWorkspace(): Promise<void> {
+  const root = tasksRoot.value;
+  if (root === null || tasksBootstrapAttempted) return;
+  const rootKey = workspaceRootKey(root);
+  if (workspaces.value.some((workspace) => workspaceRootKey(workspace.root) === rootKey)) return;
+  tasksBootstrapAttempted = true;
+  try {
+    const api = getKimiWebApi();
+    await api.mkdirFs(root).catch(() => ({ path: root }));
+    const created = await api.addWorkspace({
+      root,
+      name: 'Tasks',
+      idempotencyKey: uuidv4(),
+    });
+    upsertWorkspacePreserveOrder(created);
+  } catch {}
+}
+
+async function loadWorkspaces(
     trace?: <T>(step: 'list' | 'home', request: () => Promise<T>) => Promise<T>,
   ): Promise<void> {
     try {
@@ -486,6 +523,7 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
       }
       fsHome.value = home.home || null;
       recentRoots.value = home.recentRoots;
+      await ensureTasksWorkspace();
     } catch {}
   }
 
@@ -1002,6 +1040,7 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
     workspaceRecencyKeys,
     workspacesView,
     workspaceById,
+    tasksWorkspaceId,
     visibleWorkspaceIds,
     activeWorkspaceId,
     visibleWorkspace,

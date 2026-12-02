@@ -146,6 +146,34 @@ function onHeadClick(): void {
   height: 18px;
 }
 
+.think.streaming .think-ic {
+  color: var(--color-accent);
+  animation: think-spark 1.3s var(--ease-in-out) infinite;
+}
+@keyframes think-spark {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-accent) 75%, transparent));
+  }
+  44% {
+    opacity: 0.72;
+    transform: scale(1);
+    filter: drop-shadow(0 0 1px color-mix(in srgb, var(--color-accent) 40%, transparent));
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-accent) 65%, transparent));
+  }
+}
+
 .think-title {
   font-weight: var(--weight-regular);
   flex: none;
@@ -173,7 +201,8 @@ function onHeadClick(): void {
   .think {
     transition: none;
   }
-  .think.streaming .think-title {
+  .think.streaming .think-title,
+  .think.streaming .think-ic {
     animation: none;
   }
 }

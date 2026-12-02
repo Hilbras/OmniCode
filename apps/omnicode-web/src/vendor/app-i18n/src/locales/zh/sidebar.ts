@@ -44,6 +44,8 @@ export default {
   tabOpen: '进行中',
   tabDone: '已完成',
   tabWorkspaces: '项目',
+  tasks: '任务',
+  tasksNewChat: '新建任务',
   complete: '完成',
   markDone: '标记为完成',
   markUnread: '标记为未读',

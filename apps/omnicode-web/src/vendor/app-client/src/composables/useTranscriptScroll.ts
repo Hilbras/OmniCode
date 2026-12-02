@@ -16,7 +16,7 @@ import {
 } from '@vendor/app-core/lib';
 import { PinScrollKey } from '../contracts';
 
-export const TRANSCRIPT_DOCK_FADE_PX = 48;
+export const TRANSCRIPT_DOCK_FADE_PX = 16;
 export const TRANSCRIPT_FOLLOW_THRESHOLD_PX = 80;
 const SCROLLING_CLASS_MS = 900;
 const SNAPSHOT_LIMIT = 50;

@@ -91,7 +91,7 @@ const displayStatus = computed(() =>
 const showQuestionBadge = computed(() => displayStatus.value === 'awaiting-question');
 const showApprovalBadge = computed(() => displayStatus.value === 'awaiting-approval');
 const showAbortedBadge = computed(() => displayStatus.value === 'aborted');
-const showBusySpinner = computed(() => displayStatus.value === 'running');
+const showBusySpinner = computed(() => props.session.busy === true || displayStatus.value === 'running');
 const showUnreadDot = computed(() => displayStatus.value === 'unread');
 const hasStatus = computed(() => displayStatus.value !== 'idle');
 const hasBadge = computed(
