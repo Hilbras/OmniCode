@@ -289,8 +289,7 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
   const tasksRoot = computed<string | null>(() => {
     const home = fsHome.value;
     if (home === null || home === '') return null;
-    const separator = home.includes('\\') ? '\\' : '/';
-    return `${home.replace(/[\\/]+$/u, '')}${separator}OmniCodeTasks`;
+    return home;
   });
 
   const tasksWorkspaceId = computed<string | null>(() => {

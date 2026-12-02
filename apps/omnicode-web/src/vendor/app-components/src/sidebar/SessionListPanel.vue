@@ -323,11 +323,18 @@ const sectionHeaderTitle = computed(() =>
     : props.statusTab === 'done'
       ? t('sidebar.tabDone')
       : listMode.value === 'grouped'
-        ? t('sidebar.workspaces')
+        ? (tasksWorkspaceId.value === null ? t('sidebar.workspaces') : t('sidebar.tasks'))
         : t('sidebar.sessionsHeader'),
 );
 
 const sectionFoldLabel = computed(() => {
+  const isTasks =
+    props.statusTab === 'open' && listMode.value === 'grouped' && tasksWorkspaceId.value !== null;
+  if (isTasks) {
+    return sessionsCollapsed.value
+      ? t('sidebar.expandTasksSection')
+      : t('sidebar.collapseTasksSection');
+  }
   const isProjects =
     props.statusTab === 'workspaces' || (props.statusTab !== 'done' && listMode.value === 'grouped');
   if (isProjects) {
@@ -927,9 +934,12 @@ defineExpose({
             {{ t('sidebar.noOpenSessions') }}
           </div>
           <template v-else>
-            <div
-              v-for="g in openGroups"
-              :key="g.workspace.id"
+            <template v-for="(g, groupIndex) in openGroups" :key="g.workspace.id">
+              <div
+                v-if="tasksWorkspaceId !== null && g.workspace.id !== tasksWorkspaceId && (groupIndex === 0 || openGroups[groupIndex - 1]?.workspace.id === tasksWorkspaceId)"
+                class="sidebar-subsection-label"
+              >{{ t('sidebar.tabWorkspaces') }}</div>
+              <div
               class="ws-drop-target"
               :data-ws-id="g.workspace.id"
               :class="{
@@ -958,7 +968,8 @@ defineExpose({
                 state-tag="open"
                 v-bind="openGroupListeners"
               />
-            </div>
+              </div>
+            </template>
           </template>
         </template>
       </template>
@@ -1263,6 +1274,17 @@ defineExpose({
 
 .ws-drop-target.drop-before { box-shadow: inset 0 2px 0 var(--color-accent); }
 .ws-drop-target.drop-after { box-shadow: inset 0 -2px 0 var(--color-accent); }
+
+.sidebar-subsection-label {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--color-text-faint);
+  font-family: var(--font-ui);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  user-select: none;
+}
 
 .ws-drop-target.ws-locate-flash :deep(.gh),
 .pin-workspace.ws-locate-flash :deep(.gh) {

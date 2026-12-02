@@ -70,6 +70,8 @@ export default {
   expandPinned: 'Expand pinned',
   collapseProjectsSection: 'Collapse projects',
   expandProjectsSection: 'Expand projects',
+  collapseTasksSection: 'Collapse tasks',
+  expandTasksSection: 'Expand tasks',
   collapseSessionsSection: 'Collapse sessions',
   expandSessionsSection: 'Expand sessions',
   resizePinnedAria: 'Resize pinned section height',

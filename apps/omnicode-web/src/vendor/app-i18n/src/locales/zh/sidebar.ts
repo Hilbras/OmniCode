@@ -69,6 +69,8 @@ export default {
   expandPinned: '展开置顶区',
   collapseProjectsSection: '折叠项目区',
   expandProjectsSection: '展开项目区',
+  collapseTasksSection: '折叠任务区',
+  expandTasksSection: '展开任务区',
   collapseSessionsSection: '折叠会话区',
   expandSessionsSection: '展开会话区',
   resizePinnedAria: '调整置顶区高度',
