@@ -108,6 +108,24 @@ describe('parseContentRange', () => {
 });
 
 describe('createParallelDownloader', () => {
+  it('delegates non-download executor methods to the base executor', async () => {
+    const request = vi.fn(async (): Promise<string> => 'ok');
+    const downloadToBuffer = vi.fn(async (): Promise<Buffer> => Buffer.from('x'));
+    const base = {
+      download: vi.fn(async (): Promise<string> => 'base'),
+      request,
+      downloadToBuffer,
+    } as unknown as HttpExecutorLike;
+    const downloader = createParallelDownloader(base, fakeTransport(payload(1024)));
+    const executor = downloader as unknown as {
+      request: () => Promise<string>;
+      downloadToBuffer: () => Promise<Buffer>;
+    };
+
+    await expect(executor.request()).resolves.toBe('ok');
+    await expect(executor.downloadToBuffer()).resolves.toEqual(Buffer.from('x'));
+  });
+
   it('downloads every byte across concurrent ranges', async () => {
     const data = payload(1024 * 1024);
     const transport = fakeTransport(data);

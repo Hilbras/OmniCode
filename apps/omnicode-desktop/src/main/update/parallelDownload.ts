@@ -169,8 +169,7 @@ export function createParallelDownloader(
   const sleep = config.sleep ?? ((ms: number) => delay(ms));
   const log = config.log ?? (() => {});
 
-  return {
-    async download(url, destination, options) {
+  const download: HttpExecutorLike['download'] = async (url, destination, options) => {
       const headers = options.headers ?? {};
       const controller = new AbortController();
       options.cancellationToken?.onCancel(() => {
@@ -286,6 +285,13 @@ export function createParallelDownloader(
         }
         throw error;
       }
-    },
   };
+
+  return new Proxy(base, {
+    get(target, property, receiver) {
+      if (property === 'download') return download;
+      const value: unknown = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  }) as HttpExecutorLike;
 }

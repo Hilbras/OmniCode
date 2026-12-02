@@ -27,8 +27,11 @@ ChatPane/panel components with idle prefetch; desktop builds no longer receive t
 terminal/browser stubs; lazy inactive locale; lazy pinyin/Fuse/PhotoSwipe; TypeBox-free
 annotation validation; raw icon trim; `motion.css` + persisted **Reduce motion** setting;
 `check:motion` guard. **1.6.11 published 2026-12-02 to the `desktop-latest` feed**; the served
-`latest-linux.yml` reports version 1.6.11 with the packaged deb's SHA-256/size. Packaged binary
-smoke-tested under Xvfb with an isolated `HOME`: `ui-ready 4.8 s`.
+`latest-linux.yml` reports 1.6.11 with the packaged deb's SHA-256/size. Packaged binary
+smoke-tested under Xvfb with an isolated `HOME`: `ui-ready 4.8 s`. **1.6.12 patch** followed the
+same day: the parallel-download wrapper replaced `httpExecutor` with a `{download}`-only object,
+so every update check failed with `this.executor.request is not a function`; the wrapper now
+proxies all executor members and only overrides `download`, with a delegation regression test.
 
 ## 2b. Residual and budget amendment
 
