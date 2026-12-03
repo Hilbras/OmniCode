@@ -323,18 +323,11 @@ const sectionHeaderTitle = computed(() =>
     : props.statusTab === 'done'
       ? t('sidebar.tabDone')
       : listMode.value === 'grouped'
-        ? (tasksWorkspaceId.value === null ? t('sidebar.workspaces') : t('sidebar.tasks'))
+        ? t('sidebar.workspaces')
         : t('sidebar.sessionsHeader'),
 );
 
 const sectionFoldLabel = computed(() => {
-  const isTasks =
-    props.statusTab === 'open' && listMode.value === 'grouped' && tasksWorkspaceId.value !== null;
-  if (isTasks) {
-    return sessionsCollapsed.value
-      ? t('sidebar.expandTasksSection')
-      : t('sidebar.collapseTasksSection');
-  }
   const isProjects =
     props.statusTab === 'workspaces' || (props.statusTab !== 'done' && listMode.value === 'grouped');
   if (isProjects) {
@@ -427,8 +420,8 @@ function expandGroupIfCollapsed(wsId: string | null, sessionId?: string): void {
 const openGroups = computed(() => {
   const visible = visibleOpenGroups(groups.value, activeWorkspaceId.value, sidebarTabs.value);
   const tasks = groups.value.find((group) => group.workspace.id === tasksWorkspaceId.value);
-  if (tasks === undefined || visible.includes(tasks)) return visible;
-  return [tasks, ...visible];
+  if (tasks === undefined) return visible;
+  return [...visible.filter((group) => group.workspace.id !== tasksWorkspaceId.value), tasks];
 });
 
 const displayedOpenGroups = computed(() => [...pinnedWorkspaceGroups.value, ...openGroups.value]);
@@ -934,11 +927,11 @@ defineExpose({
             {{ t('sidebar.noOpenSessions') }}
           </div>
           <template v-else>
-            <template v-for="(g, groupIndex) in openGroups" :key="g.workspace.id">
+            <template v-for="g in openGroups" :key="g.workspace.id">
               <div
-                v-if="tasksWorkspaceId !== null && g.workspace.id !== tasksWorkspaceId && (groupIndex === 0 || openGroups[groupIndex - 1]?.workspace.id === tasksWorkspaceId)"
+                v-if="tasksWorkspaceId !== null && g.workspace.id === tasksWorkspaceId"
                 class="sidebar-subsection-label"
-              >{{ t('sidebar.tabWorkspaces') }}</div>
+              >{{ t('sidebar.tasks') }}</div>
               <div
               class="ws-drop-target"
               :data-ws-id="g.workspace.id"
