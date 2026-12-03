@@ -25,7 +25,9 @@ const emit = defineEmits<{
 const sessionViews = sessionViewsStore();
 const workspaces = workspacesStore();
 
-const groups = computed(() => sessionViews.workspaceGroups);
+const groups = computed(() =>
+  sessionViews.workspaceGroups.filter((group) => group.workspace.id !== workspaces.tasksWorkspaceId),
+);
 const activeWorkspaceId = computed(() => workspaces.activeWorkspaceId);
 
 const {

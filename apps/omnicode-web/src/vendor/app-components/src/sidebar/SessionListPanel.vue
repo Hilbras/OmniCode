@@ -1002,39 +1002,48 @@ defineExpose({
                   </Tooltip>
                 </template>
               </SidebarSectionHeader>
-              <div
-                v-if="!tasksSectionCollapsed"
-                class="ws-drop-target"
-                :data-ws-id="tasksGroup.workspace.id"
-                :class="{
-                  'drop-before': dragOver?.id === tasksGroup.workspace.id && dragOver.position === 'before',
-                  'drop-after': dragOver?.id === tasksGroup.workspace.id && dragOver.position === 'after',
-                  'ws-locate-flash': flashWsId === tasksGroup.workspace.id,
-                }"
-                @dragover="onGroupDragOver($event, tasksGroup.workspace.id)"
-                @drop="onGroupDrop(tasksGroup.workspace.id)"
-              >
-                <WorkspaceGroup
-                  :group="tasksGroup"
-                  :active-workspace-id="activeWorkspaceId"
-                  :active-id="groupActiveId(tasksGroup.workspace.id)"
-                  :renaming-id="renamingId"
-                  :rename-value="renameValue"
-                  :rename-input-ref="getRenameInputRef()"
-                  :pending-by-session="pendingByOpenGroup.get(tasksGroup.workspace.id) ?? EMPTY_GROUP_RECORD"
-                  :unread-by-session="unreadByOpenGroup.get(tasksGroup.workspace.id) ?? EMPTY_GROUP_RECORD"
-                  :ws-menu-open-id="wsMenuOpenId"
-                  :sortable="true"
-                  :is-collapsed="isCollapsed"
-                  :visible-limit="visibleLimit"
-                  :flash-session-id="flashSessionId"
-                  :workspace-hover-enabled="workspaceHoverEnabled"
+              <template v-if="!tasksSectionCollapsed">
+                <div v-if="tasksGroup.sessions.length === 0" class="tasks-empty">
+                  <button
+                    class="tasks-empty-action"
+                    @click.stop="emit('createInWorkspace', tasksGroup.workspace.id)"
+                  >
+                    <Icon name="chat-new" size="sm" />
+                    <span>{{ t('sidebar.tasksNewChat') }}</span>
+                  </button>
+                </div>
+                <SessionRow
+                  v-for="s in tasksGroup.sessions"
+                  :key="s.id"
+                  :session="s"
+                  :active="s.id === activeId"
+                  :approval-count="pendingByOpenGroup.get(tasksGroup.workspace.id)?.[s.id]?.approvals ?? 0"
+                  :question-count="pendingByOpenGroup.get(tasksGroup.workspace.id)?.[s.id]?.questions ?? 0"
+                  :unread="unreadByOpenGroup.get(tasksGroup.workspace.id)?.[s.id] ?? false"
                   state-tag="open"
-                  :empty-action-label="t('sidebar.tasksNewChat')"
-                  v-bind="openGroupListeners"
-                  @empty-action="emit('createInWorkspace', tasksGroup.workspace.id)"
+                  @select="onSelectSession"
+                  @rename="(id, title) => void client.renameSession(id, title)"
+                  @generate-title="(id, done) => emit('generateTitle', id, done)"
+                  @archive="(id) => void client.archiveSessionWithToast(id)"
+                  @delete="(id) => void client.deleteSessionWithToast(id)"
+                  @fork="(id) => void client.forkSession(id)"
+                  @reload="onReloadSession"
+                  @export="(id) => void client.exportSessionWithToast(id)"
+                  @pin="onPinSession"
                 />
-              </div>
+                <div v-if="tasksGroup.hasMore" class="show-more-row">
+                  <button
+                    class="show-more"
+                    :disabled="tasksGroup.loadingMore"
+                    @click.stop="void client.loadMoreSessions(tasksGroup.workspace.id)"
+                  >
+                    <span class="show-more-label">{{
+                      tasksGroup.loadingMore ? t('sidebar.loadingMore') : t('sidebar.loadMore')
+                    }}</span>
+                    <Icon name="chevron-down" size="sm" />
+                  </button>
+                </div>
+              </template>
             </template>
           </template>
         </template>
@@ -1475,6 +1484,37 @@ defineExpose({
   font-size: calc(var(--ui-font-size) - 3px);
   line-height: 1.6;
 }
+
+.tasks-empty {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+}
+.tasks-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 7px var(--space-3);
+  border: 1px dashed var(--sb-border, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.tasks-empty-action:hover {
+  color: var(--color-text);
+  border-color: var(--accent, var(--color-accent));
+  background: var(--sb-hover, var(--color-hover));
+}
+.tasks-empty-action:focus-visible { outline: none; box-shadow: var(--p-focus-ring); }
 
 </style>
 

@@ -27,7 +27,6 @@ const props = defineProps<{
   stateTag?: 'open' | 'done';
   workspaceHoverEnabled?: boolean;
   inPinnedSection?: boolean;
-  emptyActionLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -35,7 +34,6 @@ const emit = defineEmits<{
   groupContextmenu: [workspace: WorkspaceView, event: MouseEvent];
   toggleWsMenu: [workspace: WorkspaceView, event: MouseEvent];
   createInWorkspace: [workspaceId: string];
-  emptyAction: [];
   selectSession: [sessionId: string];
   renameSession: [id: string, title: string];
   generateSessionTitle: [id: string, done: (title: string | null) => void];
@@ -286,15 +284,6 @@ function onHeaderDragStart(event: DragEvent): void {
             ? t('sidebar.allPinned', { count: group.pinnedCount })
             : t('sidebar.noSessions')
         }}</span>
-        <button
-          v-if="emptyActionLabel !== undefined"
-          type="button"
-          class="group-empty-action"
-          @click.stop="emit('emptyAction')"
-        >
-          <Icon name="chat-new" size="sm" />
-          {{ emptyActionLabel }}
-        </button>
       </div>
     </div>
   </div>
@@ -433,27 +422,6 @@ function onHeaderDragStart(event: DragEvent): void {
   color: var(--color-text-faint);
   font-family: var(--font-ui);
   user-select: none;
-}
-.group-empty-action {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border: var(--p-hairline) solid var(--color-line);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
-}
-.group-empty-action:hover {
-  color: var(--color-text);
-  border-color: var(--color-accent);
-}
-.group-empty-action:focus-visible {
-  outline: none;
-  box-shadow: var(--p-focus-ring);
 }
 .show-more-row {
   display: flex;
