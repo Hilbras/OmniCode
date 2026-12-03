@@ -995,7 +995,7 @@ defineExpose({
                     :label="t('sidebar.tasksNewChat')"
                     @click.stop="emit('createInWorkspace', tasksGroup.workspace.id)"
                   >
-                    <Icon name="plus" />
+                    <Icon name="chat-new" />
                   </IconButton>
                 </Tooltip>
               </div>
