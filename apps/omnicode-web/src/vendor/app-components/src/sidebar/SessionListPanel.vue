@@ -424,6 +424,22 @@ const openGroups = computed(() => {
   return [...visible.filter((group) => group.workspace.id !== tasksWorkspaceId.value), tasks];
 });
 
+const tasksGroup = computed(() =>
+  groups.value.find((group) => group.workspace.id === tasksWorkspaceId.value),
+);
+const projectOpenGroups = computed(() =>
+  openGroups.value.filter((group) => group.workspace.id !== tasksWorkspaceId.value),
+);
+const tasksSectionCollapsed = ref(false);
+const tasksSectionActive = computed(
+  () => props.statusTab === 'open' && listMode.value === 'grouped' && tasksGroup.value !== undefined,
+);
+const sessionsFoldActive = computed(() => sessionsCollapsed.value && !tasksSectionActive.value);
+
+function toggleTasksSection(): void {
+  tasksSectionCollapsed.value = !tasksSectionCollapsed.value;
+}
+
 const displayedOpenGroups = computed(() => [...pinnedWorkspaceGroups.value, ...openGroups.value]);
 
 const openGroupIdsWithActiveSession = computed(() =>
@@ -864,11 +880,11 @@ defineExpose({
       class="sessions"
       :class="{
         scrolling: sessionsScrolling,
-        'sessions--collapsed': sessionsCollapsed,
+        'sessions--collapsed': sessionsFoldActive,
         'pinned-drag-active': flatLikeListActive && pinnedDragSession !== null,
         'flat-pinned-drop-hover': flatPinnedDropHover,
       }"
-      :inert="sessionsCollapsed || undefined"
+      :inert="sessionsFoldActive || undefined"
       @scroll="onSessionsScroll"
       @dragover="onSessionsPinnedDragOver"
       @drop="onSessionsPinnedDrop"
@@ -927,40 +943,80 @@ defineExpose({
             {{ t('sidebar.noOpenSessions') }}
           </div>
           <template v-else>
-            <template v-for="g in openGroups" :key="g.workspace.id">
+            <template v-if="!sessionsCollapsed">
               <div
-                v-if="tasksWorkspaceId !== null && g.workspace.id === tasksWorkspaceId"
-                class="sidebar-subsection-label"
-              >{{ t('sidebar.tasks') }}</div>
+                v-for="g in projectOpenGroups"
+                :key="g.workspace.id"
+                class="ws-drop-target"
+                :data-ws-id="g.workspace.id"
+                :class="{
+                  'drop-before': dragOver?.id === g.workspace.id && dragOver.position === 'before',
+                  'drop-after': dragOver?.id === g.workspace.id && dragOver.position === 'after',
+                  'ws-locate-flash': flashWsId === g.workspace.id,
+                }"
+                @dragover="onGroupDragOver($event, g.workspace.id)"
+                @drop="onGroupDrop(g.workspace.id)"
+              >
+                <WorkspaceGroup
+                  :group="g"
+                  :active-workspace-id="activeWorkspaceId"
+                  :active-id="groupActiveId(g.workspace.id)"
+                  :renaming-id="renamingId"
+                  :rename-value="renameValue"
+                  :rename-input-ref="getRenameInputRef()"
+                  :pending-by-session="pendingByOpenGroup.get(g.workspace.id) ?? EMPTY_GROUP_RECORD"
+                  :unread-by-session="unreadByOpenGroup.get(g.workspace.id) ?? EMPTY_GROUP_RECORD"
+                  :ws-menu-open-id="wsMenuOpenId"
+                  :sortable="true"
+                  :is-collapsed="isCollapsed"
+                  :visible-limit="visibleLimit"
+                  :flash-session-id="flashSessionId"
+                  :workspace-hover-enabled="workspaceHoverEnabled"
+                  state-tag="open"
+                  v-bind="openGroupListeners"
+                />
+              </div>
+            </template>
+            <template v-if="tasksGroup">
+              <button
+                type="button"
+                class="sidebar-subsection-label sidebar-subsection-toggle"
+                :aria-expanded="!tasksSectionCollapsed"
+                @click="toggleTasksSection"
+              >
+                {{ t('sidebar.tasks') }}
+                <Icon :name="tasksSectionCollapsed ? 'chevron-right' : 'chevron-down'" size="sm" />
+              </button>
               <div
-              class="ws-drop-target"
-              :data-ws-id="g.workspace.id"
-              :class="{
-                'drop-before': dragOver?.id === g.workspace.id && dragOver.position === 'before',
-                'drop-after': dragOver?.id === g.workspace.id && dragOver.position === 'after',
-                'ws-locate-flash': flashWsId === g.workspace.id,
-              }"
-              @dragover="onGroupDragOver($event, g.workspace.id)"
-              @drop="onGroupDrop(g.workspace.id)"
-            >
-              <WorkspaceGroup
-                :group="g"
-                :active-workspace-id="activeWorkspaceId"
-                :active-id="groupActiveId(g.workspace.id)"
-                :renaming-id="renamingId"
-                :rename-value="renameValue"
-                :rename-input-ref="getRenameInputRef()"
-                :pending-by-session="pendingByOpenGroup.get(g.workspace.id) ?? EMPTY_GROUP_RECORD"
-                :unread-by-session="unreadByOpenGroup.get(g.workspace.id) ?? EMPTY_GROUP_RECORD"
-                :ws-menu-open-id="wsMenuOpenId"
-                :sortable="true"
-                :is-collapsed="isCollapsed"
-                :visible-limit="visibleLimit"
-                :flash-session-id="flashSessionId"
-                :workspace-hover-enabled="workspaceHoverEnabled"
-                state-tag="open"
-                v-bind="openGroupListeners"
-              />
+                v-if="!tasksSectionCollapsed"
+                class="ws-drop-target"
+                :data-ws-id="tasksGroup.workspace.id"
+                :class="{
+                  'drop-before': dragOver?.id === tasksGroup.workspace.id && dragOver.position === 'before',
+                  'drop-after': dragOver?.id === tasksGroup.workspace.id && dragOver.position === 'after',
+                  'ws-locate-flash': flashWsId === tasksGroup.workspace.id,
+                }"
+                @dragover="onGroupDragOver($event, tasksGroup.workspace.id)"
+                @drop="onGroupDrop(tasksGroup.workspace.id)"
+              >
+                <WorkspaceGroup
+                  :group="tasksGroup"
+                  :active-workspace-id="activeWorkspaceId"
+                  :active-id="groupActiveId(tasksGroup.workspace.id)"
+                  :renaming-id="renamingId"
+                  :rename-value="renameValue"
+                  :rename-input-ref="getRenameInputRef()"
+                  :pending-by-session="pendingByOpenGroup.get(tasksGroup.workspace.id) ?? EMPTY_GROUP_RECORD"
+                  :unread-by-session="unreadByOpenGroup.get(tasksGroup.workspace.id) ?? EMPTY_GROUP_RECORD"
+                  :ws-menu-open-id="wsMenuOpenId"
+                  :sortable="true"
+                  :is-collapsed="isCollapsed"
+                  :visible-limit="visibleLimit"
+                  :flash-session-id="flashSessionId"
+                  :workspace-hover-enabled="workspaceHoverEnabled"
+                  state-tag="open"
+                  v-bind="openGroupListeners"
+                />
               </div>
             </template>
           </template>
@@ -1277,6 +1333,24 @@ defineExpose({
   letter-spacing: 0.08em;
   text-transform: uppercase;
   user-select: none;
+}
+
+.sidebar-subsection-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+.sidebar-subsection-toggle:hover {
+  color: var(--color-text-muted);
+}
+.sidebar-subsection-toggle :deep(.kw-icon) {
+  width: 12px;
+  height: 12px;
 }
 
 .ws-drop-target.ws-locate-flash :deep(.gh),
