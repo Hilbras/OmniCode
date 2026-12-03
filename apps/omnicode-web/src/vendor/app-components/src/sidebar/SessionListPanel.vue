@@ -978,15 +978,27 @@ defineExpose({
               </div>
             </template>
             <template v-if="tasksGroup">
-              <button
-                type="button"
-                class="sidebar-subsection-label sidebar-subsection-toggle"
-                :aria-expanded="!tasksSectionCollapsed"
-                @click="toggleTasksSection"
-              >
-                {{ t('sidebar.tasks') }}
-                <Icon :name="tasksSectionCollapsed ? 'chevron-right' : 'chevron-down'" size="sm" />
-              </button>
+              <div class="sidebar-subsection-head">
+                <button
+                  type="button"
+                  class="sidebar-subsection-label sidebar-subsection-toggle"
+                  :aria-expanded="!tasksSectionCollapsed"
+                  @click="toggleTasksSection"
+                >
+                  {{ t('sidebar.tasks') }}
+                  <Icon :name="tasksSectionCollapsed ? 'chevron-right' : 'chevron-down'" size="sm" />
+                </button>
+                <Tooltip :text="t('sidebar.tasksNewChat')">
+                  <IconButton
+                    class="sidebar-subsection-add"
+                    size="sm"
+                    :label="t('sidebar.tasksNewChat')"
+                    @click.stop="emit('createInWorkspace', tasksGroup.workspace.id)"
+                  >
+                    <Icon name="plus" />
+                  </IconButton>
+                </Tooltip>
+              </div>
               <div
                 v-if="!tasksSectionCollapsed"
                 class="ws-drop-target"
@@ -1333,6 +1345,23 @@ defineExpose({
   letter-spacing: 0.08em;
   text-transform: uppercase;
   user-select: none;
+}
+
+.sidebar-subsection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--space-2);
+}
+.sidebar-subsection-head .sidebar-subsection-label {
+  flex: 1;
+}
+.sidebar-subsection-add {
+  flex: none;
+  color: var(--color-text-faint);
+}
+.sidebar-subsection-add:hover {
+  color: var(--color-text-muted);
 }
 
 .sidebar-subsection-toggle {
