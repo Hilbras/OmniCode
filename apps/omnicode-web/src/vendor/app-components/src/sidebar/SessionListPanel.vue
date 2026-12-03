@@ -978,27 +978,30 @@ defineExpose({
               </div>
             </template>
             <template v-if="tasksGroup">
-              <div class="sidebar-subsection-head">
-                <button
-                  type="button"
-                  class="sidebar-subsection-label sidebar-subsection-toggle"
-                  :aria-expanded="!tasksSectionCollapsed"
-                  @click="toggleTasksSection"
-                >
-                  {{ t('sidebar.tasks') }}
-                  <Icon :name="tasksSectionCollapsed ? 'chevron-right' : 'chevron-down'" size="sm" />
-                </button>
-                <Tooltip :text="t('sidebar.tasksNewChat')">
-                  <IconButton
-                    class="sidebar-subsection-add"
-                    size="sm"
-                    :label="t('sidebar.tasksNewChat')"
-                    @click.stop="emit('createInWorkspace', tasksGroup.workspace.id)"
-                  >
-                    <Icon name="chat-new" />
-                  </IconButton>
-                </Tooltip>
-              </div>
+              <SidebarSectionHeader
+                :title="t('sidebar.tasks')"
+                :collapsed="tasksSectionCollapsed"
+                :toggle-label="tasksSectionCollapsed ? t('sidebar.expandTasksSection') : t('sidebar.collapseTasksSection')"
+                label-class="side-section-label"
+                heading-class="side-section-heading"
+                title-class="side-section-title"
+                toggle-class="side-section-fold"
+                collapsed-toggle-class="side-section-fold--on"
+                actions-class="side-section-actions"
+                @toggle="toggleTasksSection"
+              >
+                <template #actions>
+                  <Tooltip :text="t('sidebar.tasksNewChat')">
+                    <IconButton
+                      size="sm"
+                      :label="t('sidebar.tasksNewChat')"
+                      @click.stop="emit('createInWorkspace', tasksGroup.workspace.id)"
+                    >
+                      <Icon name="chat-new" />
+                    </IconButton>
+                  </Tooltip>
+                </template>
+              </SidebarSectionHeader>
               <div
                 v-if="!tasksSectionCollapsed"
                 class="ws-drop-target"
@@ -1027,7 +1030,9 @@ defineExpose({
                   :flash-session-id="flashSessionId"
                   :workspace-hover-enabled="workspaceHoverEnabled"
                   state-tag="open"
+                  :empty-action-label="t('sidebar.tasksNewChat')"
                   v-bind="openGroupListeners"
+                  @empty-action="emit('createInWorkspace', tasksGroup.workspace.id)"
                 />
               </div>
             </template>
@@ -1335,52 +1340,6 @@ defineExpose({
 
 .ws-drop-target.drop-before { box-shadow: inset 0 2px 0 var(--color-accent); }
 .ws-drop-target.drop-after { box-shadow: inset 0 -2px 0 var(--color-accent); }
-
-.sidebar-subsection-label {
-  padding: var(--space-3) var(--space-3) var(--space-1);
-  color: var(--color-text-faint);
-  font-family: var(--font-ui);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  user-select: none;
-}
-
-.sidebar-subsection-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-right: var(--space-2);
-}
-.sidebar-subsection-head .sidebar-subsection-label {
-  flex: 1;
-}
-.sidebar-subsection-add {
-  flex: none;
-  color: var(--color-text-faint);
-}
-.sidebar-subsection-add:hover {
-  color: var(--color-text-muted);
-}
-
-.sidebar-subsection-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 100%;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  text-align: left;
-}
-.sidebar-subsection-toggle:hover {
-  color: var(--color-text-muted);
-}
-.sidebar-subsection-toggle :deep(.kw-icon) {
-  width: 12px;
-  height: 12px;
-}
 
 .ws-drop-target.ws-locate-flash :deep(.gh),
 .pin-workspace.ws-locate-flash :deep(.gh) {

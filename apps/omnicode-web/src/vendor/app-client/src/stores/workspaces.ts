@@ -266,16 +266,35 @@ export const useWorkspacesStore = defineStore('kimi.workspaces', () => {
 
   const workspaceViewRows = createRowMemo<WorkspaceView>((view) => view.id);
 
+  const legacyTasksRootKey = computed<string | null>(() => {
+    const home = fsHome.value;
+    if (home === null || home === '') return null;
+    const separator = home.includes('\\') ? '\\' : '/';
+    return workspaceRootKey(`${home.replace(/[\\/]+$/u, '')}${separator}OmniCodeTasks`);
+  });
+
   const workspacesView = computed<WorkspaceView[]>(() => {
-    const views = mergedWorkspaces.value.map((w) => ({
-      id: w.id,
-      name: w.name,
-      root: w.root,
-      hostId: w.hostId,
-      shortPath: w.hostId === undefined ? shortenHome(w.root, fsHome.value) : w.root,
-      additionalDirs: w.additionalDirs,
-      sessionCount: w.sessionCount,
-    }));
+    const legacyKey = legacyTasksRootKey.value;
+    const views = mergedWorkspaces.value
+      .filter(
+        (workspace) =>
+          !(
+            legacyKey !== null &&
+            workspace.hostId === undefined &&
+            workspace.name === 'Tasks' &&
+            workspace.sessionCount === 0 &&
+            workspaceRootKey(workspace.root) === legacyKey
+          ),
+      )
+      .map((w) => ({
+        id: w.id,
+        name: w.name,
+        root: w.root,
+        hostId: w.hostId,
+        shortPath: w.hostId === undefined ? shortenHome(w.root, fsHome.value) : w.root,
+        additionalDirs: w.additionalDirs,
+        sessionCount: w.sessionCount,
+      }));
     if (workspaceSortMode.value === 'recent') {
       return workspaceViewRows(sortWorkspacesByRecent(views, workspaceRecencyKeys.value));
     }

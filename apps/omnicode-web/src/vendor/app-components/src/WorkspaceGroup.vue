@@ -27,6 +27,7 @@ const props = defineProps<{
   stateTag?: 'open' | 'done';
   workspaceHoverEnabled?: boolean;
   inPinnedSection?: boolean;
+  emptyActionLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   groupContextmenu: [workspace: WorkspaceView, event: MouseEvent];
   toggleWsMenu: [workspace: WorkspaceView, event: MouseEvent];
   createInWorkspace: [workspaceId: string];
+  emptyAction: [];
   selectSession: [sessionId: string];
   renameSession: [id: string, title: string];
   generateSessionTitle: [id: string, done: (title: string | null) => void];
@@ -278,11 +280,22 @@ function onHeaderDragStart(event: DragEvent): void {
           <span class="show-more-label">{{ t('sidebar.showLess') }}</span>
         </button>
       </div>
-      <div v-if="group.sessions.length === 0" class="group-empty">{{
-        group.pinnedCount > 0
-          ? t('sidebar.allPinned', { count: group.pinnedCount })
-          : t('sidebar.noSessions')
-      }}</div>
+      <div v-if="group.sessions.length === 0" class="group-empty">
+        <span>{{
+          group.pinnedCount > 0
+            ? t('sidebar.allPinned', { count: group.pinnedCount })
+            : t('sidebar.noSessions')
+        }}</span>
+        <button
+          v-if="emptyActionLabel !== undefined"
+          type="button"
+          class="group-empty-action"
+          @click.stop="emit('emptyAction')"
+        >
+          <Icon name="chat-new" size="sm" />
+          {{ emptyActionLabel }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -411,11 +424,36 @@ function onHeaderDragStart(event: DragEvent): void {
 .gh-more.open { color: var(--color-text); background: var(--color-line); }
 
 .group-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-1) var(--space-2) var(--space-1) calc(var(--sb-pad-x) - var(--sb-inset) + var(--sb-gutter) + var(--sb-gap));
   font-size: var(--text-xs);
   color: var(--color-text-faint);
   font-family: var(--font-ui);
   user-select: none;
+}
+.group-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border: var(--p-hairline) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+.group-empty-action:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+.group-empty-action:focus-visible {
+  outline: none;
+  box-shadow: var(--p-focus-ring);
 }
 .show-more-row {
   display: flex;
