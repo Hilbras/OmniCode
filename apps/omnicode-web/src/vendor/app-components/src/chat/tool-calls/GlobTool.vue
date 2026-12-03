@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon } from '@vendor/app-ui';
 import { panelApiKey } from '@vendor/app-client/panel';
 import type { ToolCall } from '@vendor/app-core/client/types';
-import { normalizeToolName } from '@vendor/app-components';
+import { normalizeToolName, toolLabel } from '@vendor/app-components';
 import { argFallbackText, parseArgRecord, str } from '@vendor/app-components';
 import ToolDisclosure from './ToolDisclosure.vue';
 import ToolPanel from './ToolPanel.vue';
@@ -55,7 +55,7 @@ function openPath(path: string): void {
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon :name="isGlob ? 'tree-view' : 'list'" size="sm" /></template>
-    <span class="tl-name">{{ t(isGlob ? 'tools.label.glob' : 'tools.label.ls') }}</span>
+    <span class="tl-name">{{ toolLabel(isGlob ? 'glob' : 'ls', undefined, status) }}</span>
     <span v-if="isGlob && pattern" class="tl-mono">{{ pattern }}</span>
     <span v-else-if="!isGlob && dir" class="tl-mono">{{ dir }}</span>
     <span v-else-if="argText" class="tl-dim">{{ argText }}</span>

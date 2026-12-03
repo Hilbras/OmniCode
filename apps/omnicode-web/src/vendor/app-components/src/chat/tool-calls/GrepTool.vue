@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon } from '@vendor/app-ui';
 import { panelApiKey } from '@vendor/app-client/panel';
 import type { ToolCall } from '@vendor/app-core/client/types';
-import { normalizeToolName } from '@vendor/app-components';
+import { normalizeToolName, toolLabel } from '@vendor/app-components';
 import { argFallbackText, parseArgRecord, str } from '@vendor/app-components';
 import ToolDisclosure from './ToolDisclosure.vue';
 import ToolPanel from './ToolPanel.vue';
@@ -70,7 +70,7 @@ function openMatch(match: GrepMatch): void {
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon name="search" size="sm" /></template>
-    <span class="tl-name">{{ t(isContentSearch ? 'tools.label.grep' : 'tools.label.search') }}</span>
+    <span class="tl-name">{{ toolLabel(isContentSearch ? 'grep' : 'search', undefined, status) }}</span>
     <span v-if="pattern" class="tl-mono">{{ pattern }}</span>
     <span v-else-if="argText" class="tl-dim">{{ argText }}</span>
     <span v-if="scope" class="tl-faint">{{ scope }}</span>

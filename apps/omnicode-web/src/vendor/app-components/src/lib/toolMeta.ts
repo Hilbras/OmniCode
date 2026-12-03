@@ -15,8 +15,8 @@ import { iconSvg, type IconName } from '@vendor/app-client/icons';
 export { normalizeToolName };
 export type { ToolArgField, ToolChipInput };
 
-export function toolLabel(name: string, arg?: string): string {
-  return toolLabelBase(t, name, arg);
+export function toolLabel(name: string, arg?: string, status?: string): string {
+  return toolLabelBase(t, name, arg, status);
 }
 
 export function toolSummary(name: string, arg: string, full = false): string {

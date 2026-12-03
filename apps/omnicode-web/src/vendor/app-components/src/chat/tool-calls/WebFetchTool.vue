@@ -4,7 +4,7 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@vendor/app-ui';
 import type { ToolCall } from '@vendor/app-core/client/types';
-import { argFallbackText, parseArgRecord, str, urlHost } from '@vendor/app-components';
+import { argFallbackText, parseArgRecord, str, toolLabel, urlHost } from '@vendor/app-components';
 import ToolDisclosure from './ToolDisclosure.vue';
 import ToolPanel from './ToolPanel.vue';
 import OutputPanel from './OutputPanel.vue';
@@ -38,7 +38,7 @@ watch(
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon name="globe" size="sm" /></template>
-    <span class="tl-name">{{ t('tools.label.web_fetch') }}</span>
+    <span class="tl-name">{{ toolLabel(tool.name, tool.arg, status) }}</span>
     <span v-if="host">{{ host }}</span>
     <span v-else-if="argText" class="tl-dim">{{ argText }}</span>
     <template #body>

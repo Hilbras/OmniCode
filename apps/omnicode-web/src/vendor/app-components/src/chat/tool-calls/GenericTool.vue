@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{ tool: ToolCall; mobile?: boolean }>(), 
 const { t } = useI18n();
 
 const status = computed<'running' | 'ok' | 'error'>(() => props.tool.status as 'running' | 'ok' | 'error');
-const label = computed(() => toolLabel(props.tool.name, props.tool.arg));
+const label = computed(() => toolLabel(props.tool.name, props.tool.arg, props.tool.status));
 const glyph = computed(() => toolGlyph(props.tool.name));
 const summary = computed(() => toolSummary(props.tool.name, props.tool.arg));
 const summaryFull = computed(() => toolSummary(props.tool.name, props.tool.arg, true));

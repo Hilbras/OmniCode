@@ -7,7 +7,7 @@ import { panelApiKey } from '@vendor/app-client/panel';
 import type { ToolCall } from '@vendor/app-core/client/types';
 import { basename } from '@vendor/app-core/lib';
 import { parseReadOutput } from '@vendor/app-core/lib';
-import { argFallbackText, argFilePath, num, parseArgRecord } from '@vendor/app-components';
+import { argFallbackText, argFilePath, num, parseArgRecord, toolLabel } from '@vendor/app-components';
 import ToolDisclosure from './ToolDisclosure.vue';
 import ToolPanel from './ToolPanel.vue';
 import HighlightedCode from '../../HighlightedCode.vue';
@@ -78,7 +78,7 @@ function openFile(): void {
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon name="file-text" size="sm" /></template>
-    <span class="tl-name">{{ t('tools.label.read') }}</span>
+    <span class="tl-name">{{ toolLabel(tool.name, tool.arg, status) }}</span>
     <FileTypeIcon v-if="path" :path="path" />
     <Tooltip v-if="fileName" :text="path">
       <button class="tl-file" type="button" :data-file-path="path" @click.stop="openFile">{{ fileName }}</button>

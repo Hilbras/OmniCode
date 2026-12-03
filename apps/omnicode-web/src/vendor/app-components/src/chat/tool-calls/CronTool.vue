@@ -96,7 +96,7 @@ watch(
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon :name="toolIconName(tool.name)" size="sm" /></template>
-    <span class="tl-name">{{ toolLabel(tool.name, tool.arg) }}</span>
+    <span class="tl-name">{{ toolLabel(tool.name, tool.arg, status) }}</span>
     <span v-if="summary" class="tl-dim">{{ summary }}</span>
     <template #body>
       <ToolPanel scroll>

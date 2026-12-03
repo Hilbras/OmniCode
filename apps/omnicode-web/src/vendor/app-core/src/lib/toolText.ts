@@ -38,6 +38,25 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   skill: 'tools.label.skill',
 };
 
+const TOOL_LABEL_DONE_KEYS: Record<string, string> = {
+  bash: 'tools.label.bash_done',
+  edit: 'tools.label.edit_done',
+  multi_edit: 'tools.label.edit_done',
+  write: 'tools.label.write_done',
+  grep: 'tools.label.grep_done',
+  glob: 'tools.label.glob_done',
+  ls: 'tools.label.ls_done',
+  web_fetch: 'tools.label.web_fetch_done',
+  search: 'tools.label.search_done',
+  goal_create: 'tools.label.goal_create_done',
+  goal_update: 'tools.label.goal_update_done',
+  waitfor: 'tools.label.waitfor_done',
+  task_list: 'tools.label.task_list_done',
+  task_stop: 'tools.label.task_stop_done',
+  croncreate: 'tools.label.cron_create_done',
+  crondelete: 'tools.label.cron_delete_done',
+};
+
 const COMPUTER_USE_LABEL_KEYS = new Map<string, string>([
   ['get_app_state', 'tools.label.computerUse.inspectApp'],
   ['click', 'tools.label.computerUse.click'],
@@ -76,14 +95,15 @@ function computerUseLabel(t: Translator, tool: string, arg?: string): string {
   return t(key);
 }
 
-export function toolLabel(t: Translator, name: string, arg?: string): string {
+export function toolLabel(t: Translator, name: string, arg?: string, status?: string): string {
   const computerUseTool = computerUseToolName(name);
   if (computerUseTool) return computerUseLabel(t, computerUseTool, arg);
   const normalized = normalizeToolName(name);
+  const done = status === 'ok';
   if (normalized === 'croncreate' && arg !== undefined && parseArg(arg)?.recurring === false) {
-    return t('tools.label.cron_create_once');
+    return t(done ? 'tools.label.cron_create_once_done' : 'tools.label.cron_create_once');
   }
-  const key = TOOL_LABEL_KEYS[normalized];
+  const key = (done ? TOOL_LABEL_DONE_KEYS[normalized] : undefined) ?? TOOL_LABEL_KEYS[normalized];
   return key ? t(key) : name;
 }
 

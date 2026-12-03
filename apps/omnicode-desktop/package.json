@@ -1,6 +1,6 @@
 {
   "name": "@hilbras/omnicode-desktop",
-  "version": "1.6.19",
+  "version": "1.6.20",
   "private": true,
   "description": "OmniCode desktop shell (Electron)",
   "license": "MIT",

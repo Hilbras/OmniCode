@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon, IconButton, Tooltip } from '@vendor/app-ui';
 import type { ToolCall } from '@vendor/app-core/client/types';
 import { ResolveDetachableTaskKey } from '@vendor/app-client/contracts';
-import { argFallbackText, parseArgRecord, str } from '@vendor/app-components';
+import { argFallbackText, parseArgRecord, str, toolLabel } from '@vendor/app-components';
 import { createCodeScrollbars } from '@vendor/app-markdown/lib/codeScrollbars';
 import '@vendor/app-markdown/codeScrollbars.css';
 import ToolDisclosure from './ToolDisclosure.vue';
@@ -85,7 +85,7 @@ watch(
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon name="terminal" size="sm" /></template>
-    <span class="tl-name">{{ t('tools.label.bash') }}</span>
+    <span class="tl-name">{{ toolLabel(tool.name, tool.arg, status) }}</span>
     <span v-if="command && !open" class="tl-mono">{{ command }}</span>
     <template #trailing>
       <Tooltip v-if="canDetach" :text="t('tasks.toBackground')">

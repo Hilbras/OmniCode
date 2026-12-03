@@ -7,7 +7,7 @@ import { panelApiKey } from '@vendor/app-client/panel';
 import type { DiffViewLine, ToolCall } from '@vendor/app-core/client/types';
 import { diffStats } from '@vendor/app-core/client';
 import { buildEditDiffLines, buildWriteContent } from '@vendor/app-core/client';
-import { normalizeToolName } from '@vendor/app-components';
+import { normalizeToolName, toolLabel } from '@vendor/app-components';
 import { basename } from '@vendor/app-core/lib';
 import { argFallbackText, argFilePath, parseArgRecord, pathDirname } from '@vendor/app-components';
 import ToolDisclosure from './ToolDisclosure.vue';
@@ -71,7 +71,7 @@ function openFile(): void {
 <template>
   <ToolDisclosure :status="status" :open="open" :expandable="canExpand" @toggle="open = !open">
     <template #leading><Icon :name="isWrite ? 'file-plus' : 'pencil'" size="sm" /></template>
-    <span class="tl-name">{{ isWrite ? t('tools.label.write') : t('tools.label.edit') }}</span>
+    <span class="tl-name">{{ toolLabel(tool.name, tool.arg, status) }}</span>
     <template v-if="!open">
       <FileTypeIcon v-if="path" :path="path" />
       <Tooltip v-if="fileName" :text="path">
@@ -82,9 +82,6 @@ function openFile(): void {
         <span v-if="stats.added > 0" class="tl-add">+{{ stats.added }}</span>
         <span v-if="stats.removed > 0" class="tl-del">−{{ stats.removed }}</span>
       </template>
-    </template>
-    <template #trailing>
-      <span v-if="!hasStats && isWrite && status === 'ok'" class="tl-chip">{{ t('tools.chip.created') }}</span>
     </template>
     <template #body>
       <ToolPanel flush scroll :copy-text="copyText">

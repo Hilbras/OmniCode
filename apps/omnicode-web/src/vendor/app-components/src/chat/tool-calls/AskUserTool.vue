@@ -117,7 +117,7 @@ const canExpand = computed(() =>
 );
 const open = useHistoryState(`tool:${props.tool.id}:open`, !backgroundLaunch.value && canExpand.value);
 
-const label = computed(() => toolLabel(props.tool.name));
+const label = computed(() => toolLabel(props.tool.name, props.tool.arg, props.tool.status));
 
 watch(canExpand, (now, before) => {
   if (!backgroundLaunch.value && now && !before) open.value = true;
