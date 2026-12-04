@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { ThemedToken } from 'shiki';
-import { useIsDark } from '@vendor/app-core';
-import { codeLanguageFromPath, logWarn } from '@vendor/app-core/lib';
+import { CODE_HIGHLIGHT_THEME, codeLanguageFromPath, logWarn } from '@vendor/app-core/lib';
 import { splitLines } from '@vendor/app-core/client';
 import type { DiffFullTexts } from '@vendor/app-core/client';
 import type { DiffViewLine } from '@vendor/app-core/client/types';
@@ -22,7 +21,6 @@ const props = withDefaults(
   { code: undefined, lines: undefined, path: undefined, lineNumbers: false, framed: true, fullTexts: null, lineClass: undefined, wrap: false },
 );
 
-const isDark = useIsDark();
 const language = computed(() => codeLanguageFromPath(props.path));
 const isDiff = computed(() => props.lines !== undefined);
 const showDiffGutter = computed(() => props.lineNumbers === true && isDiff.value);
@@ -68,7 +66,7 @@ async function highlight(): Promise<void> {
   }
   try {
     const { codeToTokens } = await import('shiki');
-    const theme = isDark.value ? 'github-dark' : 'github-light';
+    const theme = CODE_HIGHLIGHT_THEME;
     const texts = diffTexts.value;
     if (texts) {
       const [before, after] = await Promise.all([
@@ -103,7 +101,7 @@ const diffBefore = computed(() => diffTexts.value?.before ?? null);
 const diffAfter = computed(() => diffTexts.value?.after ?? null);
 
 watch([plainText, diffBefore, diffAfter], scheduleHighlight);
-watch([language, isDark, () => props.fullTexts], () => {
+watch([language, () => props.fullTexts], () => {
   ticket++;
   clearTokens();
   scheduleHighlight();

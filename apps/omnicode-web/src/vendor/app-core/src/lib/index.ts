@@ -4,6 +4,7 @@ export * from './browserToolName';
 export * from './computerUseToolName';
 export * from './clipboard';
 export * from './codeLanguage';
+export * from './codeHighlightTheme';
 export * from './connectIssue';
 export * from './cronHumanize';
 export * from './cronSchedule';
