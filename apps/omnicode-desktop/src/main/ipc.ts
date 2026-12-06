@@ -1,5 +1,8 @@
 import { inspect } from 'node:util';
 
+import { PROVIDER_BODY_LIMIT, isRedirectStatus, parseProviderUrl, sanitizeProviderHeaders } from './providerFetchPolicy';
+import { redactLogText } from './logRedaction';
+
 import {
   Menu,
   app,
@@ -169,25 +172,41 @@ function isExternalUrl(url: string): boolean {
 
 async function fetchProviderModels(input: unknown): Promise<ProviderModelsFetchResult> {
   if (!isRecord(input)) return null;
-  const url = asString(input['url']);
-  const headers = isRecord(input['headers'])
-    ? Object.fromEntries(
-        Object.entries(input['headers']).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
-      )
-    : {};
+  const rawUrl = asString(input['url']);
+  if (rawUrl === undefined) return null;
+  const target = parseProviderUrl(rawUrl);
+  if (target === null) return null;
+  const headers = sanitizeProviderHeaders(input['headers']);
   const timeoutMs = asFiniteNumber(input['timeoutMs']);
-  if (url === undefined || !/^https?:\/\//i.test(url)) return null;
   const boundedTimeout =
     timeoutMs === undefined ? 15_000 : Math.min(Math.max(Math.round(timeoutMs), 1_000), 60_000);
+  const signal = AbortSignal.timeout(boundedTimeout);
   try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(boundedTimeout),
-    });
-    return { ok: true, status: response.status, body: await response.text() };
+    let current = target;
+    let response = await fetch(current.href, { method: 'GET', headers, redirect: 'manual', signal });
+    if (isRedirectStatus(response.status)) {
+      const location = response.headers.get('location');
+      if (location === null) return { ok: false, kind: 'network' };
+      let next: URL;
+      try {
+        next = new URL(location, current);
+      } catch {
+        return { ok: false, kind: 'network' };
+      }
+      if (next.origin !== current.origin || parseProviderUrl(next.href) === null) {
+        return { ok: false, kind: 'network' };
+      }
+      current = next;
+      response = await fetch(current.href, { method: 'GET', headers, redirect: 'manual', signal });
+      if (isRedirectStatus(response.status)) return { ok: false, kind: 'network' };
+    }
+    const declared = Number(response.headers.get('content-length') ?? Number.NaN);
+    if (Number.isFinite(declared) && declared > PROVIDER_BODY_LIMIT) {
+      return { ok: false, kind: 'network' };
+    }
+    const body = await response.text();
+    if (body.length > PROVIDER_BODY_LIMIT) return { ok: false, kind: 'network' };
+    return { ok: true, status: response.status, body };
   } catch (error) {
     const name = error instanceof Error ? error.name : '';
     return { ok: false, kind: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network' };
@@ -278,10 +297,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return getDesktopState().onboarded;
   });
 
-  ipcMain.handle(IPC.updateServerCredential, (event, token: unknown) => {
-    if (!isTrusted(event, deps) || typeof token !== 'string') return;
-  });
-
   ipcMain.handle(IPC.isFullscreen, (event) => {
     const window = win();
     return isTrusted(event, deps) && window !== null && window.isFullScreen();
@@ -318,7 +333,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.on(IPC.log, (event, level: unknown, message: unknown, detail: unknown) => {
     if (!isTrusted(event, deps)) return;
     if (typeof message !== 'string') return;
-    const line = `[renderer] ${message}${detail === undefined ? '' : ` ${inspect(detail, { depth: 2, breakLength: 120 }).slice(0, 2000)}`}`;
+    const inspected =
+      detail === undefined
+        ? ''
+        : ` ${inspect(detail, { depth: 2, breakLength: 120 }).slice(0, 2000)}`;
+    const line = redactLogText(`[renderer] ${message}${inspected}`);
     const stream = level === 'error' || level === 'warn' ? process.stderr : process.stdout;
     stream?.write?.(`${line}\n`);
   });

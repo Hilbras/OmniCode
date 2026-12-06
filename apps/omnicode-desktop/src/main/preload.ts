@@ -54,8 +54,6 @@ const api = {
     ipcRenderer.invoke(IPC.openExternal, url) as Promise<boolean>,
   writeClipboardText: (text: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC.clipboardWrite, text) as Promise<boolean>,
-  updateServerCredential: (token: string): Promise<void> =>
-    ipcRenderer.invoke(IPC.updateServerCredential, token) as Promise<void>,
 
   showOpenDialog: (options: Record<string, unknown>): Promise<OpenDialogResult> =>
     ipcRenderer.invoke(IPC.showOpenDialog, options) as Promise<OpenDialogResult>,

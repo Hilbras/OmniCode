@@ -11,7 +11,6 @@ export const IPC = {
   showSaveDialog: 'omnicode:show-save-dialog',
   setOnboarded: 'omnicode:set-onboarded',
   getOnboarded: 'omnicode:get-onboarded',
-  updateServerCredential: 'omnicode:update-server-credential',
   isFullscreen: 'omnicode:is-fullscreen',
   fullscreenChanged: 'omnicode:fullscreen-changed',
   showWindow: 'omnicode:show-window',
