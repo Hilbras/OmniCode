@@ -13,6 +13,29 @@ const publish = genericPublishUrl
   : [{ provider: 'github', owner: 'Hilbras', repo: 'OmniCode', channel }];
 
 module.exports = {
+  afterPack: async (context) => {
+    const path = require('node:path');
+    const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
+    const executableName =
+      context.packager.executableName ?? context.packager.appInfo.productFilename;
+    const binary = path.join(
+      context.appOutDir,
+      process.platform === 'win32' ? `${executableName}.exe` : executableName,
+    );
+    const fuses = {
+      version: FuseVersion.V1,
+      [FuseV1Options.RunAsNode]: false,
+      [FuseV1Options.EnableNodeCliInspectArguments]: false,
+      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+      [FuseV1Options.EnableCookieEncryption]: true,
+      [FuseV1Options.OnlyLoadAppFromAsar]: true,
+      [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
+    };
+    if (process.platform === 'darwin') {
+      fuses[FuseV1Options.EnableEmbeddedAsarIntegrityValidation] = true;
+    }
+    await flipFuses(binary, fuses);
+  },
   appId: 'com.hilbras.omnicode.desktop',
   productName: 'OmniCode',
   copyright: 'Hilbras',

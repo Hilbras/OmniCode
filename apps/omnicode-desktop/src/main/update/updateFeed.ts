@@ -20,6 +20,10 @@ export function normalizeUpdateFeedUrl(raw: string | undefined): string | undefi
   try {
     const url = new URL(raw.trim());
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    const feedHost = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const isLoopbackFeed =
+      feedHost === '127.0.0.1' || feedHost === '::1' || feedHost === 'localhost';
+    if (url.protocol === 'http:' && !isLoopbackFeed) return undefined;
     if (url.username !== '' || url.password !== '') return undefined;
     url.search = '';
     url.hash = '';

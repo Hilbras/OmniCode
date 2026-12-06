@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { app, dialog } from 'electron';
+import { app, dialog, session} from 'electron';
 
 import { getDesktopState } from './appState';
 import { appIconPath, rendererDistDir } from './appPaths';
@@ -102,7 +102,38 @@ async function openMainWindow(): Promise<void> {
   if (queued !== undefined) handleDeepLink(queued);
 }
 
+function isAllowedRendererNavigation(url: string): boolean {
+  if (url.startsWith('app://renderer/')) return true;
+  const dev = devRendererBase();
+  if (dev === undefined) return false;
+  try {
+    return new URL(url).origin === new URL(dev).origin;
+  } catch {
+    return false;
+  }
+}
+
+function installWebContentsGuards(): void {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
+    callback(permission === 'notifications' || permission === 'clipboard-sanitized-write');
+  });
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission) =>
+      permission === 'notifications' || permission === 'clipboard-sanitized-write',
+  );
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => {
+      event.preventDefault();
+    });
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    contents.on('will-navigate', (event, url) => {
+      if (!isAllowedRendererNavigation(url)) event.preventDefault();
+    });
+  });
+}
+
 async function bootstrap(): Promise<void> {
+  installWebContentsGuards();
   if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
   if (process.platform === 'linux') installLinuxDesktopEntry();
   if (process.platform === 'darwin') {

@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 
 import { protocol } from 'electron';
 
+import { RENDERER_CSP } from './csp';
 import { mimeForRendererFile, resolveRendererAsset } from './rendererProtocol';
 import { RENDERER_HOST, RENDERER_SCHEME } from './rendererUrl';
 
@@ -45,6 +46,7 @@ export function registerRendererProtocol(getDistRoot: () => string | null): void
     }
     const headers: Record<string, string> = {
       'content-type': mimeForRendererFile(asset.filePath),
+      'Content-Security-Policy': RENDERER_CSP,
     };
     if (asset.filePath.endsWith('.html')) {
       headers['document-policy'] = 'include-js-call-stacks-in-crash-reports';
