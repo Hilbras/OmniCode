@@ -129,7 +129,8 @@ npm run site:build
 
 Rules: small files (≤ ~400 lines, one responsibility), protocol types as the single source of truth,
 durable state through the kernel, typed errors (no panics on IO/corruption), security constants in
-one place and test-pinned. See [Contributing](docs/project/contributing.md).
+one place and test-pinned, and **every edit updates the affected docs and is pushed to GitHub**. See
+[Contributing](docs/project/contributing.md).
 
 ## License
 

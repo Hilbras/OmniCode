@@ -18,6 +18,7 @@ invariants.
 5. **No panics on IO/corruption** — use `thiserror` typed errors.
 6. **Security constants live in one place** — pinned in `limits.rs` modules and test-covered.
 7. **Rewrite, don't port** — new code should be better, faster and cleaner.
+8. **Docs and push on every edit** — every change updates the affected docs (README, `docs/`) and is committed and pushed to GitHub.
 
 ## Build and test
 

@@ -52,3 +52,4 @@ node scripts/prompt_surface.mjs --check
 4. All durable state goes through the kernel (`wire.jsonl` truth, SQLite index rebuildable).
 5. No panics on IO/corruption paths — typed errors (`thiserror`).
 6. Security-sensitive constants (hard-deny, approval floors) live in one place and are test-pinned.
+7. Every edit updates the affected docs (README / `docs/`) and is committed and pushed to GitHub.
