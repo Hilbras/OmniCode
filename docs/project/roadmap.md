@@ -28,8 +28,9 @@ only); this page summarizes the public state.
 - **Memory** — 3 tasks complete (model/store/trust, retrieval/capture/consolidation/injection,
   tools/`/memory`/config).
 - **Hooks** — 1 task complete (rules, matcher, runner, decisions, 20-event wiring).
+- **Plugins** — 2 tasks complete (manifest/validation/sources/contributions + `/plugins` TUI and command dispatch).
 
-Current test suite: **1001 tests** across the workspace.
+Current test suite: **1015 tests** across the workspace.
 
 ## Wave 1 — runtime (in progress)
 
@@ -39,8 +40,8 @@ Current test suite: **1001 tests** across the workspace.
 | Done | Tasks & cron & automation (W1-05..08) |
 | Done | Memory (W1-09..11) |
 | Done | Hooks (W1-12) |
-| Next | Plugins: manifest, validation, sources, contributions (W1-13) |
-| Planned | `/plugins` TUI and plugin command dispatch (W1-14) |
+| Done | Plugins: manifest, validation, sources, contributions (W1-13) |
+| Done | `/plugins` TUI and plugin command dispatch (W1-14) |
 | Planned | Durable inbox and delivery modes (W1-15) |
 | Planned | Execution coordinator, write-ahead claims, recovery, session log (W1-16) |
 

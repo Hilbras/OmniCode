@@ -27,6 +27,7 @@ description: Release history and notable changes.
 - **Memory** — scoped records with trust algebra, evidence staleness, review queue, curated
   snapshot, retrieval and prompt injection, `/memory` page.
 - **Hooks** — 20 lifecycle events, config rules, runner, decisions, `hook_decision` events.
+- **Plugins** — declarative manifests, atomic local install/upgrade/uninstall, skills/agents/MCP/hooks/commands/instructions contributions, `/plugins` manager and plugin slash commands.
 
 ### Interfaces
 
@@ -38,4 +39,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 20 workspace crates, 1001 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1015 tests, clippy/fmt/guards/schema/prompt-surface clean.

@@ -1,0 +1,21 @@
+[package]
+name = "omnicode-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode plugins: manifest validation, install sources and declarative contributions"
+
+[dependencies]
+omnicode-config.workspace = true
+omnicode-mcp.workspace = true
+omnicode-hooks.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+semver.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

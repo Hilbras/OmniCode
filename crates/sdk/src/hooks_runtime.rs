@@ -2,12 +2,12 @@
 //! prompt submit, queued prompts, turn events, compaction, tasks, subagents
 //! and durable `hook_decision` notes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use omnicode_config::Config;
 use omnicode_hooks::{
     HookContext, HookEvent, HookOutcome, HookRunner, decision_payload, prompt_block_reason,
-    render_hook_result, rendered_context, runner_from_config,
+    render_hook_result, rendered_context,
 };
 use serde_json::{Value, json};
 
@@ -19,9 +19,9 @@ pub fn context_for(handle: &SessionHandle, cwd: &Path) -> HookContext {
     HookContext::new(handle.id(), handle.meta().title, cwd)
 }
 
-/// Build a runner for a session when `[[hooks]]` rules exist.
+/// Build a runner for a session when `[[hooks]]` or enabled plugin hooks exist.
 pub fn runner_for(handle: &SessionHandle, config: &Config, cwd: &Path) -> Option<HookRunner> {
-    runner_from_config(config, context_for(handle, cwd))
+    crate::plugins_runtime::runner_for(handle.home(), config, context_for(handle, cwd))
 }
 
 /// Append a durable `hook_decision` event when hooks matched.
@@ -106,6 +106,7 @@ pub fn user_prompt_submit(
 /// Fire `UserPromptQueued` when input is queued while a turn runs.
 #[allow(clippy::too_many_arguments)]
 pub fn user_prompt_queued(
+    home: &Path,
     config: &Config,
     cwd: &Path,
     session_id: &str,
@@ -115,7 +116,7 @@ pub fn user_prompt_queued(
     queue_length: usize,
 ) {
     let ctx = HookContext::new(session_id, session_title, cwd);
-    let Some(runner) = runner_from_config(config, ctx) else {
+    let Some(runner) = crate::plugins_runtime::runner_for(home, config, ctx) else {
         return;
     };
     let extra = json!({
@@ -137,7 +138,10 @@ pub fn session_start_for(
     source: &str,
 ) {
     let ctx = HookContext::new(session_id, session_title, cwd);
-    let Some(runner) = runner_from_config(config, ctx) else {
+    let home = handle
+        .map(|h| h.home().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let Some(runner) = crate::plugins_runtime::runner_for(&home, config, ctx) else {
         return;
     };
     let model = config.model.model.clone();
@@ -167,6 +171,7 @@ pub fn session_end(handle: &SessionHandle, config: &Config, cwd: &Path, reason: 
 
 /// Fire `SessionHeartbeat` with the current uptime.
 pub fn session_heartbeat(
+    home: &Path,
     config: &Config,
     cwd: &Path,
     session_id: &str,
@@ -174,7 +179,7 @@ pub fn session_heartbeat(
     uptime_ms: u64,
 ) {
     let ctx = HookContext::new(session_id, session_title, cwd);
-    let Some(runner) = runner_from_config(config, ctx) else {
+    let Some(runner) = crate::plugins_runtime::runner_for(home, config, ctx) else {
         return;
     };
     if !runner.has_hooks_for(HookEvent::SessionHeartbeat) {

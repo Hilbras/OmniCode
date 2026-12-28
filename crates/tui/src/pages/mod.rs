@@ -15,6 +15,8 @@ pub mod model;
 pub mod model_helpers;
 pub mod model_render;
 pub mod permission;
+pub mod plugins;
+pub mod plugins_cmd;
 pub mod providers;
 pub mod providers_add;
 pub mod providers_add_finish;
@@ -95,6 +97,7 @@ pub enum Page {
     GoalStart(goal_start::GoalStartPage),
     GoalQueue(goal_queue::GoalQueuePage),
     Sessions(sessions::SessionsPage),
+    Plugins(Box<plugins::PluginsPage>),
 }
 
 impl Page {
@@ -116,6 +119,7 @@ impl Page {
             Page::GoalStart(p) => p.handle_key(ev),
             Page::GoalQueue(p) => p.handle_key(ev),
             Page::Sessions(p) => p.handle_key(ev),
+            Page::Plugins(p) => p.handle_key(ev, state),
         }
     }
 
@@ -130,6 +134,7 @@ impl Page {
                 | Page::Memory(_)
                 | Page::Mcp(_)
                 | Page::Sessions(_)
+                | Page::Plugins(_)
         )
     }
 
@@ -159,6 +164,7 @@ impl Page {
             Page::SwarmStart(p) => p.lines(width, palette),
             Page::GoalStart(p) => p.lines(width, palette),
             Page::GoalQueue(p) => p.lines(width, palette),
+            Page::Plugins(p) => p.lines(width, palette),
             Page::Sessions(p) => {
                 crate::pages::sessions_render::sessions_lines(p, width as usize, palette, now_ms)
             }

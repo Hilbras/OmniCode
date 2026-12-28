@@ -71,6 +71,37 @@ const MEMORY_ARGS: &[ArgCompletion] = &[
     },
 ];
 
+const PLUGINS_ARGS: &[ArgCompletion] = &[
+    ArgCompletion {
+        value: "list",
+        description: "List installed plugins",
+    },
+    ArgCompletion {
+        value: "install",
+        description: "Install a plugin from a local directory",
+    },
+    ArgCompletion {
+        value: "info",
+        description: "Show plugin details and diagnostics",
+    },
+    ArgCompletion {
+        value: "enable",
+        description: "Enable an installed plugin",
+    },
+    ArgCompletion {
+        value: "disable",
+        description: "Disable an installed plugin",
+    },
+    ArgCompletion {
+        value: "remove",
+        description: "Remove an installed plugin",
+    },
+    ArgCompletion {
+        value: "reload",
+        description: "Reload installed plugins",
+    },
+];
+
 const GOAL_ARGS: &[ArgCompletion] = &[
     ArgCompletion {
         value: "status",
@@ -108,6 +139,7 @@ pub fn complete(command: &str, prefix: &str) -> Vec<ArgCompletion> {
         "tower" => TOWER_ARGS,
         "goal" => GOAL_ARGS,
         "memory" => MEMORY_ARGS,
+        "plugins" => PLUGINS_ARGS,
         _ => return Vec::new(),
     };
     let lower = prefix.to_ascii_lowercase();

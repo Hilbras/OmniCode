@@ -32,6 +32,7 @@ omnicode-tasks = { path = "crates/tasks" }
 omnicode-cron = { path = "crates/cron" }
 omnicode-memory = { path = "crates/memory" }
 omnicode-hooks = { path = "crates/hooks" }
+omnicode-plugins = { path = "crates/plugins" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 thiserror = "2"
@@ -54,6 +55,7 @@ tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "sync", "ti
 ratatui = "0.30.2"
 unicode-width = "0.2"
 jiff = "0.2"
+semver = "1"
 
 # M1+ crates are added per phase as they are adopted (see .tmp/STACK.md):
 # axum, tokio-tungstenite, rustls, quinn, hickory-dns, landlock, seccompiler,

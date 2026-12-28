@@ -76,6 +76,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.memory.merge_from(&cfg.memory);
                 out.experimental.merge_from(&cfg.experimental);
                 out.hooks.merge_from(&cfg.hooks);
+                out.plugins.merge_from(&cfg.plugins);
                 let sub = &cfg.subagent;
                 if sub.timeout_ms.is_some() {
                     out.subagent.timeout_ms = sub.timeout_ms;
@@ -119,6 +120,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.subagent = cfg.subagent.clone();
                 out.swarm = cfg.swarm.clone();
                 out.hooks = cfg.hooks.clone();
+                out.plugins = cfg.plugins.clone();
             }
         }
     }

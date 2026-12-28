@@ -20,10 +20,12 @@ pub use cron::{CronSection, ResolvedCronConfig};
 pub mod experimental;
 pub use experimental::{EXPERIMENTAL_MEMORY_ENV, ExperimentalSection};
 pub mod memory;
+pub mod plugins;
 pub use memory::{
     DEFAULT_MAX_CONTENT_CHARS, MEMORY_DIR_ENV, MEMORY_ENABLED_ENV, MEMORY_MAX_CONTENT_CHARS_ENV,
     MemorySection, ResolvedMemoryConfig,
 };
+pub use plugins::PluginsSection;
 pub mod compaction;
 pub mod hooks;
 pub use compaction::{
@@ -74,6 +76,7 @@ pub struct Config {
     pub subagent: SubagentSection,
     pub swarm: SwarmSection,
     pub hooks: HooksSection,
+    pub plugins: PluginsSection,
 }
 
 impl Default for Config {
@@ -97,6 +100,7 @@ impl Default for Config {
             subagent: SubagentSection::default(),
             swarm: SwarmSection::default(),
             hooks: HooksSection::default(),
+            plugins: PluginsSection::default(),
         }
     }
 }

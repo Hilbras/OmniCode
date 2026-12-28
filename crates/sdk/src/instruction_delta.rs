@@ -245,7 +245,8 @@ pub fn sync_before_delivery(
 ) -> SdkResult<Option<SdkEvent>> {
     let events = handle.events()?;
     let state = state_from_events(&events);
-    let sources = observe_sources(config, cwd, skills_listing, None);
+    let plugin_text = crate::plugins_runtime::instruction_text(handle.home(), config);
+    let sources = observe_sources(config, cwd, skills_listing, plugin_text.as_deref());
     let current: BTreeMap<String, String> = sources
         .iter()
         .map(|source| (source.key.clone(), source.hash()))

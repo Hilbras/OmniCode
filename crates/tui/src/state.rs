@@ -293,7 +293,13 @@ impl AppState {
 
     /// Discover skills for the workspace.
     pub fn skill_rows(&self) -> Vec<SkillRow> {
-        let roots = omnicode_sdk::skills::roots_for(&self.home, &self.work_dir, &[], self.trusted);
+        let roots = omnicode_sdk::plugins_runtime::skill_roots(
+            &self.home,
+            &self.work_dir,
+            &[],
+            self.trusted,
+            &self.config,
+        );
         match omnicode_sdk::skills::discover(&roots) {
             Ok(found) => {
                 let cat = omnicode_sdk::skills::Catalog::new(found.skills);

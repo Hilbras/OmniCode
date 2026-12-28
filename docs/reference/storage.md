@@ -46,7 +46,9 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
         <task-id>.log      task output log
       cron.json            per-session cron jobs
       cron-executions.json cron executions ledger
-  plugins/                 installed plugins (planned)
+  plugins/
+    installed.json         installed plugin records
+    managed/<id>/          installed plugin copies
 ```
 
 ## Durability model

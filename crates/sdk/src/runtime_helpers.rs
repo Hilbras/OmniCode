@@ -76,7 +76,8 @@ pub(crate) fn build_session_registry(
     cwd: &Path,
     config: &omnicode_config::Config,
 ) -> (omnicode_tools::registry::Registry, Option<String>) {
-    let roots = omnicode_skills::roots_for(handle.home(), cwd, &[], handle.trusted());
+    let roots =
+        crate::plugins_runtime::skill_roots(handle.home(), cwd, &[], handle.trusted(), config);
     let (mut registry, listing) = match omnicode_skills::discover(&roots) {
         Ok(found) if !found.skills.is_empty() => {
             let catalog = std::sync::Arc::new(omnicode_skills::Catalog::new(found.skills));

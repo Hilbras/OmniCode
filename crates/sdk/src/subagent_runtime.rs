@@ -152,6 +152,7 @@ pub(crate) fn build_subagent_runner(
 ) -> SdkResult<SubagentRunner> {
     let mut options = DiscoveryOptions::new(cwd, handle.home());
     options.extra_dirs = config.agents.resolved_dirs(handle.home());
+    options.plugin_dirs = crate::plugins_runtime::agent_dirs(handle.home(), config);
     let discovery = discover(&options).map_err(SdkError::config)?;
     let profiles = Arc::new(discovery);
     let primary_model = ModelBinding::new(
@@ -259,6 +260,7 @@ pub(crate) fn resolve_main_profile(
     };
     let mut options = DiscoveryOptions::new(cwd, handle.home());
     options.extra_dirs = config.agents.resolved_dirs(handle.home());
+    options.plugin_dirs = crate::plugins_runtime::agent_dirs(handle.home(), config);
     if let Some(file) = bound.file {
         options.explicit_files = vec![file];
     }

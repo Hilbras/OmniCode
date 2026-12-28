@@ -48,6 +48,7 @@ export default defineConfig({
             { label: 'Tasks & cron', slug: 'guides/tasks-and-cron' },
             { label: 'Memory', slug: 'guides/memory' },
             { label: 'Hooks', slug: 'guides/hooks' },
+            { label: 'Plugins', slug: 'guides/plugins' },
             { label: 'Compaction', slug: 'guides/compaction' },
             { label: 'Prompt & context', slug: 'guides/prompt-and-context' },
             { label: 'Goals & plan mode', slug: 'guides/goals-and-plan-mode' },

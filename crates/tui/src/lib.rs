@@ -19,6 +19,7 @@ pub mod commands;
 pub mod compaction_live;
 pub mod compaction_ui;
 pub mod completion;
+pub mod completion_list;
 pub mod context_cmd;
 pub mod cron_card;
 pub mod extra_cmds;
@@ -237,6 +238,7 @@ pub fn run_terminal(app: &mut App) -> std::io::Result<()> {
             .map(|meta| meta.title)
             .unwrap_or_default();
         omnicode_sdk::hooks_runtime_turn::session_end_for(
+            &app.state.home,
             &app.state.config,
             &app.state.work_dir,
             &session_id,

@@ -192,6 +192,15 @@ Env: `OMNICODE_AUTOMATIONS_ENABLED`, `OMNICODE_CRON_MAX_PARALLEL_JOBS`.
 
 Env: `OMNICODE_MEMORY_ENABLED`, `OMNICODE_MEMORY_DIR`, `OMNICODE_MEMORY_MAX_CONTENT_CHARS`.
 
+## `[plugins]`
+
+| Field | Meaning |
+| --- | --- |
+| `enabled` | Allow-list of plugin ids; when non-empty only these are enabled |
+| `disabled` | Plugin ids always disabled (wins over `enabled`) |
+
+See [Plugins](../guides/plugins.md) for manifests and management.
+
 ## `[experimental]`
 
 | Field | Default | Meaning |

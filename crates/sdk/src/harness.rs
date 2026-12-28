@@ -257,7 +257,17 @@ impl Harness {
 
     /// Discover skills for `cwd` (user + project roots).
     pub fn skills_catalog(&self, cwd: &std::path::Path) -> SdkResult<omnicode_skills::Catalog> {
-        let roots = omnicode_skills::roots_for(&self.options.home, cwd, &[], self.options.trusted);
+        let config = omnicode_config::read_file(&self.options.home.join("config.toml"))
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let roots = crate::plugins_runtime::skill_roots(
+            &self.options.home,
+            cwd,
+            &[],
+            self.options.trusted,
+            &config,
+        );
         let found =
             omnicode_skills::discover(&roots).map_err(|e| SdkError::runtime(e.to_string()))?;
         Ok(omnicode_skills::Catalog::new(found.skills))

@@ -5,7 +5,7 @@ description: Every slash command available in the terminal UI.
 
 # Slash commands
 
-Type `/` in the TUI editor to open live completion. The table lists all 30 commands.
+Type `/` in the TUI editor to open live completion. The table lists all 31 commands.
 
 | Command | Aliases | Description | Arguments |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Type `/` in the TUI editor to open live completion. The table lists all 30 comma
 | `/undo` | | Withdraw the last prompt from the transcript | |
 | `/btw` | | Ask a forked side agent a question | |
 | `/memory` | | Review, confirm and forget the memories saved for this project | `[list [scope] [status]] \| show <id> \| confirm <id> \| forget <id> [reason] \| export [path] \| pending \| approve [id]` |
+| `/plugins` | | Manage installed plugins: list, install, enable, disable, remove | `[list] \| install <path> \| info <id> \| enable <id> \| disable <id> \| remove <id> \| reload` |
 
 ## Page keys
 
@@ -46,4 +47,5 @@ Open pages respond to `Esc`/`q` to close and `↑/↓` (or `j/k`) to move. Page-
 
 - `/tasks` — `Tab` filter, `Enter`/`o` detail, `s` stop confirm, activity viewer `g/G`, `Ctrl+O`.
 - `/memory` — `Enter` detail, `c` confirm, `f` forget, `r` refresh.
+- `/plugins` — `Space` toggle, `u` update, `d` remove confirm, `r` reload.
 - Approval panel — `1–4`, `Enter`, `Ctrl+E` preview.

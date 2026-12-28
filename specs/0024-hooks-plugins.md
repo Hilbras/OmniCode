@@ -1,6 +1,6 @@
 # 0024 — External hooks & plugins
 
-Status: **0024a implemented 2026-12-28**; 0024b (plugins) and 0024c (`/plugins` TUI) planned.
+Status: **0024a–0024c implemented 2026-12-28/29** — hooks, plugins and `/plugins` TUI complete.
 Behavior reference: old `packages/engine/src/features/externalHooks/` and
 `docs/en/customization/hooks.md` (rewritten, not ported).
 
@@ -126,16 +126,101 @@ Behavior reference: old `packages/engine/src/features/externalHooks/` and
   + SessionEnd exit, Pre/PostCompact around manual compaction, TaskStarted +
   Notification from the task sink.
 
-## 0024b — `crates/plugins` (planned)
+### 0024b — `crates/plugins`: manifest, validation, sources, contributions
 
-Manifest (`omnicode.plugin.json` / `.omnicode-plugin/plugin.json`), validation
-(executable fields rejected, permissions required per executable surface,
-`engines.omnicode` semver), sources (local dir + `<home>/plugins/`, atomic
-install/upgrade/uninstall, enabled list), contributions (skills, agents,
-mcpServers, hooks, commands, instructions), plugin slash commands; tests per
-W1-13.
+- R11. Manifest (`crates/plugins/src/manifest.rs`): `omnicode.plugin.json` or
+  `.omnicode-plugin/plugin.json` (first wins); JSON object with `name` matching
+  `[a-z0-9][a-z0-9_-]{0,63}`, optional `version` (semver), `description`,
+  `author`, `homepage`, `license`, `keywords`, `engines.omnicode` (semver
+  range checked against host `0.1.0`), `permissions` (subset of `hooks`,
+  `commands`, `mcpServers`), and declarative contributions: `skills` (string
+  or list of `./` dirs), `agents` (`./` dirs), `commands` (`./` dirs or `.md`
+  files), `mcpServers` (map of MCP server configs), `hooks` (hook rules),
+  `instructions` (inline strings or `./` file paths). Unknown fields are
+  rejected. Executable fields `tools`, `apps`, `inject`, `bootstrap` are
+  rejected outright. `permissions` must include every executable surface used
+  (`hooks`, `commands`, `mcpServers`); under-declaring is an error and the
+  plugin contributes nothing. Errors carry plugin id, manifest path and field.
+- R12. Path safety: every `./` path is canonicalized and must stay inside the
+  plugin root (symlink escapes rejected); non-`./` paths are rejected;
+  instruction fields are capped at 32 KiB each, total plugin instructions at
+  64 KiB per prompt (excess skipped with a diagnostic); command bodies at
+  64 KiB; at most 128 command paths and 64 hooks per plugin. Plugin hook rules
+  run with the plugin root as default `cwd` and receive `OMNICODE_PLUGIN_ROOT`
+  and `OMNICODE_HOME` in env.
+- R13. Sources (`sources.rs`): installed records in `<home>/plugins/installed.json`
+  (versioned), managed copies in `<home>/plugins/managed/<id>/`. `install_local`
+  validates, stages, swaps atomically (backup/restore on failure), loads the
+  managed copy and upserts the record; `uninstall` removes record + managed
+  copy; `set_enabled` toggles the installed flag. `[plugins] enabled` (allow-list
+  when non-empty) and `disabled` (always wins) config lists filter installed
+  state (`PluginsSection::allows`). Broken plugins are skipped with diagnostics.
+- R14. Contributions (`contributions.rs`): enabled plugins contribute skill
+  dirs (`SkillSource::Plugin`, lowest priority), agent dirs (`plugin` scope
+  below user/project), MCP servers namespaced `<plugin>__<server>` with `./`
+  paths normalized to absolute, hook rules (merged with config `[[hooks]]`),
+  slash commands (`<plugin>:<command>`) and system-prompt instruction blocks
+  (`## Plugin: <id>`). `PluginContributions` aggregates all of it plus
+  diagnostics.
+- R15. Commands (`commands.rs`): Markdown files with optional YAML frontmatter
+  (`name`, `description`); name derived from path relative to the plugin root
+  (`commands/frontend/component.md` -> `frontend/component`); description
+  defaults to the first non-empty body line (truncated to 240 chars) or
+  `No description provided.`; `$ARGUMENTS` is substituted, or args appended as
+  `ARGUMENTS: <text>` when the body has no placeholder.
+- R16. SDK wiring (`crates/sdk/src/plugins_runtime.rs`): skill roots include
+  plugin dirs (`build_session_registry`, `Harness::skills_catalog`,
+  `compaction_env`, TUI `skill_rows`); subagent discovery adds plugin agent
+  dirs (`build_subagent_runner`, `resolve_main_profile`, TUI
+  `subagent_rows`); MCP bridge merges plugin servers (`load_all_server_configs`,
+  `attach_servers_with_config`); hook runner merges plugin hooks with config
+  hooks (`runner_for`, used by all lifecycle hooks); plugin instructions flow
+  into `instruction_delta::sync_before_delivery` under the `plugins` key.
+  Disabling or uninstalling a plugin removes every contribution.
+- R17. Packaging: new crate `omnicode-plugins` (`limits`, `error`, `manifest`,
+  `manifest_paths`, `sources`, `commands`, `contributions`); config
+  `crates/config/src/plugins.rs`; SDK `plugins_runtime.rs`; TUI pages
+  `pages/plugins.rs` + `plugins_cmd.rs` + `completion_list.rs`.
 
-## 0024c — `/plugins` TUI (planned)
+## Tests (0024b)
 
-`/plugins` page (list/enabled/install/remove/update), plugin command dispatch
-and completions; tests per W1-14.
+- `crates/plugins/tests/manifest.rs` (6): valid manifest surfaces + nested
+  fallback + missing manifest; executable fields rejected (`tools`, `apps`,
+  `inject`, `bootstrap`); permissions required per executable surface and
+  unknown permission rejected; engines mismatch/invalid semver, bad name,
+  unknown field, bad version; path escape (non-`./` and symlink) rejected;
+  plugin hook def cwd/env (`OMNICODE_PLUGIN_ROOT`, `OMNICODE_HOME`).
+- `crates/plugins/tests/sources.rs` (3): install/upgrade/disable/uninstall and
+  contributions (skills, agents, commands + rendering, hooks, instructions,
+  config allow/deny lists); broken plugin skipped with diagnostic; instruction
+  budget bounded at 64 KiB.
+- `crates/sdk/tests/plugins.rs` (1): enabled plugin contributes skill catalog
+  entry, agent dir, hook runner, namespaced MCP server, command rendering and
+  durable `plugins` instruction baseline; disabling removes all of them.
+
+### 0024c — `/plugins` TUI + plugin command dispatch
+
+- R18. `/plugins` slash command (`crates/tui/src/pages/plugins_cmd.rs`):
+  `[list] | install <path> | info <id> | enable <id> | disable <id> |
+  remove <id> | reload`, with usage errors; `list` prints installed rows with
+  version/enabled/source; `info` prints manifest summary (path, counts,
+  command names); install/enable/disable/remove/reload call the plugin crate
+  and report notice/error in the transcript.
+- R19. `/plugins` page (`pages/plugins.rs`): `Installed Plugins (N)` takeover
+  listing id, version, `[enabled]`/`[disabled]`, source; keys `↑↓`/`j k`,
+  `Space` toggle, `u` update from source, `d` + `y/n` remove confirm, `r`
+  reload, `Esc`/`q` close.
+- R20. Plugin command dispatch and completion (`completion_list.rs`,
+  `completion.rs`, `arg_completion.rs`, `slash.rs`): `/plugins` has arg
+  completions; dynamic `<plugin>:<command>` rows appear in the slash popup
+  (fuzzy matched, listed after builtin matches), accept with Tab/Enter, and
+  `/<plugin>:<command> <args>` renders the prompt and submits it as a user
+  prompt. Command count 30 -> 31 (slash tests updated to `(1/31)`, `(23/31)`).
+
+## Tests (0024c)
+
+- `crates/tui/tests/plugins_page.rs` (3): parser + command metadata +
+  completions; page list/toggle/remove and slash install/list/info/dispatch/
+  disable/enable/reload/remove flows with a temp-home fixture; `u` update
+  reinstalls a bumped source version.
+

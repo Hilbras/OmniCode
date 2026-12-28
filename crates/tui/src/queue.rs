@@ -81,6 +81,7 @@ impl App {
         let queue_length = self.queued_messages.len();
         if let Some(session_id) = self.state.session_id.clone() {
             omnicode_sdk::hooks_runtime::user_prompt_queued(
+                &self.state.home,
                 &self.state.config,
                 &self.state.work_dir,
                 &session_id,

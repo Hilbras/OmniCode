@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use omnicode_config::Config;
-use omnicode_hooks::{HookContext, HookEvent, HookRunner, runner_from_config};
+use omnicode_hooks::{HookContext, HookEvent, HookRunner};
 use serde_json::{Value, json};
 
 use crate::errors::SdkResult;
@@ -284,6 +284,7 @@ pub fn record_only_prompt(
 
 /// Fire `SessionEnd` from a host surface without a live handle (TUI exit).
 pub fn session_end_for(
+    home: &Path,
     config: &Config,
     cwd: &Path,
     session_id: &str,
@@ -291,7 +292,7 @@ pub fn session_end_for(
     reason: &str,
 ) {
     let ctx = HookContext::new(session_id, session_title, cwd);
-    let Some(runner) = runner_from_config(config, ctx) else {
+    let Some(runner) = crate::plugins_runtime::runner_for(home, config, ctx) else {
         return;
     };
     let extra = json!({ "reason": reason });

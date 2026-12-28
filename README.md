@@ -11,7 +11,7 @@ Fast, secure, durable — one binary for terminal, SDK, and future desktop and w
   <a href="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Hilbras/OmniCode/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Hilbras/OmniCode?include_prereleases&sort=semver"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1001%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1015%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
   <a href="https://github.com/Hilbras/OmniCode/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Hilbras/OmniCode?style=social"></a>
@@ -84,6 +84,7 @@ crates/tasks        background task supervision, durable records, notifications,
 crates/cron         cron schedules, jitter, coalescing, durable jobs, automations
 crates/memory       memory model, scope isolation, trust algebra, retrieval, curated snapshot
 crates/hooks        external hook rules, matcher, process runner, decisions
+crates/plugins      declarative plugin manifests, validation, install sources, contributions
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; session, tools, skills, sdk, prompt
@@ -104,6 +105,7 @@ docs/               documentation source (rendered by apps/site)
 - [Tasks & cron](docs/guides/tasks-and-cron.md) — supervised processes, schedules, automations
 - [Memory](docs/guides/memory.md) — scopes, trust, retrieval, curated snapshot
 - [Hooks](docs/guides/hooks.md) — 20 external events, stdin JSON, decisions
+- [Plugins](docs/guides/plugins.md) — declarative manifests, contributions, slash commands
 - [SDK](docs/guides/sdk.md) — embed OmniCode in Rust or drive it over JSON-RPC
 - [Architecture](docs/architecture/overview.md) — crate map, data flow, durability model
 - [Security model](docs/architecture/security.md) — permissions, sandbox, egress, secrets

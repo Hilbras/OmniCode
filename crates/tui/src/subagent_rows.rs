@@ -10,6 +10,7 @@ use crate::state::SubagentRow;
 pub fn subagent_rows(home: &Path, work_dir: &Path, config: &Config) -> Vec<SubagentRow> {
     let mut options = DiscoveryOptions::new(work_dir, home);
     options.extra_dirs = config.agents.resolved_dirs(home);
+    options.plugin_dirs = omnicode_sdk::plugins_runtime::agent_dirs(home, config);
     match discover(&options) {
         Ok(found) => found
             .profiles

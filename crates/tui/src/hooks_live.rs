@@ -24,6 +24,7 @@ pub(crate) fn tick_session_heartbeat(app: &mut App, now_ms: u64) {
         .unwrap_or_default();
     let uptime_ms = now_ms.saturating_sub(app.started_at.elapsed().as_millis() as u64);
     omnicode_sdk::hooks_runtime::session_heartbeat(
+        &app.state.home,
         &app.state.config,
         &app.state.work_dir,
         &session_id,

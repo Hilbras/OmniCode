@@ -95,6 +95,18 @@ pub fn load_server_configs(home: &std::path::Path) -> BTreeMap<String, ServerCon
     omnicode_mcp::config::parse_servers(&value).unwrap_or_default()
 }
 
+/// Load `mcp.json` plus enabled plugin MCP servers (`<plugin>__<server>`).
+pub fn load_all_server_configs(
+    home: &std::path::Path,
+    config: &omnicode_config::Config,
+) -> BTreeMap<String, ServerConfig> {
+    let mut configs = load_server_configs(home);
+    for (name, server) in crate::plugins_runtime::mcp_servers(home, config) {
+        configs.entry(name).or_insert(server);
+    }
+    configs
+}
+
 /// Connect every enabled server in `mcp.json`, append its permitted tools to
 /// `registry`, and return the live connections. Connect failures are recorded
 /// (never fatal): the turn continues without that server.
@@ -103,7 +115,21 @@ pub async fn attach_servers(
     cwd: &std::path::Path,
     registry: &mut Registry,
 ) -> SdkResult<McpConnections> {
-    let configs = load_server_configs(home);
+    let config = omnicode_config::read_file(&home.join("config.toml"))
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    attach_servers_with_config(home, cwd, &config, registry).await
+}
+
+/// Like [`attach_servers`] with an explicit config (plugin MCP servers).
+pub async fn attach_servers_with_config(
+    home: &std::path::Path,
+    cwd: &std::path::Path,
+    config: &omnicode_config::Config,
+    registry: &mut Registry,
+) -> SdkResult<McpConnections> {
+    let configs = load_all_server_configs(home, config);
     let pool = Arc::new(Pool::new(cwd));
     let mut connected = Vec::new();
     let mut errors = Vec::new();

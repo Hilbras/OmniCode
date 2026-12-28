@@ -17,18 +17,31 @@ impl App {
             self.completion_selected = 0;
             return;
         }
-        self.slash_matches = crate::commands::complete_input(&self.draft);
+        let plugins = self.plugin_completions();
+        self.slash_matches = crate::commands::complete_input_with(&self.draft, &plugins);
         if self.completion_selected >= self.slash_matches.len() {
             self.completion_selected = self.slash_matches.len().saturating_sub(1);
         }
     }
 
+    /// Dynamic plugin command completions for the current home/config.
+    pub(crate) fn plugin_completions(&self) -> Vec<crate::commands::PluginCompletion> {
+        omnicode_sdk::plugins_runtime::commands(&self.state.home, &self.state.config)
+            .into_iter()
+            .map(|cmd| crate::commands::PluginCompletion {
+                name: cmd.slash_name(),
+                description: cmd.description,
+            })
+            .collect()
+    }
+
     /// Replace the draft with the highlighted completion and close the popup.
     fn accept_completion(&mut self) {
         if let Some(item) = self.slash_matches.get(self.completion_selected) {
-            self.draft = match item.arg {
-                Some(arg) => format!("/{} {}", item.command.name, arg.value),
-                None => format!("/{} ", item.command.name),
+            self.draft = match (&item.plugin, item.arg) {
+                (Some(plugin), _) => format!("/{} ", plugin.name),
+                (None, Some(arg)) => format!("/{} {}", item.command.name, arg.value),
+                (None, None) => format!("/{} ", item.command.name),
             };
             self.cursor = self.draft.len();
             self.slash_matches.clear();

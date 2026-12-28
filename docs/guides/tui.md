@@ -84,6 +84,7 @@ arguments, and accepts with `Tab` or `Enter` (Enter also submits).
 | `/subagents` | Subagent profile browser |
 | `/tasks` | Task browser, detail/preview, agent activity viewer, stop |
 | `/memory` | Memory review page (`c` confirm, `f` forget, `r` refresh, `Enter` detail) |
+| `/plugins` | Plugin manager (list, toggle, update, remove, reload) |
 | `/mcp` | MCP server manager |
 | `/sessions`, `/resume` | Session picker (resume / delete) |
 | `/help` | Shortcuts and slash commands |
@@ -96,6 +97,11 @@ arguments, and accepts with `Tab` or `Enter` (Enter also submits).
 `↑/↓` or `j/k` move; `Enter` or `o` opens detail/output; `s` asks to stop the selected task
 (`y`/`n`); `q` or `Esc` closes. If an activity viewer is open, `↑↓`, `PgUp/PgDn`, `g/G` and `Ctrl+O`
 navigate, and `Q`/`Esc` returns.
+
+### Plugins page keys
+
+`/plugins` lists installed plugins. `Space` toggles enabled, `u` updates from
+the original source, `d` then `y`/`n` removes, `r` reloads, `Esc`/`q` closes.
 
 ### Memory page keys
 

@@ -272,7 +272,14 @@ pub fn run_prompt(
     // turn: their stdio reader tasks live on that runtime, and the pool is
     // closed before it shuts down.
     let result = block_on(async {
-        let mcp = match crate::mcp_bridge::attach_servers(handle.home(), cwd, &mut registry).await {
+        let mcp = match crate::mcp_bridge::attach_servers_with_config(
+            handle.home(),
+            cwd,
+            config,
+            &mut registry,
+        )
+        .await
+        {
             Ok(conn) => Some(conn),
             Err(err) => {
                 let _ =

@@ -20,6 +20,9 @@ impl App {
         let name = parts.next().unwrap_or("");
         let args = parts.next().unwrap_or("").trim();
         let Some(cmd) = find(name) else {
+            if name.contains(':') && self.dispatch_plugin_command(name, args) {
+                return;
+            }
             self.add_transcript(
                 TranscriptKind::Error,
                 format!("Unknown command: /{name}. Type /help for commands."),
@@ -107,6 +110,7 @@ impl App {
                 self.page = Some(Page::Subagents(SubagentsPage::new(rows)));
             }
             "memory" => self.handle_memory_command(args),
+            "plugins" => self.handle_plugins_command(args),
             "tasks" => {
                 let now = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
