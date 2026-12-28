@@ -30,6 +30,7 @@ Records are hash-chained with BLAKE3 over canonical fields and `prev`.
 | --- | --- |
 | Session | `session_created`, `session_renamed`, `session_forked`, `session_undone`, `session_moved` |
 | Prompt | `prompt_submitted`, `prompt_steered`, `steer_delivered` |
+| Inbox | `inbox_enqueued`, `inbox_delivered` |
 | Model & tools | `assistant_delta`, `assistant_message`, `tool_call`, `tool_result`, `approval_requested`, `approval_decided` |
 | Context | `instructions_updated`, `reminder_injected`, `compaction_started`, `compaction_applied`, `compaction_completed`, `compaction_cancelled`, `retry_scheduled`, `note` |
 | Planning | `todo_updated`, `goal_set`, `goal_updated` |
@@ -67,7 +68,9 @@ interface SdkEvent {
 
 | Event | Payload |
 | --- | --- |
-| `prompt_submitted` | `{text, hidden?, synthetic?, source?}` |
+| `prompt_submitted` | `{text, hidden?, synthetic?, source?, inbox_item_id?}` |
+| `inbox_enqueued` | `{item_id, kind, text?, payload?, resume}` |
+| `inbox_delivered` | `{item_id, kind, text?, visible_kind?, visible_seq?, control?, resume, via?}` |
 | `assistant_message` | `{id, text, thinking, usage, stop, partial, tool_calls[]}` |
 | `tool_call` | `{assistant_message_id, calls: [{id, name, args}]}` |
 | `tool_result` | `{assistant_message_id, call_id, name, output, is_error, truncated, cached, output_path?, metadata?, structured_output?}` |

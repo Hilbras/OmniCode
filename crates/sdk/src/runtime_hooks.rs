@@ -111,10 +111,31 @@ impl TurnHooks for ProviderHooks {
                     .emit_ephemeral(&event.kind, event.payload.clone());
             }
             _ => {
-                if let Ok(ev) = self.handle.append_event(&event.kind, event.payload.clone())
-                    && let Ok(mut appended) = self.appended.lock()
-                {
+                let Ok(ev) = self.handle.append_event(&event.kind, event.payload.clone()) else {
+                    return;
+                };
+                if let Ok(mut appended) = self.appended.lock() {
                     appended.push(ev);
+                }
+                if event.kind == "steer_delivered" {
+                    let ids: Vec<String> = event
+                        .payload
+                        .get("inbox_item_ids")
+                        .and_then(|v| v.as_array())
+                        .map(|items| {
+                            items
+                                .iter()
+                                .filter_map(|v| v.as_str().map(str::to_string))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    for item_id in ids {
+                        if let Ok(Some(marker)) = self.handle.mark_inbox_delivered(&item_id)
+                            && let Ok(mut appended) = self.appended.lock()
+                        {
+                            appended.push(marker);
+                        }
+                    }
                 }
             }
         }

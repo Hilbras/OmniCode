@@ -78,6 +78,7 @@ impl From<omnicode_kernel::KernelError> for SdkError {
             omnicode_kernel::KernelError::SessionNotFound(_) => "session_not_found",
             omnicode_kernel::KernelError::SessionExists(_) => "session_exists",
             omnicode_kernel::KernelError::InvalidState(_) => "invalid_state",
+            omnicode_kernel::KernelError::InboxConflict { .. } => "inbox_conflict",
             omnicode_kernel::KernelError::CorruptWire { .. } => "corrupt_wire",
             omnicode_kernel::KernelError::Protocol(_) => "protocol_error",
             _ => "kernel_error",

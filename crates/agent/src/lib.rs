@@ -28,7 +28,7 @@ pub use message_shape::{assert_message_shape, normalize_message_shape};
 pub use policy::{CallDecision, Permission, action_fingerprint, decide_call, permission_for};
 pub use retry::RetryPolicy;
 pub use shell::{ShellPolicy, ShellVerdict};
-pub use steer::SteerInbox;
+pub use steer::{SteerInbox, SteerMessage};
 mod turn_admit;
 mod turn_batch;
 mod turn_checks;

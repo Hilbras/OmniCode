@@ -19,10 +19,16 @@ use omnicode_kernel::{
 };
 use omnicode_protocol::{AgentId, EventRecord, SessionId, SessionMeta};
 
+pub mod inbox;
+mod inbox_types;
 mod meta;
 mod meta_ops;
 mod meta_sanitize;
 mod named;
+pub use inbox::new_inbox_item_id;
+pub use inbox::{
+    DeliveryBoundary, InboxAdmission, InboxDelivery, InboxDraft, InboxItem, InboxStatus,
+};
 use meta::{MAX_TITLE_CHARS, read_meta, uuid_v7_like, write_meta};
 
 /// Default primary agent id.

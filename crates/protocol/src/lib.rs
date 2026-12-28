@@ -5,10 +5,12 @@
 //! spec can be generated from these Rust definitions (no hand-written drift).
 
 pub mod event;
+pub mod inbox;
 pub mod session;
 pub mod version;
 
 pub use event::{EventKind, EventRecord, KIND_NAMES};
+pub use inbox::{INBOX_KIND_NAMES, InboxKind};
 pub use session::{AgentId, SessionId, SessionMeta};
 pub use version::{PROTOCOL_VERSION, WIRE_VERSION};
 

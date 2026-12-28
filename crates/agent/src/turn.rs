@@ -55,16 +55,31 @@ pub async fn run_turn<H: TurnHooks>(
         if config.cancel.is_cancelled() {
             finish_turn!(TurnOutcome::Cancelled);
         }
-        // Mid-turn steers enter history at the next step boundary.
+        // Mid-turn steers enter history at the next step boundary. Promoting
+        // user input resets the step allowance once per drained batch.
         if let Some(inbox) = &config.steer {
-            let texts = inbox.drain();
-            if !texts.is_empty() {
-                let joined = texts.join("\n\n");
+            let messages = inbox.drain_messages();
+            if !messages.is_empty() {
+                let joined = messages
+                    .iter()
+                    .map(|m| m.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                let ids: Vec<&str> = messages
+                    .iter()
+                    .filter_map(|m| m.item_id.as_deref())
+                    .collect();
+                steps = 0;
                 history.push(Message::user(&joined));
-                push!(AgentEvent {
+                let mut payload = json!({ "text": joined });
+                if !ids.is_empty() {
+                    payload["inbox_item_ids"] = json!(ids);
+                }
+                let ev = AgentEvent {
                     kind: "steer_delivered".into(),
-                    payload: json!({ "text": joined }),
-                });
+                    payload,
+                };
+                push!(ev);
             }
         }
         if steps >= config.max_steps {

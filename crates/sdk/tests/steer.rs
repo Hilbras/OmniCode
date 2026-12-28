@@ -136,6 +136,23 @@ async fn steer_injects_into_running_turn_and_records_event() {
     );
     drop(reqs);
     assert!(turn.events.iter().any(|e| e.kind == "prompt_steered"));
+    // The steer was admitted through the durable inbox and consumed when the
+    // agent loop delivered it at the step boundary.
+    let all = handle.events().unwrap();
+    assert!(all.iter().any(|e| e.kind == "inbox_enqueued"));
+    assert!(all.iter().any(|e| e.kind == "inbox_delivered"));
+    let delivered = all
+        .iter()
+        .find(|e| e.kind == "steer_delivered")
+        .expect("steer_delivered recorded");
+    assert!(
+        delivered.payload["inbox_item_ids"]
+            .as_array()
+            .is_some_and(|ids| ids.len() == 1),
+        "{:?}",
+        delivered.payload
+    );
+    assert!(handle.inbox_pending().unwrap().is_empty());
     // History rebuild places the steered message as a user message.
     let history = omnicode_sdk::runtime::history_from_events(&turn.events);
     let user_texts: Vec<String> = history

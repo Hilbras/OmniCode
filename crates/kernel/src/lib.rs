@@ -10,6 +10,8 @@
 pub mod cas;
 pub mod chain;
 pub mod index;
+mod index_inbox;
+pub use index_inbox::InboxRow;
 pub mod replay;
 pub mod wire;
 
@@ -34,6 +36,16 @@ pub enum KernelError {
     SessionExists(String),
     #[error("invalid state: {0}")]
     InvalidState(String),
+    #[error(
+        "inbox conflict for item {item_id}: already admitted as {existing_kind} in session {existing_session} (requested {requested_kind} in {requested_session})"
+    )]
+    InboxConflict {
+        item_id: String,
+        existing_session: String,
+        existing_kind: String,
+        requested_session: String,
+        requested_kind: String,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, KernelError>;

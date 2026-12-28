@@ -54,6 +54,7 @@ pub mod session;
 pub mod session_agent;
 pub mod session_context;
 mod session_goal;
+mod session_inbox;
 mod session_permissions;
 pub mod session_swarm;
 pub mod shell_runtime;

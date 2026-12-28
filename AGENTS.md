@@ -9,7 +9,7 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 |---|---|
 | `crates/protocol` | Wire contract (event records, ids, versions) + JSON Schema |
 | `crates/kernel` | Wire log (BLAKE3 chain), blob CAS, SQLite projection, replay |
-| `crates/session` | Session lifecycle: create/open/fork/undo/export/import, events |
+| `crates/session` | Session lifecycle: create/open/fork/undo/export/import, events, durable inbox |
 | `crates/config` | Layered TOML config (global → project → managed policy) |
 | `crates/tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
 | `crates/skills` | SKILL.md parser, roots, discovery, trust, catalog, activation, scan, lock |

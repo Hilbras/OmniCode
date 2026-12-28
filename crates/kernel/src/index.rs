@@ -40,11 +40,27 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE INDEX IF NOT EXISTS events_kind ON events (kind, ts);
 CREATE INDEX IF NOT EXISTS events_session ON events (session_id, seq);
+
+CREATE TABLE IF NOT EXISTS inbox (
+    session_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT,
+    payload TEXT NOT NULL,
+    resume INTEGER NOT NULL DEFAULT 1,
+    seq INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    delivered_seq INTEGER,
+    PRIMARY KEY (session_id, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS inbox_item ON inbox (item_id);
+CREATE INDEX IF NOT EXISTS inbox_pending ON inbox (session_id, status, seq);
 "#;
 
 /// SQLite index over sessions and events.
 pub struct Index {
-    conn: Connection,
+    pub(crate) conn: Connection,
     fts: bool,
 }
 
@@ -141,6 +157,7 @@ impl Index {
                 params![record.session_id, record.agent_id, record.seq as i64, text],
             )?;
         }
+        self.apply_inbox_event(record)?;
         Ok(())
     }
 
@@ -173,6 +190,8 @@ impl Index {
     pub fn delete_session(&self, id: &str) -> Result<()> {
         self.conn
             .execute("DELETE FROM events WHERE session_id = ?1", params![id])?;
+        self.conn
+            .execute("DELETE FROM inbox WHERE session_id = ?1", params![id])?;
         if self.fts {
             let _ = self
                 .conn

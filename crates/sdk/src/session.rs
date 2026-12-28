@@ -8,6 +8,9 @@ use crate::errors::{SdkError, SdkResult};
 use crate::events::{EventFilter, EventStream, SdkEvent};
 use crate::harness::HarnessOptions;
 use omnicode_protocol::SessionMeta;
+pub use omnicode_session::inbox::{
+    DeliveryBoundary, InboxAdmission, InboxDelivery, InboxDraft, InboxItem, InboxStatus,
+};
 use omnicode_session::{MAIN_AGENT, SessionStore};
 
 /// Subscriber callback for live events.
@@ -34,7 +37,7 @@ pub struct SessionHandle {
     question_handler: Arc<Mutex<Option<QuestionHandler>>>,
     model_override: Arc<Mutex<Option<String>>>,
     active_cancel: Arc<Mutex<Option<omnicode_agent::CancelToken>>>,
-    active_steer: Arc<Mutex<Option<omnicode_agent::SteerInbox>>>,
+    pub(crate) active_steer: Arc<Mutex<Option<omnicode_agent::SteerInbox>>>,
     plan_mode: Arc<Mutex<Option<bool>>>,
     pub(crate) permission_mode: Arc<Mutex<Option<String>>>,
     /// Hidden next prompt (goal continuation): skip the visible prompt line.
@@ -172,27 +175,6 @@ impl SessionHandle {
             .lock()
             .map(|slot| slot.is_some())
             .unwrap_or(false)
-    }
-
-    /// Steer the running turn: queue `text` for injection at the next model
-    /// step and record it as a durable `prompt_steered` event (old
-    /// `session.steer`). Errors when no turn is running.
-    pub fn steer(&self, text: &str) -> SdkResult<SdkEvent> {
-        if text.trim().is_empty() {
-            return Err(SdkError::config("steer text must not be empty"));
-        }
-        let inbox = self
-            .active_steer
-            .lock()
-            .map_err(|e| SdkError::internal(e.to_string()))?
-            .clone();
-        let Some(inbox) = inbox else {
-            return Err(
-                SdkError::runtime("no active prompt to steer into").with_code("prompt_not_found")
-            );
-        };
-        inbox.push(text);
-        self.append_event("prompt_steered", json!({ "text": text }))
     }
 
     /// Set the approval handler (defaults to deny-all in headless use).

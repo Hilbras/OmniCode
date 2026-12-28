@@ -35,6 +35,7 @@ Every turn records durable events on `sessions/<id>/agents/<agent>/wire.jsonl`:
 
 - `session_created`, `session_renamed`, `session_forked`, `session_undone`
 - `prompt_submitted`, `prompt_steered`, `steer_delivered`
+- `inbox_enqueued`, `inbox_delivered`
 - `assistant_message`, `tool_call`, `tool_result`, `approval_requested`, `approval_decided`
 - `reminder_injected`, `retry_scheduled`, `todo_updated`, `goal_set`, `goal_updated`
 - `compaction_started`, `compaction_applied`, `compaction_completed`, `compaction_cancelled`
@@ -55,6 +56,31 @@ repaired to the valid prefix rather than panicking.
 The model-facing history is rebuilt from durable events: user prompts, injected reminders, assistant
 messages, grouped tool results, instruction updates and compaction summaries. Steering and queued
 messages enter at step boundaries so the request order matches the recorded order.
+
+## Durable inbox
+
+Input can be admitted to a durable per-session inbox before execution:
+
+- **Item kinds** — `user`, `synthetic`, `steer`, `queue`, `compaction_control`, `move_control`.
+  Control kinds run as actions and never enter the transcript.
+- **Admission** — `inbox_admit` appends `inbox_enqueued {item_id, kind, text, payload, resume}`.
+  It is idempotent by `(session, item_id, kind)` (first wins; retries return the original item with
+  no new event). Reusing an item id with a different kind or in another session is a typed
+  `inbox_conflict` error. `resume = false` records without waking; `resume = true` wakes.
+- **Visibility** — pending items are invisible to model history; only delivery inserts a visible
+  message.
+- **Delivery boundaries** — at a step boundary (`Step`), steer-like items (`user`, `synthetic`,
+  `steer`) are delivered in enqueue order, `queue` items are skipped, and delivery stops before a
+  control item (a leading control is delivered alone). At an idle boundary (`Idle`), at most one
+  `queue` item is delivered plus steer-like items that arrived, stopping before a second queued item
+  or a control boundary.
+- **Atomic consumption** — a visible delivery appends the visible event first (`steer_delivered`
+  for steers, `prompt_submitted` for user/queue/synthetic with `inbox_item_id`), then
+  `inbox_delivered {item_id, kind, visible_kind, visible_seq}` which consumes the projected row.
+  Control delivery appends only `inbox_delivered {item_id, kind, control}`.
+- **Projection** — the SQLite `inbox` table is derived from the wire log and rebuilt by
+  `session rebuild-index`. Steering through the SDK admits a durable `Steer` item and consumes it
+  when the agent loop emits `steer_delivered`; a steer batch resets the agent step allowance once.
 
 ## Export format
 

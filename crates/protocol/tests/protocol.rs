@@ -1,6 +1,8 @@
 //! Protocol contract tests: kind table completeness, round-trips, id validation.
 
-use omnicode_protocol::{EventKind, EventRecord, KIND_NAMES, SessionId};
+use omnicode_protocol::{
+    EventKind, EventRecord, INBOX_KIND_NAMES, InboxKind, KIND_NAMES, SessionId,
+};
 
 #[test]
 fn kind_table_roundtrips_and_is_unique() {
@@ -29,4 +31,20 @@ fn session_id_length_bounds() {
     assert!(SessionId::parse("a".repeat(129)).is_err());
     assert!(SessionId::parse("").is_err());
     assert!(SessionId::parse("s-abc_123.def").is_ok());
+}
+
+#[test]
+fn inbox_kind_table_roundtrips_and_classifies_controls() {
+    for name in INBOX_KIND_NAMES {
+        let kind = InboxKind::parse(name).expect("every inbox kind parses");
+        assert_eq!(kind.as_str(), *name);
+    }
+    assert_eq!(InboxKind::parse("future_kind"), None);
+    assert!(InboxKind::CompactionControl.is_control());
+    assert!(InboxKind::MoveControl.is_control());
+    assert!(!InboxKind::CompactionControl.is_visible());
+    assert!(InboxKind::User.is_visible());
+    assert!(InboxKind::Synthetic.is_visible());
+    assert!(InboxKind::Steer.is_visible());
+    assert!(InboxKind::Queue.is_visible());
 }

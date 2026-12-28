@@ -28,6 +28,7 @@ description: Release history and notable changes.
   snapshot, retrieval and prompt injection, `/memory` page.
 - **Hooks** — 20 lifecycle events, config rules, runner, decisions, `hook_decision` events.
 - **Plugins** — declarative manifests, atomic local install/upgrade/uninstall, skills/agents/MCP/hooks/commands/instructions contributions, `/plugins` manager and plugin slash commands.
+- **Durable inbox** — `inbox_enqueued`/`inbox_delivered` events, rebuildable SQLite projection, idempotent admission with typed conflicts, steer/queue/control delivery boundaries, durable steer mapping and step-allowance reset.
 
 ### Interfaces
 
@@ -39,4 +40,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1015 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1025 tests, clippy/fmt/guards/schema/prompt-surface clean.
