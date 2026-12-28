@@ -1,7 +1,4 @@
-[build]
-# The project lives on /mnt/sda3 (low free space); build output goes to the roomy home disk.
-target-dir = "/home/gin/.cache/omnicode-target"
-
+# Local builds can set CARGO_TARGET_DIR to a faster disk; CI uses the default target dir.
 [net]
 git-fetch-with-cli = true
 
