@@ -1,0 +1,121 @@
+---
+title: SDK
+description: Embed OmniCode in Rust or drive it over JSON-RPC 2.0.
+---
+
+# SDK
+
+`crates/sdk` exposes OmniCode as a library and as a JSON-RPC server. The same dispatcher serves
+both an in-process channel and stdio.
+
+## Rust facade
+
+```rust
+use omnicode_sdk::{Harness, harness::HarnessOptions};
+
+let harness = Harness::open("/home/user/.omnicode")?;
+let session = harness.create_session_in("My task", "/path/to/project")?;
+let turn = session.prompt("Explain the build layout")?;
+for event in &turn.events {
+    println!("{} {}", event.seq, event.kind);
+}
+```
+
+`HarnessOptions` controls `home`, `cwd`, `skills_enabled`, `plan_mode`, `trusted`, `print_mode`,
+and optional `web_search` / `fetch_url` host ports.
+
+### SessionHandle
+
+| Method | Purpose |
+| --- | --- |
+| `id()`, `meta()`, `home()`, `trusted()` | Identity and workspace facts |
+| `prompt(text)` | Run a turn (full agent loop when a provider is configured) |
+| `steer(text)` | Queue a follow-up into the running turn |
+| `cancel()` | Cancel the active turn |
+| `events()`, `events_after(seq, filter)`, `last_seq()` | Event log and cursor replay |
+| `on_event(cb)` | Live durable + ephemeral events |
+| `set_approval_handler`, `set_question_handler` | Interactive callbacks |
+| `set_model_override`, `set_model`, `set_permission`, `permission_mode` | Per-session settings |
+| `set_plan_mode`, `plan_mode`, `plan_file_path`, `clear_plan` | Plan mode |
+| `compact()`, `compact_with_instruction` | Compaction |
+| `rename`, `undo`, `export`, `delete`, `end_session` | Lifecycle |
+| `bind_agent_profile`, `main_agent_profile` | Main-agent profile binding |
+| `set_swarm_mode`, `swarm_mode_trigger`, `auto_exit_swarm_mode` | Swarm mode |
+| `goal`, `create_goal`, `pause_goal`, `resume_goal`, `block_goal`, `cancel_goal`, `set_goal_budget`, `clear_goal` | Goals |
+| `events_after` cursor replay | Resume a stream after a sequence number |
+
+### Harness
+
+`create_session`, `create_session_in`, `get_session`, `list_sessions`, `fork_session`,
+`export_session`, `import_session`, `delete_session`, `tools_catalog`, `skills_catalog`.
+
+### Memory control
+
+`omnicode_sdk::memory_control` exposes `list_memories`, `get_memory`, `confirm_memory`,
+`forget_memory`; `memory_review_export` exposes `pending_reviews`, `approve_review`,
+`export_memories`. These are the user/host-only paths; agent tools cannot promote trust.
+
+### Runtime helpers
+
+`runtime::run_prompt` runs a turn with explicit interactions; `runtime::history_from_events`
+rebuilds the model history; `prompt_runtime` builds system prompts; `compaction_runtime` wires
+auto-compaction and request projection; `hooks_runtime` and `hooks_runtime_turn` fire lifecycle
+hooks; `task_runtime`, `cron_runtime`, `subagent_runtime`, `memory_runtime`, `swarm_runtime`
+connect the runtime services.
+
+## JSON-RPC over stdio
+
+```bash
+omnicode sdk serve
+```
+
+The server reads line-delimited JSON-RPC 2.0 requests on stdin and writes responses on stdout until
+EOF. Methods:
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `capabilities` | — | protocol version, features, capability flags |
+| `session.create` | `{title?, work_dir?}` | `{meta}` |
+| `session.list` | — | `{sessions}` |
+| `session.get` | `{id}` | `{meta, last_seq}` |
+| `session.rename` | `{id, title}` | `{meta}` |
+| `session.fork` | `{id, at?}` | `{meta}` |
+| `session.export` | `{id}` | `{document}` |
+| `session.import` | `{document}` | `{meta}` |
+| `session.undo` | `{id}` | `{seq}` |
+| `session.delete` | `{id}` | `{deleted}` |
+| `session.event` | `{id, kind?, payload?}` | `{event}` |
+| `events.after` | `{id, after?, kinds?}` | `{events}` |
+| `session.set_model` | `{id, provider, model, effort?}` | `{event}` |
+| `session.set_permission` | `{id, mode}` | `{event}` |
+| `session.compact` | `{id}` | `{event}` |
+| `session.prompt` | `{id, text}` | `{turn}` |
+| `session.steer` | `{id, text}` | `{event}` |
+| `session.cancel` | `{id}` | `{event}` |
+| `approval.respond` | `{decision, reason?}` | `{accepted, decision}` |
+| `tools.list` | — | `{tools}` |
+| `skills.list` | `{cwd?}` | `{skills}` |
+| `skill.activate` | `{name, args?, cwd?, trigger?}` | `{activation, text}` |
+
+Errors use a structured envelope with `code`, `message`, `category` and optional `details`.
+
+### In-process channel
+
+```rust
+use std::sync::Arc;
+use omnicode_sdk::{Harness, MemoryChannel, Channel};
+
+let harness = Arc::new(Harness::open(home)?);
+let channel = MemoryChannel::new(harness);
+let caps = channel.call("capabilities", serde_json::json!({})).await?;
+```
+
+## Contract generation
+
+```bash
+omnicode sdk schema --out specs/sdk            # write JSON Schema + TypeScript types
+omnicode sdk schema --out specs/sdk --check    # drift gate
+```
+
+The generated `specs/sdk/sdk-contract.json` and `specs/sdk/sdk-types.ts` are the single source for
+typed clients (schema types come from the Rust types via `schemars`).

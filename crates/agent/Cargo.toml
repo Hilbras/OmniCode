@@ -1,0 +1,25 @@
+[package]
+name = "omnicode-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode agent — turn state machine: prompt -> model -> tool calls -> settle"
+
+[dependencies]
+omnicode-providers.workspace = true
+omnicode-tools.workspace = true
+omnicode-sandbox.workspace = true
+omnicode-shell-policy.workspace = true
+omnicode-hooks.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+omnicode-skills.workspace = true
+tempfile.workspace = true
+omnicode-egress.workspace = true

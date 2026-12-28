@@ -1,0 +1,27 @@
+[package]
+name = "omnicode-tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode tools — registry, contract, scheduler, truncation/spill, builtins"
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+regex.workspace = true
+memchr.workspace = true
+libc.workspace = true
+sha2.workspace = true
+globset.workspace = true
+ignore.workspace = true
+blake3.workspace = true
+omnicode-skills.workspace = true
+omnicode-sandbox.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

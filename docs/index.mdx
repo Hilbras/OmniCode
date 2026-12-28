@@ -1,0 +1,51 @@
+---
+title: OmniCode
+description: The local-first, Rust-native coding agent runtime — fast, secure, durable.
+template: splash
+hero:
+  tagline: A local-first coding agent runtime written in Rust. Durable event-sourced sessions, a real terminal UI, strict security defaults, and an embeddable SDK.
+  actions:
+    - text: Get started
+      link: /guides/getting-started/
+      icon: right-arrow
+    - text: Architecture
+      link: /architecture/overview/
+      icon: open-book
+---
+
+## Built for real work
+
+OmniCode runs as a single native binary. Every trusted path is Rust: the append-only event log,
+the agent loop, tool scheduling, permission policy, shell parsing, egress, sandboxing, storage and
+the terminal UI. There is no Node runtime in the hot path.
+
+| Feature | What it gives you |
+| --- | --- |
+| **Durable sessions** | BLAKE3 hash-chained `wire.jsonl` per agent; SQLite/FTS5 projection is rebuildable. Fork, undo, export, import. |
+| **Agent loop** | Streaming model calls, parallel tool batches, retries with taxonomy, loop guards, steering, cancellation. |
+| **Tools** | 41 builtin tools: file read/write/edit/patch, glob, grep, bash, todo, goals, plan mode, tasks, cron, automations, subagents, swarm, memory, notebooks, worktrees. |
+| **Skills** | `SKILL.md` discovery with trust labels, progressive catalog, activation, lock files. |
+| **MCP** | Stdio and in-process MCP servers with policy, naming, grants and a connection pool. |
+| **Subagents** | Profiles, agent Markdown files, batch delegation, background work, live control, model pool. |
+| **Background work** | Supervised processes with previews and notifications, durable cron jobs and automations. |
+| **Memory** | Scoped records with a trust ladder, evidence staleness, review queue, curated `MEMORY.md`/`USER.md` snapshot. |
+| **Hooks** | 20 external hook events, stdin JSON, block/approve decisions, fail-open by default. |
+| **Security** | Permission modes, hard-deny paths, tree-sitter-bash dangerous guard, exec policy, bubblewrap sandbox, rustls-only egress broker. |
+| **SDK** | Rust `Harness`/`SessionHandle` facade, JSON-RPC 2.0 over stdio, generated schema + TypeScript contract. |
+
+## Quick taste
+
+```bash
+cargo build -p omnicode
+cargo run -q -p omnicode -- doctor
+cargo run -q -p omnicode --            # interactive TUI
+cargo run -q -p omnicode -- prompt "Summarize this repository"
+```
+
+## Where to next
+
+- [Getting started](/guides/getting-started/) — install, configure a provider, first session
+- [Terminal UI](/guides/tui/) — keys, panels, slash commands, approvals
+- [Configuration](/reference/configuration/) — every config section
+- [Architecture](/architecture/overview/) — crates, data flow, durability
+- [Roadmap](/project/roadmap/) — shipped vs. planned

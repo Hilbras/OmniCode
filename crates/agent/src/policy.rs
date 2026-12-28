@@ -1,0 +1,320 @@
+//! Per-call permission decisions: path-aware policy, action fingerprints, and
+//! the mode table (old engine `permissionPolicy` + `approvalFloors`).
+//!
+//! - `manual` ("Always Ask"): builtin read-only tools run; everything else asks.
+//! - `auto` ("Ask When Needed"): routine edits and session tools run; risky
+//!   actions, external side effects, sensitive files, and writes outside the
+//!   workspace ask first.
+//! - `yolo` ("Never Ask"): everything runs except hard-denied paths.
+//!
+//! A session approval ("Approve for this session") is keyed by the
+//! action fingerprint (tool + args), never by tool name alone.
+
+use std::collections::BTreeSet;
+
+use omnicode_tools::contract::{FileOp, ToolAccess, ToolMeta, ToolSource};
+use omnicode_tools::path_policy::{PathPolicy, PathVerdict};
+use serde_json::Value;
+
+use crate::AgentConfig;
+
+/// Policy decision for a tool call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Permission {
+    Allow,
+    Ask,
+    Deny,
+}
+
+/// Why a call got escalated (shown to the model/user alongside the action).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallDecision {
+    pub permission: Permission,
+    pub reason: Option<String>,
+}
+
+impl CallDecision {
+    fn allow() -> Self {
+        Self {
+            permission: Permission::Allow,
+            reason: None,
+        }
+    }
+    fn ask(reason: impl Into<String>) -> Self {
+        Self {
+            permission: Permission::Ask,
+            reason: Some(reason.into()),
+        }
+    }
+    fn deny(reason: impl Into<String>) -> Self {
+        Self {
+            permission: Permission::Deny,
+            reason: Some(reason.into()),
+        }
+    }
+}
+
+/// Resolve the path policy for a turn from config.
+pub(crate) fn policy_for(config: &AgentConfig) -> std::sync::Arc<PathPolicy> {
+    let home = config
+        .home
+        .clone()
+        .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from))
+        .unwrap_or_else(|| std::path::PathBuf::from("/"));
+    std::sync::Arc::new(PathPolicy::new(config.cwd.clone(), home, &config.hard_deny))
+}
+
+/// Stable approval key for one exact action: `Bash:<command>` or
+/// `<tool>:<canonical json args>`.
+pub fn action_fingerprint(tool: &str, args: &Value) -> String {
+    if tool == "Bash"
+        && let Some(command) = args.get("command").and_then(|v| v.as_str())
+    {
+        return format!("Bash:{}", command.trim());
+    }
+    let json = serde_json::to_string(args).unwrap_or_else(|_| "null".to_string());
+    format!("{tool}:{json}")
+}
+
+/// Mode-only permission table (no path knowledge).
+pub fn permission_for(mode: &str, meta: &ToolMeta) -> Permission {
+    // Exiting plan mode asks for approval in Always Ask / Ask When Needed;
+    // only Never Ask (yolo) auto-approves it (old `ExitPlanModeReview`).
+    if meta.name == "ExitPlanMode" {
+        return if mode == "yolo" {
+            Permission::Allow
+        } else {
+            Permission::Ask
+        };
+    }
+    match mode {
+        "yolo" => Permission::Allow,
+        "manual" => {
+            // Only builtin read-only tools may auto-run; a third-party MCP tool
+            // claiming readOnlyHint is untrusted display metadata.
+            if meta.read_only && meta.source == ToolSource::Builtin {
+                Permission::Allow
+            } else {
+                Permission::Ask
+            }
+        }
+        _ => match meta.side_effect {
+            omnicode_tools::SideEffect::None
+            | omnicode_tools::SideEffect::Session
+            | omnicode_tools::SideEffect::Workspace => Permission::Allow,
+            omnicode_tools::SideEffect::External | omnicode_tools::SideEffect::All => {
+                Permission::Ask
+            }
+        },
+    }
+}
+
+/// Full policy decision for one call: hard-deny, sensitive-file and
+/// out-of-workspace escalation, then fingerprint-based session approval.
+pub fn decide_call(
+    mode: &str,
+    meta: &ToolMeta,
+    args: &Value,
+    accesses: &[ToolAccess],
+    approved: &BTreeSet<String>,
+    policy: &PathPolicy,
+) -> CallDecision {
+    let yolo = mode == "yolo";
+    let mut sensitive: Option<String> = None;
+    let mut outside_write: Option<String> = None;
+    let mut all_access = false;
+
+    for access in accesses {
+        match access {
+            ToolAccess::All => all_access = true,
+            ToolAccess::File { op, path, .. } => match policy.check(path) {
+                PathVerdict::HardDenied => {
+                    return CallDecision::deny(format!(
+                        "path '{path}' is blocked by the hard-deny policy"
+                    ));
+                }
+                PathVerdict::Sensitive => {
+                    if sensitive.is_none() {
+                        sensitive = Some(path.clone());
+                    }
+                }
+                PathVerdict::Outside => {
+                    if matches!(op, FileOp::Write | FileOp::ReadWrite) && outside_write.is_none() {
+                        outside_write = Some(path.clone());
+                    }
+                }
+                PathVerdict::Inside => {}
+            },
+        }
+    }
+
+    if meta.name == "Bash"
+        && let Some(command) = args.get("command").and_then(|v| v.as_str())
+    {
+        if let Some(token) = policy.command_hard_denied(command) {
+            return CallDecision::deny(format!("command touches hard-denied path '{token}'"));
+        }
+        if sensitive.is_none() && policy.command_touches_sensitive(command) {
+            sensitive = Some("sensitive file in command".to_string());
+        }
+    }
+
+    let fingerprint = action_fingerprint(&meta.name, args);
+    if approved.contains(&fingerprint) {
+        return CallDecision::allow();
+    }
+
+    let base = permission_for(mode, meta);
+    if base == Permission::Deny {
+        return CallDecision::deny(format!("tool '{}' is denied by policy", meta.name));
+    }
+
+    if let Some(path) = sensitive {
+        if yolo {
+            return CallDecision::allow();
+        }
+        // Sensitive reads/writes already asking keep their base; otherwise ask.
+        return CallDecision::ask(format!("sensitive file '{path}'"));
+    }
+    if let Some(path) = outside_write {
+        if yolo {
+            return CallDecision::allow();
+        }
+        return CallDecision::ask(format!("write outside the workspace: '{path}'"));
+    }
+    // Fail closed: a Workspace-side-effect tool that declared no file access
+    // (e.g. a malformed patch) must not ride the auto-approve fast path.
+    if all_access
+        && meta.side_effect == omnicode_tools::SideEffect::Workspace
+        && meta.name != "Bash"
+        && !yolo
+    {
+        return CallDecision::ask(format!("{} has unrestricted file access", meta.name));
+    }
+    if base == Permission::Ask {
+        return CallDecision {
+            permission: Permission::Ask,
+            reason: None,
+        };
+    }
+    CallDecision::allow()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn meta(name: &str) -> ToolMeta {
+        let mut m = ToolMeta::new(name, "d", json!({"type": "object"}));
+        if name == "Bash" {
+            m.side_effect = omnicode_tools::SideEffect::All;
+        }
+        m
+    }
+
+    #[test]
+    fn fingerprint_keys_bash_by_command_and_others_by_args() {
+        assert_eq!(
+            action_fingerprint("Bash", &json!({"command": "ls"})),
+            "Bash:ls"
+        );
+        assert_eq!(
+            action_fingerprint("Read", &json!({"path": "a"})),
+            "Read:{\"path\":\"a\"}"
+        );
+        assert_ne!(
+            action_fingerprint("Bash", &json!({"command": "ls"})),
+            action_fingerprint("Bash", &json!({"command": "rm -rf /"}))
+        );
+    }
+
+    #[test]
+    fn manual_auto_allows_only_builtin_read_only() {
+        let mut m = meta("Read");
+        m.read_only = true;
+        assert_eq!(permission_for("manual", &m), Permission::Allow);
+        let mut mcp = meta("mcp__srv__x");
+        mcp.read_only = true;
+        mcp.source = ToolSource::Mcp {
+            server: "srv".into(),
+        };
+        assert_eq!(permission_for("manual", &mcp), Permission::Ask);
+    }
+
+    #[test]
+    fn decide_call_denies_hard_deny_in_yolo() {
+        let policy = PathPolicy::new("/ws", "/home/u", &["**/.env".to_string()]);
+        let m = meta("Write");
+        let d = decide_call(
+            "yolo",
+            &m,
+            &json!({"path": ".env"}),
+            &[ToolAccess::write(".env")],
+            &BTreeSet::new(),
+            &policy,
+        );
+        assert_eq!(d.permission, Permission::Deny);
+    }
+
+    #[test]
+    fn decide_call_asks_for_outside_write_and_sensitive_read() {
+        let policy = PathPolicy::new("/ws", "/home/u", &[]);
+        let m = meta("Write");
+        let outside = decide_call(
+            "auto",
+            &m,
+            &json!({"path": "/tmp/x"}),
+            &[ToolAccess::write("/tmp/x")],
+            &BTreeSet::new(),
+            &policy,
+        );
+        assert_eq!(outside.permission, Permission::Ask);
+        let inside = decide_call(
+            "auto",
+            &m,
+            &json!({"path": "src/x.rs"}),
+            &[ToolAccess::write("src/x.rs")],
+            &BTreeSet::new(),
+            &policy,
+        );
+        assert_eq!(inside.permission, Permission::Allow);
+
+        let read = meta("Read");
+        let sensitive = decide_call(
+            "auto",
+            &read,
+            &json!({"path": "/home/u/x/id_rsa"}),
+            &[ToolAccess::read("/home/u/x/id_rsa")],
+            &BTreeSet::new(),
+            &policy,
+        );
+        assert_eq!(sensitive.permission, Permission::Ask);
+    }
+
+    #[test]
+    fn session_approval_matches_exact_fingerprint_only() {
+        let policy = PathPolicy::new("/ws", "/home/u", &[]);
+        let m = meta("Bash");
+        let mut approved = BTreeSet::new();
+        approved.insert("Bash:printf one".to_string());
+        let same = decide_call(
+            "auto",
+            &m,
+            &json!({"command": "printf one"}),
+            &[ToolAccess::All],
+            &approved,
+            &policy,
+        );
+        assert_eq!(same.permission, Permission::Allow);
+        let other = decide_call(
+            "auto",
+            &m,
+            &json!({"command": "printf two"}),
+            &[ToolAccess::All],
+            &approved,
+            &policy,
+        );
+        assert_eq!(other.permission, Permission::Ask);
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "omnicode",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "npm@12.2.3",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "guards": "node scripts/guard-file-size.mjs && node scripts/guard-legacy-naming.mjs && node scripts/guard-layering.mjs",
+    "prompt-surface": "node scripts/prompt_surface.mjs --check",
+    "check": "npm run guards",
+    "web:dev": "npm run dev --workspace @omnicode/web",
+    "web:build": "npm run build --workspace @omnicode/web",
+    "site:dev": "npm run dev --workspace @omnicode/site",
+    "site:build": "npm run build --workspace @omnicode/site"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "typescript": "7.1.2"
+  }
+}

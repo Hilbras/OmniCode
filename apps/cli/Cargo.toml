@@ -1,0 +1,27 @@
+[package]
+name = "omnicode"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode CLI — thin entry that attaches to the shared daemon"
+
+[[bin]]
+name = "omnicode"
+path = "src/main.rs"
+
+[dependencies]
+omnicode-protocol.workspace = true
+omnicode-kernel.workspace = true
+omnicode-config.workspace = true
+omnicode-sdk.workspace = true
+omnicode-tui.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

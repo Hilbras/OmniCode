@@ -1,0 +1,399 @@
+//! Provider errors + retry classification.
+
+use crate::types::{StreamEvent, Usage};
+use omnicode_egress::policy::EgressError;
+
+/// Retry taxonomy shared between provider adapters, the agent loop and the SDK.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetryClass {
+    RateLimit,
+    ProviderInternal,
+    TransportUnsent,
+    TransportUnknownDelivery,
+    IncompleteStream,
+    Auth,
+    InvalidRequest,
+    Schema,
+    ContentFilter,
+    Unknown,
+}
+
+impl RetryClass {
+    pub const ALL: [RetryClass; 10] = [
+        RetryClass::RateLimit,
+        RetryClass::ProviderInternal,
+        RetryClass::TransportUnsent,
+        RetryClass::TransportUnknownDelivery,
+        RetryClass::IncompleteStream,
+        RetryClass::Auth,
+        RetryClass::InvalidRequest,
+        RetryClass::Schema,
+        RetryClass::ContentFilter,
+        RetryClass::Unknown,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RetryClass::RateLimit => "rate_limit",
+            RetryClass::ProviderInternal => "provider_internal",
+            RetryClass::TransportUnsent => "transport_unsent",
+            RetryClass::TransportUnknownDelivery => "transport_unknown_delivery",
+            RetryClass::IncompleteStream => "incomplete_stream",
+            RetryClass::Auth => "auth",
+            RetryClass::InvalidRequest => "invalid_request",
+            RetryClass::Schema => "schema",
+            RetryClass::ContentFilter => "content_filter",
+            RetryClass::Unknown => "unknown",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|class| class.as_str() == raw.trim())
+    }
+
+    /// Whether an error of this class is transient and may be retried.
+    pub fn retryable(self) -> bool {
+        matches!(
+            self,
+            RetryClass::RateLimit
+                | RetryClass::ProviderInternal
+                | RetryClass::TransportUnsent
+                | RetryClass::TransportUnknownDelivery
+                | RetryClass::IncompleteStream
+        )
+    }
+}
+
+/// One model-call failure with retry metadata; optionally carries partial
+/// streamed events from an incomplete stream.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelCallFailure {
+    pub class: RetryClass,
+    pub message: String,
+    pub retry_after_ms: Option<u64>,
+    pub partial: Vec<StreamEvent>,
+}
+
+const MODEL_ERROR_PREFIX: &str = "omnicode-model-error:v1:";
+
+impl ModelCallFailure {
+    pub fn new(class: RetryClass, message: impl Into<String>) -> Self {
+        Self {
+            class,
+            message: message.into(),
+            retry_after_ms: None,
+            partial: Vec::new(),
+        }
+    }
+
+    pub fn with_retry_after_ms(mut self, retry_after_ms: Option<u64>) -> Self {
+        self.retry_after_ms = retry_after_ms;
+        self
+    }
+
+    pub fn with_partial(mut self, partial: Vec<StreamEvent>) -> Self {
+        self.partial = partial;
+        self
+    }
+
+    /// Encode into the string error channel used by `TurnHooks::model_call`.
+    pub fn encode(&self) -> String {
+        let value = serde_json::json!({
+            "class": self.class.as_str(),
+            "message": self.message,
+            "retry_after_ms": self.retry_after_ms,
+            "partial": self.partial,
+        });
+        format!("{MODEL_ERROR_PREFIX}{value}")
+    }
+
+    /// Decode an encoded failure, or classify a plain message best-effort.
+    pub fn decode(raw: &str) -> Self {
+        if let Some(json) = raw.strip_prefix(MODEL_ERROR_PREFIX)
+            && let Ok(value) = serde_json::from_str::<serde_json::Value>(json)
+        {
+            let class = value
+                .get("class")
+                .and_then(|v| v.as_str())
+                .and_then(RetryClass::parse)
+                .unwrap_or(RetryClass::Unknown);
+            let message = value
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or(raw)
+                .to_string();
+            let retry_after_ms = value.get("retry_after_ms").and_then(|v| v.as_u64());
+            let partial = value
+                .get("partial")
+                .cloned()
+                .and_then(|p| serde_json::from_value::<Vec<StreamEvent>>(p).ok())
+                .unwrap_or_default();
+            return Self {
+                class,
+                message,
+                retry_after_ms,
+                partial,
+            };
+        }
+        Self::new(classify_text(raw), raw)
+    }
+}
+
+/// Provider error.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum ProviderError {
+    #[error("egress: {0}")]
+    Egress(#[from] EgressError),
+    #[error("provider returned HTTP {status}: {body}")]
+    Http { status: u16, body: String },
+    #[error("missing API key for provider '{0}'")]
+    MissingApiKey(String),
+    #[error("invalid provider configuration: {0}")]
+    Config(String),
+    #[error("failed to decode provider response: {0}")]
+    Decode(String),
+    #[error("provider stream ended without a stop reason")]
+    IncompleteStream,
+}
+
+impl ProviderError {
+    /// Retry taxonomy class for this error.
+    pub fn retry_class(&self) -> RetryClass {
+        match self {
+            ProviderError::IncompleteStream => RetryClass::IncompleteStream,
+            ProviderError::MissingApiKey(_) => RetryClass::Auth,
+            ProviderError::Config(_) => RetryClass::InvalidRequest,
+            ProviderError::Decode(_) => RetryClass::Schema,
+            ProviderError::Http { status, body } => classify_http(*status, body),
+            ProviderError::Egress(err) => classify_egress(err),
+        }
+    }
+
+    /// Provider-requested retry delay in milliseconds, when present.
+    pub fn retry_after_ms(&self) -> Option<u64> {
+        let text = match self {
+            ProviderError::Http { body, .. } => body.as_str(),
+            ProviderError::Egress(EgressError::Http(text)) => text.as_str(),
+            _ => return None,
+        };
+        parse_retry_after(text)
+    }
+
+    /// Convert into the structured failure passed through `model_call`.
+    pub fn into_model_call_failure(self, partial: Vec<StreamEvent>) -> ModelCallFailure {
+        let class = self.retry_class();
+        let retry_after_ms = self.retry_after_ms();
+        let message = self.to_string();
+        ModelCallFailure {
+            class,
+            message,
+            retry_after_ms,
+            partial,
+        }
+    }
+}
+
+fn classify_http(status: u16, body: &str) -> RetryClass {
+    let lower = body.to_ascii_lowercase();
+    if status == 200 {
+        // SSE error payloads arrive with HTTP 200.
+        return classify_text(&lower);
+    }
+    match status {
+        429 => RetryClass::RateLimit,
+        401 | 403 => RetryClass::Auth,
+        408 | 425 => RetryClass::ProviderInternal,
+        400 | 404 | 405 | 409 | 413 | 422 => RetryClass::InvalidRequest,
+        500..=599 => RetryClass::ProviderInternal,
+        _ if lower.contains("rate limit") || lower.contains("rate_limit") => RetryClass::RateLimit,
+        _ if lower.contains("authentication") || lower.contains("invalid api key") => {
+            RetryClass::Auth
+        }
+        _ if lower.contains("invalid request") || lower.contains("bad request") => {
+            RetryClass::InvalidRequest
+        }
+        _ if lower.contains("content_filter") || lower.contains("content filter") => {
+            RetryClass::ContentFilter
+        }
+        _ => RetryClass::Unknown,
+    }
+}
+
+fn classify_egress(err: &EgressError) -> RetryClass {
+    match err {
+        EgressError::Http(text) => {
+            if let Some(status) = parse_http_status(text) {
+                classify_http(status, text)
+            } else {
+                classify_text(text)
+            }
+        }
+        EgressError::Request(text) => {
+            let lower = text.to_ascii_lowercase();
+            if lower.contains("timed out")
+                || lower.contains("timeout")
+                || lower.contains("reset")
+                || lower.contains("closed")
+                || lower.contains("broken pipe")
+                || lower.contains("stream")
+            {
+                RetryClass::TransportUnknownDelivery
+            } else {
+                RetryClass::TransportUnsent
+            }
+        }
+        EgressError::Unresolved(_) => RetryClass::TransportUnsent,
+        EgressError::InvalidUrl(_)
+        | EgressError::BadScheme(_)
+        | EgressError::CredentialsInUrl(_)
+        | EgressError::NoHost(_)
+        | EgressError::PrivateNetwork(_)
+        | EgressError::TooManyRedirects(_)
+        | EgressError::BodyTooLarge { .. } => RetryClass::InvalidRequest,
+    }
+}
+
+fn classify_text(text: &str) -> RetryClass {
+    let lower = text.to_ascii_lowercase();
+    if lower.contains("content_filter")
+        || lower.contains("content filter")
+        || lower.contains("content-filter")
+        || lower.contains("prohibited_content")
+    {
+        RetryClass::ContentFilter
+    } else if lower.contains("rate_limit")
+        || lower.contains("rate limit")
+        || lower.contains("too many requests")
+        || lower.contains("overloaded")
+    {
+        RetryClass::RateLimit
+    } else if lower.contains("authentication")
+        || lower.contains("unauthorized")
+        || lower.contains("invalid_api_key")
+        || lower.contains("invalid api key")
+        || lower.contains("permission")
+    {
+        RetryClass::Auth
+    } else if lower.contains("schema") || lower.contains("decode") {
+        RetryClass::Schema
+    } else if lower.contains("invalid_request")
+        || lower.contains("invalid request")
+        || lower.contains("bad request")
+    {
+        RetryClass::InvalidRequest
+    } else if lower.contains("internal") || lower.contains("server_error") {
+        RetryClass::ProviderInternal
+    } else {
+        RetryClass::Unknown
+    }
+}
+
+fn parse_http_status(text: &str) -> Option<u16> {
+    let index = text.find("HTTP ")?;
+    let rest = &text[index + 5..];
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+fn parse_retry_after(text: &str) -> Option<u64> {
+    let lower = text.to_ascii_lowercase();
+    for marker in [
+        "retry-after-seconds:",
+        "\"retry_after_ms\":",
+        "\"retry_after\":",
+        "\"retry-after\":",
+        "retry_after_ms=",
+    ] {
+        if let Some(index) = lower.find(marker) {
+            let rest = lower[index + marker.len()..].trim_start();
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if let Ok(value) = digits.parse::<u64>() {
+                return Some(if marker == "retry-after-seconds:" {
+                    value.saturating_mul(1000)
+                } else {
+                    value
+                });
+            }
+        }
+    }
+    None
+}
+
+/// A stream event plus the running usage snapshot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProviderChunk {
+    pub event: crate::types::StreamEvent,
+    pub usage: Usage,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_http_errors_and_retry_after() {
+        let err = ProviderError::Http {
+            status: 429,
+            body: "{\"error\":\"rate limit\",\"retry_after\":3}".into(),
+        };
+        assert_eq!(err.retry_class(), RetryClass::RateLimit);
+        assert_eq!(err.retry_after_ms(), Some(3));
+
+        assert_eq!(
+            ProviderError::Http {
+                status: 401,
+                body: "no".into()
+            }
+            .retry_class(),
+            RetryClass::Auth
+        );
+        assert_eq!(
+            ProviderError::Http {
+                status: 400,
+                body: "bad".into()
+            }
+            .retry_class(),
+            RetryClass::InvalidRequest
+        );
+        assert_eq!(
+            ProviderError::Http {
+                status: 503,
+                body: "down".into()
+            }
+            .retry_class(),
+            RetryClass::ProviderInternal
+        );
+        assert_eq!(
+            ProviderError::IncompleteStream.retry_class(),
+            RetryClass::IncompleteStream
+        );
+        assert!(RetryClass::RateLimit.retryable());
+        assert!(!RetryClass::Auth.retryable());
+        assert!(!RetryClass::ContentFilter.retryable());
+    }
+
+    #[test]
+    fn encodes_and_decodes_structured_failures() {
+        let failure = ModelCallFailure::new(RetryClass::IncompleteStream, "cut off")
+            .with_retry_after_ms(Some(250))
+            .with_partial(vec![StreamEvent::TextDelta {
+                text: "half".into(),
+            }]);
+        let decoded = ModelCallFailure::decode(&failure.encode());
+        assert_eq!(decoded, failure);
+        let plain = ModelCallFailure::decode("something odd happened");
+        assert_eq!(plain.class, RetryClass::Unknown);
+        assert_eq!(plain.message, "something odd happened");
+    }
+
+    #[test]
+    fn egress_http_retry_after_header_is_parsed() {
+        let err = ProviderError::Egress(EgressError::Http(
+            "provider returned HTTP 429 [retry-after-seconds: 2]".into(),
+        ));
+        assert_eq!(err.retry_class(), RetryClass::RateLimit);
+        assert_eq!(err.retry_after_ms(), Some(2000));
+    }
+}

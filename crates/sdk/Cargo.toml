@@ -1,0 +1,39 @@
+[package]
+name = "omnicode-sdk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode SDK — Harness/Session facade, event cursor, channels, schema generation"
+
+[dependencies]
+omnicode-protocol.workspace = true
+omnicode-kernel.workspace = true
+omnicode-session.workspace = true
+omnicode-prompt.workspace = true
+omnicode-tools.workspace = true
+omnicode-subagent.workspace = true
+omnicode-tasks.workspace = true
+omnicode-cron.workspace = true
+omnicode-memory.workspace = true
+omnicode-hooks.workspace = true
+omnicode-skills.workspace = true
+omnicode-mcp.workspace = true
+omnicode-config.workspace = true
+omnicode-egress.workspace = true
+omnicode-providers.workspace = true
+omnicode-agent.workspace = true
+omnicode-sandbox.workspace = true
+omnicode-shell-policy.workspace = true
+async-trait.workspace = true
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+schemars.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

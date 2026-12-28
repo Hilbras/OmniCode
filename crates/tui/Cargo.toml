@@ -1,0 +1,23 @@
+[package]
+name = "omnicode-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode interactive terminal UI — welcome, transcript, editor, footer and slash-command pages"
+
+[dependencies]
+omnicode-config.workspace = true
+omnicode-egress.workspace = true
+omnicode-providers.workspace = true
+tokio.workspace = true
+omnicode-sdk.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

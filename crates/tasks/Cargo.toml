@@ -1,0 +1,19 @@
+[package]
+name = "omnicode-tasks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode background task supervision, durable records and registry"
+
+[dependencies]
+omnicode-tools.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

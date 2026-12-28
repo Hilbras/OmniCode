@@ -1,0 +1,20 @@
+{
+  "cache_prefix_hash": "e061f77fb1c7f71135dc9636c680602232b92fda36b02f6c7070f56c89552cb2",
+  "code_workspace": false,
+  "family": "openai",
+  "memory": "absent",
+  "model": "gpt-5",
+  "pinned": {
+    "cwd": "/omnicode-fixture/workspace",
+    "date": "2026-12-25",
+    "home": "/omnicode-fixture/home",
+    "now_ms": 1798200000000,
+    "os": "linux",
+    "shell": "bash"
+  },
+  "plugins": "absent",
+  "skills": "absent",
+  "surface": "web",
+  "tools_blake3": "e52501176b60700d743e459d8d1441049a9ca020e04226127cce22e6424f52e8",
+  "tools_count": 41
+}

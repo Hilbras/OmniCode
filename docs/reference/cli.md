@@ -1,0 +1,88 @@
+---
+title: CLI reference
+description: Every omnicode subcommand, flag and environment override.
+---
+
+# CLI reference
+
+```
+omnicode [GLOBAL OPTIONS] [COMMAND]
+```
+
+With no command, `omnicode` opens the interactive terminal UI.
+
+## Global options
+
+| Option | Meaning |
+| --- | --- |
+| `--home <DIR>` | Override the OmniCode home (default `~/.omnicode` or `OMNICODE_HOME`) |
+| `--cwd <DIR>` | Working directory for the TUI (default: current directory) |
+| `-r`, `--resume [<ID>]` | Resume a session; bare opens the picker. Aliases `-S`, `--session` (before a subcommand) |
+| `-c`, `--continue` | Continue the most recent session for the working directory |
+| `--agent <PROFILE>` | Main-agent profile for a new session (conflicts with `--session`/`--continue`) |
+| `--agent-file <FILE>` | Agent Markdown file for a new session (conflicts with `--agent`/`--session`/`--continue`) |
+| `-h`, `--help` | Print help |
+| `-V`, `--version` | Print version |
+
+## Commands
+
+### `version`
+
+Prints the OmniCode version, protocol version and wire version.
+
+### `doctor`
+
+Checks the local environment and store health: home path, session count, FTS5 availability,
+indexed event count and the resolved config summary.
+
+### `session`
+
+| Subcommand | Description |
+| --- | --- |
+| `create [--title <TITLE>]` | Create a new session |
+| `list` | List sessions (`id`, `updated_at`, `title`) |
+| `show <ID>` | Show metadata and projected state |
+| `replay <ID> [--upto N]` | Replay a session's wire log |
+| `search <QUERY> [--limit N]` | Search indexed event payloads (default 20) |
+| `rename <ID> <TITLE>` | Rename a session |
+| `fork <ID> [--at N]` | Fork a session |
+| `undo <ID>` | Undo the last turn |
+| `export <ID>` | Export a session as JSON |
+| `import <FILE>` | Import a session from JSON |
+| `rebuild-index` | Rebuild the SQLite index from wire logs |
+
+### `tools list`
+
+Lists the builtin tool catalog (name, read-only flag, description).
+
+### `skills`
+
+| Subcommand | Description |
+| --- | --- |
+| `list [--cwd <DIR>]` | List discovered skills with source, trust and path |
+| `prompt [--cwd <DIR>] [--budget N]` | Print the prompt catalog block (default budget 6000) |
+
+### `sdk`
+
+| Subcommand | Description |
+| --- | --- |
+| `schema [--out <DIR>] [--check]` | Write the JSON Schema + TypeScript contract (default `specs/sdk`) or check drift |
+| `serve` | Serve SDK JSON-RPC 2.0 over stdio until EOF |
+
+### `prompt <TEXT>`
+
+Run one headless prompt turn against the configured provider.
+
+| Option | Meaning |
+| --- | --- |
+| `--model <ALIAS>` | Model alias (`provider/model`); defaults to `config.toml` |
+| `--session <ID>` | Continue an existing session |
+| `--agent` / `--agent-file` | Bind a main-agent profile for a new session |
+
+In print mode, `[background]` controls whether the command exits, drains or steers background
+tasks after the turn (`print_background_mode`, `print_wait_ceiling_s`, `print_max_turns`).
+
+## Environment
+
+`OMNICODE_HOME` sets the home directory when `--home` is absent. See
+[Environment variables](environment.md) for the full list.

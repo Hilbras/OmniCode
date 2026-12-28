@@ -1,0 +1,28 @@
+[package]
+name = "omnicode-subagent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode subagents: profiles, agent files, discovery, model pool and runner"
+
+[dependencies]
+omnicode-agent.workspace = true
+omnicode-config.workspace = true
+omnicode-prompt.workspace = true
+omnicode-protocol.workspace = true
+omnicode-providers.workspace = true
+omnicode-session.workspace = true
+omnicode-tools.workspace = true
+omnicode-hooks.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+toml.workspace = true

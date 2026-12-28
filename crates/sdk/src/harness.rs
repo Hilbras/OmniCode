@@ -1,0 +1,265 @@
+//! Harness: the SDK entry point over the session store.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+
+use crate::errors::{SdkError, SdkResult};
+use crate::session::SessionHandle;
+use omnicode_protocol::SessionMeta;
+use omnicode_session::SessionStore;
+
+/// Harness construction options.
+#[derive(Clone)]
+pub struct HarnessOptions {
+    pub home: PathBuf,
+    /// Working directory for the agent loop (defaults to process cwd).
+    pub cwd: PathBuf,
+    /// Optional skills catalog dirs to expose.
+    pub skills_enabled: bool,
+    /// Start turns in plan mode (read-only planning; old `planMode`).
+    pub plan_mode: bool,
+    /// Workspace trust: project skills are discovered only when true
+    /// (old `WorkspaceTrust` gating project integrations).
+    pub trusted: bool,
+    /// Host web-search implementation (None => WebSearch is not listed).
+    pub web_search: Option<Arc<dyn omnicode_tools::WebSearchPort>>,
+    /// Host URL-fetch implementation (None => FetchURL is not listed).
+    pub fetch_url: Option<Arc<dyn omnicode_tools::FetchUrlPort>>,
+    /// Print mode (`omnicode prompt` / `-p`): background defaults differ (no timeouts).
+    pub print_mode: bool,
+}
+
+impl std::fmt::Debug for HarnessOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HarnessOptions")
+            .field("home", &self.home)
+            .field("cwd", &self.cwd)
+            .field("skills_enabled", &self.skills_enabled)
+            .field("plan_mode", &self.plan_mode)
+            .field("trusted", &self.trusted)
+            .field("web_search", &self.web_search.is_some())
+            .field("fetch_url", &self.fetch_url.is_some())
+            .field("print_mode", &self.print_mode)
+            .finish()
+    }
+}
+
+impl HarnessOptions {
+    pub fn new(home: impl Into<PathBuf>) -> Self {
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        Self {
+            home: home.into(),
+            cwd,
+            skills_enabled: true,
+            plan_mode: false,
+            trusted: true,
+            web_search: None,
+            fetch_url: None,
+            print_mode: false,
+        }
+    }
+
+    /// Override the working directory used by the agent loop and tools.
+    pub fn with_cwd(mut self, cwd: impl Into<PathBuf>) -> Self {
+        self.cwd = cwd.into();
+        self
+    }
+
+    /// Mark this harness as print-mode (background default timeouts disabled).
+    pub fn with_print_mode(mut self, print_mode: bool) -> Self {
+        self.print_mode = print_mode;
+        self
+    }
+
+    /// Start turns in plan mode (read-only planning).
+    pub fn with_plan_mode(mut self, plan_mode: bool) -> Self {
+        self.plan_mode = plan_mode;
+        self
+    }
+
+    /// Whether the workspace is trusted (gates project skill discovery).
+    pub fn with_trusted(mut self, trusted: bool) -> Self {
+        self.trusted = trusted;
+        self
+    }
+
+    /// Inject a host web-search provider (enables the WebSearch tool).
+    pub fn with_web_search(mut self, port: Arc<dyn omnicode_tools::WebSearchPort>) -> Self {
+        self.web_search = Some(port);
+        self
+    }
+
+    /// Inject a host URL-fetch provider (enables the FetchURL tool).
+    pub fn with_fetch_url(mut self, port: Arc<dyn omnicode_tools::FetchUrlPort>) -> Self {
+        self.fetch_url = Some(port);
+        self
+    }
+}
+
+/// A live OmniCode host: sessions, tools catalog, skills catalog.
+pub struct Harness {
+    store: Arc<Mutex<SessionStore>>,
+    options: HarnessOptions,
+}
+
+impl Harness {
+    /// Open (creating if needed) the store at `home`.
+    pub fn open(home: impl Into<PathBuf>) -> SdkResult<Self> {
+        Self::with_options(HarnessOptions::new(home))
+    }
+
+    pub fn with_options(options: HarnessOptions) -> SdkResult<Self> {
+        let store = SessionStore::open(&options.home).map_err(SdkError::from)?;
+        Ok(Self {
+            store: Arc::new(Mutex::new(store)),
+            options,
+        })
+    }
+
+    pub fn home(&self) -> &std::path::Path {
+        self.options.home.as_path()
+    }
+
+    /// Create a session and return a handle to it.
+    pub fn create_session(&self, title: &str) -> SdkResult<SessionHandle> {
+        self.create_session_in(title, "")
+    }
+
+    /// Create a session bound to a workspace directory (fires `SessionStart`
+    /// with source `startup` when `[[hooks]]` are configured).
+    pub fn create_session_in(&self, title: &str, work_dir: &str) -> SdkResult<SessionHandle> {
+        let meta = self
+            .store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .create_in(title, work_dir)
+            .map_err(SdkError::from)?;
+        let handle = SessionHandle::new(self.store.clone(), meta.clone(), self.options.clone());
+        if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
+        {
+            let cwd = if work_dir.is_empty() {
+                self.options.cwd.as_path()
+            } else {
+                std::path::Path::new(work_dir)
+            };
+            crate::hooks_runtime::session_start_for(
+                Some(&handle),
+                &config,
+                cwd,
+                &meta.id,
+                &meta.title,
+                "startup",
+            );
+        }
+        Ok(handle)
+    }
+
+    /// Delete a session (its directory + index rows; fires `SessionEnd`
+    /// reason `archive` when the session exists).
+    pub fn delete_session(&self, id: &str) -> SdkResult<()> {
+        if let Ok(handle) = self.get_session(id)
+            && let Ok(Some(config)) =
+                omnicode_config::read_file(&self.options.home.join("config.toml"))
+        {
+            crate::hooks_runtime::session_end(&handle, &config, &self.options.cwd, "archive");
+        }
+        self.store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .delete(id)
+            .map_err(SdkError::from)
+    }
+
+    /// Open an existing session (fires `SessionStart` source `resume` when
+    /// `[[hooks]]` are configured).
+    pub fn get_session(&self, id: &str) -> SdkResult<SessionHandle> {
+        let meta = self
+            .store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .open_session(id)
+            .map_err(SdkError::from)?;
+        let handle = SessionHandle::new(self.store.clone(), meta.clone(), self.options.clone());
+        if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
+        {
+            crate::hooks_runtime::session_start_for(
+                Some(&handle),
+                &config,
+                &self.options.cwd,
+                &meta.id,
+                &meta.title,
+                "resume",
+            );
+        }
+        Ok(handle)
+    }
+
+    /// List sessions (most recent first).
+    pub fn list_sessions(&self) -> SdkResult<Vec<SessionMeta>> {
+        self.store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .list()
+            .map_err(SdkError::from)
+    }
+
+    /// Fork an existing session.
+    pub fn fork_session(&self, id: &str, at_seq: Option<u64>) -> SdkResult<SessionHandle> {
+        let meta = self
+            .store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .fork(id, at_seq)
+            .map_err(SdkError::from)?;
+        Ok(SessionHandle::new(
+            self.store.clone(),
+            meta,
+            self.options.clone(),
+        ))
+    }
+
+    /// Export a session as a JSON document.
+    pub fn export_session(&self, id: &str) -> SdkResult<Value> {
+        self.store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .export(id)
+            .map_err(SdkError::from)
+    }
+
+    /// Import a session from an exported document.
+    pub fn import_session(&self, doc: &Value) -> SdkResult<SessionMeta> {
+        self.store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .import(doc)
+            .map_err(SdkError::from)
+    }
+
+    /// Names of builtin tools (static catalog; M1 adds a live registry).
+    pub fn tools_catalog(&self) -> Vec<Value> {
+        let registry = omnicode_tools::builtins::registry();
+        registry
+            .list()
+            .iter()
+            .map(|e| {
+                json!({
+                    "name": e.meta.name,
+                    "description": e.meta.description,
+                    "read_only": e.meta.read_only,
+                    "destructive": e.meta.destructive,
+                })
+            })
+            .collect()
+    }
+
+    /// Discover skills for `cwd` (user + project roots).
+    pub fn skills_catalog(&self, cwd: &std::path::Path) -> SdkResult<omnicode_skills::Catalog> {
+        let roots = omnicode_skills::roots_for(&self.options.home, cwd, &[], self.options.trusted);
+        let found =
+            omnicode_skills::discover(&roots).map_err(|e| SdkError::runtime(e.to_string()))?;
+        Ok(omnicode_skills::Catalog::new(found.skills))
+    }
+}

@@ -1,0 +1,104 @@
+---
+title: Architecture overview
+description: Crate map, layering, data flow and durability model.
+---
+
+# Architecture overview
+
+OmniCode is a Cargo workspace with 20 crates and a thin CLI binary. Layering is enforced by
+`scripts/guard-layering.mjs`.
+
+## Crate map
+
+```
+          apps/cli
+             │
+            tui
+             │
+            sdk ────────────────┬─────────┬──────────┬──────────┐
+             │                  │         │          │          │
+   protocol ← kernel ← session  cron    memory     subagent   hooks
+             │                     │                     │
+          config                 tools ─── skills         agent ─── providers ─── egress
+             │                     │        │              │
+         prompt                 sandbox   mcp         shell-policy
+```
+
+Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `config`, `cron`,
+`memory`, `skills`, `mcp`, `egress`, `sandbox`, `shell-policy`, `hooks`) have no dependency cycles.
+
+| Crate | Responsibility |
+| --- | --- |
+| `protocol` | Wire contract: event records, ids, versions, JSON Schema |
+| `kernel` | Append-only wire log (BLAKE3 chain), blob CAS, SQLite/FTS5 index, replay |
+| `session` | Session lifecycle: create/open/fork/undo/export/import |
+| `config` | Layered TOML config (global → project → managed) |
+| `prompt` | Layered system prompt assembly, AGENTS.md/SYSTEM.md/SOUL.md, reminders |
+| `tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
+| `skills` | SKILL.md parser, discovery, trust, catalog, activation, scan, lock |
+| `mcp` | MCP client, config, policy, naming, grants, transports, pool, OAuth store |
+| `egress` | Policy-checked HTTP/SSE client over rustls |
+| `providers` | 4 wire adapters + 17 presets, wire inference, cache planning |
+| `sandbox` | Bubblewrap execution plans, availability probe, policy selection |
+| `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
+| `agent` | Turn state machine: prompt → model → tools → settle |
+| `subagent` | Profiles, agent files, discovery, model pool, runner |
+| `tasks` | Background task supervision, records, notifications, WaitFor |
+| `cron` | Schedules, jitter, coalescing, durable jobs, automations |
+| `memory` | Records, scopes, trust algebra, retrieval, curated snapshot |
+| `hooks` | Hook rules, matcher, process runner, decisions |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, schema |
+| `tui` | Interactive terminal UI (ratatui) |
+
+## Data flow
+
+```
+user prompt
+   │
+   ▼
+session append prompt_submitted ──► wire.jsonl (BLAKE3 chain) ──► SQLite index
+   │
+   ▼
+runtime: build history + system prompt + tool specs
+   │
+   ▼
+agent loop: model call (egress → provider) ──► streamed events
+   │                                   │
+   │              ┌────────────────────┴───────────────────┐
+   │              ▼                                        ▼
+   │        tool batch                                  compaction
+   │   policy → hooks → approval → scheduler      summary + recovery footer
+   │              │
+   │              ▼
+   │        tool results + post-tool hooks
+   │
+   ▼
+loop until final answer, stop, cancel or guard
+   │
+   ▼
+durable notes, goal accounting, task notifications
+```
+
+The model-facing history is rebuilt from durable events; the wire log is the single source of
+truth. The SQLite index is derived and can be dropped and rebuilt.
+
+## Protocol as source of truth
+
+`crates/protocol` owns event kinds, ids (`SessionId`, `AgentId`), versions (`WIRE_VERSION = 1`,
+`PROTOCOL_VERSION = 0.1.0`) and JSON Schemas. The SDK contract (`specs/sdk/sdk-contract.json` +
+`sdk-types.ts`) is generated from Rust types; `--check` fails on drift. Prompt-surface snapshots
+(`specs/prompt-surface/`) pin the model-facing surface.
+
+## Durability model
+
+- Kernel `wire.jsonl` is the truth; `session.json` is a cache; SQLite is a projection.
+- Large outputs go to the content-addressed blob store under `blobs/`.
+- Service stores (memory, cron, tasks, review queue) are atomic JSON files with version fields.
+- Corruption is handled with typed errors; replay repairs to the valid prefix.
+
+## Error and limit discipline
+
+- No panics on IO or corruption; libraries use `thiserror` typed errors.
+- Security constants and limits live in one place (`crates/*/src/limits.rs`) and are pinned by
+  tests.
+- Files stay small (≤ ~400 lines) to keep the codebase readable and easy to edit.

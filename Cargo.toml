@@ -1,0 +1,87 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+
+[workspace.dependencies]
+# --- M0 core ---
+omnicode-protocol = { path = "crates/protocol" }
+omnicode-kernel = { path = "crates/kernel" }
+omnicode-session = { path = "crates/session" }
+omnicode-config = { path = "crates/config" }
+# --- platform (SDK / tools / MCP / skills) ---
+omnicode-prompt = { path = "crates/prompt" }
+omnicode-tools = { path = "crates/tools" }
+omnicode-skills = { path = "crates/skills" }
+omnicode-sdk = { path = "crates/sdk" }
+omnicode-mcp = { path = "crates/mcp" }
+omnicode-tui = { path = "crates/tui" }
+# --- M1 providers / egress / agent ---
+omnicode-egress = { path = "crates/egress" }
+omnicode-providers = { path = "crates/providers" }
+omnicode-agent = { path = "crates/agent" }
+omnicode-sandbox = { path = "crates/sandbox" }
+omnicode-shell-policy = { path = "crates/shell-policy" }
+omnicode-subagent = { path = "crates/subagent" }
+omnicode-tasks = { path = "crates/tasks" }
+omnicode-cron = { path = "crates/cron" }
+omnicode-memory = { path = "crates/memory" }
+omnicode-hooks = { path = "crates/hooks" }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+thiserror = "2"
+toml = "1"
+blake3 = "1.8.9"
+rusqlite = { version = "0.44", features = ["bundled"] }
+schemars = "1.2"
+tracing = "0.1"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+# tools / mcp / skills
+async-trait = "0.1.92"
+serde_yaml_ng = "0.10"
+regex = "1"
+memchr = "2"
+libc = "0.2"
+sha2 = "0.10"
+globset = "0.4"
+ignore = "0.4"
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "io-std", "net", "fs"] }
+ratatui = "0.30.2"
+unicode-width = "0.2"
+jiff = "0.2"
+
+# M1+ crates are added per phase as they are adopted (see .tmp/STACK.md):
+# axum, tokio-tungstenite, rustls, quinn, hickory-dns, landlock, seccompiler,
+# portable-pty, tree-sitter, rmcp, tantivy, argon2, chacha20poly1305,
+# ed25519-dalek, ratatui, crossterm, rayon, notify,
+# tracing-subscriber, utoipa.
+
+# --- dev ---
+tempfile = "3.27"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+opt-level = 3
+
+[profile.dev]
+opt-level = 0
+debug = 1
+incremental = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.bench]
+opt-level = 3
+lto = "thin"
+
+[profile.release.package."*"]
+opt-level = 3

@@ -1,0 +1,1 @@
+Skills are reusable, composable capabilities that enhance your abilities. Each skill is a self-contained directory with a `SKILL.md` file that contains instructions, examples, and/or reference material. Identify the skills relevant to your current task and load them with the Skill tool; only load further skill details when needed, to conserve the context window.

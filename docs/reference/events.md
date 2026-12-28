@@ -1,0 +1,78 @@
+---
+title: Events
+description: Durable event kinds recorded on the wire log and emitted by the SDK.
+---
+
+# Events
+
+Every durable event is a JSON record on an agent's `wire.jsonl`:
+
+```json
+{
+  "v": 1,
+  "seq": 42,
+  "session_id": "s-...",
+  "agent_id": "main",
+  "kind": "tool_result",
+  "ts": 1798200000000,
+  "payload": { "...": "..." },
+  "prev": "<blake3 of previous record>",
+  "hash": "<blake3 of this record>"
+}
+```
+
+`v` is the wire version (currently `1`). Unknown event kinds are preserved on read, never dropped.
+Records are hash-chained with BLAKE3 over canonical fields and `prev`.
+
+## Kinds
+
+| Group | Kinds |
+| --- | --- |
+| Session | `session_created`, `session_renamed`, `session_forked`, `session_undone`, `session_moved` |
+| Prompt | `prompt_submitted`, `prompt_steered`, `steer_delivered` |
+| Model & tools | `assistant_delta`, `assistant_message`, `tool_call`, `tool_result`, `approval_requested`, `approval_decided` |
+| Context | `instructions_updated`, `reminder_injected`, `compaction_started`, `compaction_applied`, `compaction_completed`, `compaction_cancelled`, `retry_scheduled`, `note` |
+| Planning | `todo_updated`, `goal_set`, `goal_updated` |
+| Subagents | `agent_spawned`, `agent_completed`, `agent_failed` |
+| Tasks | `task_created`, `task_updated`, `task_completed` |
+| Swarm | `swarm_mode_enter`, `swarm_mode_exit`, `swarm_started`, `swarm_item`, `swarm_completed` |
+| Cron & automation | `cron_created`, `cron_fired`, `cron_deleted`, `automation_created`, `automation_updated`, `automation_deleted`, `automation_outcome` |
+| Memory & hooks | `memory_updated`, `hook_decision` |
+
+## Ephemeral events
+
+Streaming deltas (`assistant_delta`), tool output updates (`tool_output`), child events
+(`child_event`) and step markers (`turn_step`) are emitted live to subscribers but are not written
+to the durable log. The SDK marks them with `seq = 0`.
+
+## SDK event shape
+
+`SdkEvent` is the SDK projection of a record plus ephemeral events:
+
+```ts
+interface SdkEvent {
+  seq: number;          // per-agent cursor (0 for ephemeral)
+  kind: string;
+  ts: number;
+  session_id: string;
+  agent_id: string;
+  payload: unknown;
+  hash?: string;
+}
+```
+
+`EventFilter` filters by kind; `EventStream::after(seq, filter)` returns events with `seq > after`.
+
+## Payload highlights
+
+| Event | Payload |
+| --- | --- |
+| `prompt_submitted` | `{text, hidden?, synthetic?, source?}` |
+| `assistant_message` | `{id, text, thinking, usage, stop, partial, tool_calls[]}` |
+| `tool_call` | `{assistant_message_id, calls: [{id, name, args}]}` |
+| `tool_result` | `{assistant_message_id, call_id, name, output, is_error, truncated, cached, output_path?, metadata?, structured_output?}` |
+| `approval_requested` | `{approval_id, tool_call_id, tool_name, action, args}` |
+| `approval_decided` | `{approval_id, decision (allow/allow_session/deny), fingerprint}` |
+| `hook_decision` | `{event, target, action, reason, matched, failed}` |
+| `memory_updated` | `{id, action, scope, trust, status}` |
+| `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, ...}` |

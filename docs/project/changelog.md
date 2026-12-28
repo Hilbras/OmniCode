@@ -1,0 +1,41 @@
+---
+title: Changelog
+description: Release history and notable changes.
+---
+
+# Changelog
+
+## v0.1.0 — Wave 0 and runtime foundation
+
+### Core runtime
+
+- Protocol, kernel (BLAKE3 wire chain, blob CAS, SQLite/FTS5 index), sessions (fork, undo, export,
+  import, replay), layered config.
+- Agent loop with retries, loop guards, message-shape invariants, durable tool identity and
+  settlement.
+- 41 builtin tools, provider adapters (OpenAI Chat/Responses, Anthropic, Google GenAI) and 17
+  provider presets over a rustls egress broker.
+- Sandbox (bubblewrap), tree-sitter-bash shell policy, permission modes and approvals.
+- Skills, MCP client (stdio + in-process), compaction, prompt context and prompt-surface snapshots.
+
+### Runtime services
+
+- **Subagents** — profiles, agent files, batch delegation, background runs, live control, model
+  pool, compaction snapshots.
+- **Tasks & cron** — supervised background processes, notifications, WaitFor, cron schedules with
+  jitter/coalescing/staleness, durable automations.
+- **Memory** — scoped records with trust algebra, evidence staleness, review queue, curated
+  snapshot, retrieval and prompt injection, `/memory` page.
+- **Hooks** — 20 lifecycle events, config rules, runner, decisions, `hook_decision` events.
+
+### Interfaces
+
+- Full-screen ratatui TUI (trust gate, transcript, pages, panels, streaming).
+- CLI: `version`, `doctor`, `session`, `tools`, `skills`, `sdk`, `prompt`.
+- SDK: `Harness`/`SessionHandle`, JSON-RPC 2.0 over stdio, generated schema and TypeScript
+  contract.
+- Docs site (Astro + Starlight) consuming `docs/`.
+
+### Stats
+
+- 20 workspace crates, 1001 tests, clippy/fmt/guards/schema/prompt-surface clean.

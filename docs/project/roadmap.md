@@ -1,0 +1,83 @@
+---
+title: Roadmap
+description: What is shipped, what is in progress, and what is planned.
+---
+
+# Roadmap
+
+OmniCode is built in waves. Each wave has specs with testable requirements, task cards and exit
+gates. The authoritative task tracker lives in the repository (`.tmp/plan/20-task-index.md`, local
+only); this page summarizes the public state.
+
+## Shipped (Wave 0 — core loop)
+
+- **Protocol, kernel, sessions** — hash-chained wire log, blob CAS, SQLite/FTS5 projection, replay,
+  fork, undo, export/import.
+- **Config** — layered TOML with managed tier and environment overrides.
+- **Agent loop** — retries, loop guards, message-shape invariants, durable tool identity,
+  settlement.
+- **Tools** — 41 builtin tools: read/write/edit/patch, glob, grep, bash, todo, goals, plan mode,
+  notebook, worktree, records, context, background tasks, cron, automations, subagents, swarm.
+- **TUI** — trust gate, transcript, markdown, tool cards, editor, footer, approval panel, question
+  dialog, slash pages, streaming motion.
+- **Sessions, skills, MCP, compaction, sandbox, shell policy, prompt context** — done and tested.
+- **Prompt cache discipline** — cache planning, stable tool schemas, prompt-surface snapshots
+  (30 cases).
+- **Subagents** — 4 tasks complete (profiles, runner, batch/control, surfaces).
+- **Tasks, cron, automation** — 4 tasks complete (supervision, notifications, cron, automation).
+- **Memory** — 3 tasks complete (model/store/trust, retrieval/capture/consolidation/injection,
+  tools/`/memory`/config).
+- **Hooks** — 1 task complete (rules, matcher, runner, decisions, 20-event wiring).
+
+Current test suite: **1001 tests** across the workspace.
+
+## Wave 1 — runtime (in progress)
+
+| Status | Task |
+| --- | --- |
+| Done | Subagents (W1-01..04) |
+| Done | Tasks & cron & automation (W1-05..08) |
+| Done | Memory (W1-09..11) |
+| Done | Hooks (W1-12) |
+| Next | Plugins: manifest, validation, sources, contributions (W1-13) |
+| Planned | `/plugins` TUI and plugin command dispatch (W1-14) |
+| Planned | Durable inbox and delivery modes (W1-15) |
+| Planned | Execution coordinator, write-ahead claims, recovery, session log (W1-16) |
+
+## Wave 2 — platform (planned)
+
+- Compression thresholds and usage anchors; auxiliary model routes and credential pool.
+- Permission policy algebra and policy statements; managed/org policy delivery.
+- History snapshots, search depth, media, export/import/apply; budgets and usage accounting.
+- OAuth device flow and token store; provider conformance and reasoning replay.
+- MCP Streamable HTTP and legacy SSE transports, OAuth, elicitation.
+- Sandbox: landlock/seccomp/cgroups, macOS Seatbelt, Windows AppContainer; egress broker.
+- Desktop stack spike (Rune vs GPUI vs egui) and LSP support.
+
+## Wave 3 — surfaces (planned)
+
+- Daemon (axum over UDS/loopback), sessions/events/prompts over WS, multi-client.
+- Persistent PTY service and terminal attach.
+- Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
+- CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.
+
+## Wave 4 — distribution (planned)
+
+- Native Rust GPU desktop app (no Electron/Tauri).
+- Identities: OIDC + command, managed config delivery, gateway discovery.
+- ACP host, channels (Telegram, webhooks), remote control tunnel.
+- Inspector and visualizer, migration, telemetry, evals, plugin catalog, skills hub.
+
+## Wave 5 — advanced (planned)
+
+- Orchestration: teams, task board, swarm, arena, tower, workflow DAG.
+- CodeMode execution, tool namespaces and catalog search.
+- Computer-use and browser control; connectors (GitHub, Vercel).
+- Docs/i18n site, kanban board, remote terminal backends.
+
+## Deferred
+
+Paired machines, web push, TUI storybook.
+
+See the repository `specs/` directory for implemented requirements and `docs/` for the current
+documentation set.

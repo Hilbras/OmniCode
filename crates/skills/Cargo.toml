@@ -1,0 +1,19 @@
+[package]
+name = "omnicode-skills"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode skills — SKILL.md parser, roots, discovery, trust, catalog, activation, scan"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+serde_yaml_ng.workspace = true
+regex.workspace = true
+blake3.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

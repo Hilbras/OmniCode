@@ -1,0 +1,20 @@
+[package]
+name = "omnicode-hooks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode external hooks: config validation, matcher, process runner and decisions"
+
+[dependencies]
+omnicode-config.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+regex.workspace = true
+libc.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

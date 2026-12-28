@@ -1,0 +1,16 @@
+[build]
+# The project lives on /mnt/sda3 (low free space); build output goes to the roomy home disk.
+target-dir = "/home/gin/.cache/omnicode-target"
+
+[net]
+git-fetch-with-cli = true
+
+[env]
+CARGO_TERM_COLOR = "always"
+
+[alias]
+g = "check --workspace --all-targets"
+t = "nextest run --workspace"
+tp = "nextest run --workspace --profile ci"
+f = "fmt --all"
+fc = "clippy --workspace --all-targets -- -D warnings"

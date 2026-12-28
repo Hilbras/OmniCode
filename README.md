@@ -1,0 +1,136 @@
+<p align="center">
+  <img src="public/icon.svg" alt="OmniCode" width="112" height="112">
+</p>
+
+<h1 align="center">OmniCode</h1>
+
+<p align="center"><strong>The local-first, Rust-native coding agent runtime.</strong><br>
+Fast, secure, durable — one binary for terminal, SDK, and future desktop and web surfaces.</p>
+
+<p align="center">
+  <a href="https://github.com/Hilbras/OmniCode/actions"><img alt="CI" src="https://img.shields.io/badge/build-pending-lightgrey"></a>
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1001%20passing-brightgreen">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
+  <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
+</p>
+
+---
+
+OmniCode is an agentic coding runtime built from the ground up in Rust. Every trusted path — the
+event-sourced wire log, the agent loop, tool scheduling, policy, shell parsing, egress, storage and
+the terminal UI — is native Rust. Durable state is append-only and hash-chained, derived indexes are
+rebuildable, and every security decision is explicit.
+
+> **Status:** active development. Wave 0 is complete and Wave 1 (runtime services) is 12/16 done:
+> **1001 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
+> snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
+
+## Why OmniCode
+
+| | |
+|---|---|
+| **Rust-native core** | 20 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, SDK, TUI. No Node runtime in the hot path. |
+| **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Session fork, undo, export and import are first-class. |
+| **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap sandbox, rustls-only egress broker with SSRF and redirect checks. |
+| **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
+| **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), and a typed memory system with trust algebra. |
+| **Scriptable** | Rust SDK (`Harness` / `SessionHandle`), JSON-RPC 2.0 over stdio, generated JSON Schema + TypeScript contract, and prompt-surface snapshot gates. |
+
+## Quick start
+
+**Requirements:** Rust `1.100.1` (pinned by `rust-toolchain.toml`), Node `>= 26` only for the web/docs
+workspace. Linux is the primary target; the sandbox backend uses `bwrap`.
+
+```bash
+git clone https://github.com/Hilbras/OmniCode.git
+cd OmniCode
+cargo build -p omnicode
+
+# Check the environment and store
+cargo run -q -p omnicode -- doctor
+
+# Open the interactive TUI in the current directory
+cargo run -q -p omnicode --
+
+# Or run one headless prompt
+cargo run -q -p omnicode -- prompt "Explain this repository" --model anthropic/claude-sonnet-4-5
+```
+
+The default home is `~/.omnicode` (override with `--home` or `OMNICODE_HOME`). Configure a provider
+with `/provider` in the TUI, or add it to `~/.omnicode/config.toml` — see
+[Configuration](docs/reference/configuration.md).
+
+## What's inside
+
+```
+crates/protocol     wire contract: event records, ids, versions, JSON Schema
+crates/kernel       append-only wire log (BLAKE3 chain), blob CAS, SQLite/FTS5 index, replay
+crates/session      session lifecycle: create/open/fork/undo/export/import
+crates/config       layered TOML config (global → project → managed policy)
+crates/prompt       layered system prompt, AGENTS.md / SYSTEM.md / SOUL.md, reminders
+crates/tools        tool contract, registry, scheduler, truncation/spill, builtin tools
+crates/skills       SKILL.md parser, roots, discovery, trust, catalog, activation, scan
+crates/mcp          MCP client (stdio + in-process), config, policy, naming, grants, pool, OAuth store
+crates/egress       policy-checked HTTP/SSE client over rustls (no OpenSSL)
+crates/providers    4 wire adapters: OpenAI Chat/Responses, Anthropic, Google GenAI + 17 presets
+crates/sandbox      bubblewrap execution plans, availability probe, policy selection
+crates/shell-policy tree-sitter-bash parsing, dangerous-command guard, exec policy rules
+crates/agent        turn state machine: prompt → model → tool calls → settle
+crates/subagent     agent profiles, agent Markdown files, discovery, model pool, runner
+crates/tasks        background task supervision, durable records, notifications, WaitFor
+crates/cron         cron schedules, jitter, coalescing, durable jobs, automations
+crates/memory       memory model, scope isolation, trust algebra, retrieval, curated snapshot
+crates/hooks        external hook rules, matcher, process runner, decisions
+crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
+crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
+apps/cli            `omnicode` binary — TUI by default; session, tools, skills, sdk, prompt
+apps/web            Vue 3 web renderer scaffold
+apps/site           Astro 7 + Starlight docs/marketing site (consumes docs/)
+scripts/            guards (file size, legacy naming, layering) + prompt-surface gate
+specs/              testable requirements + generated SDK and prompt-surface contracts
+docs/               documentation source (rendered by apps/site)
+```
+
+## Explore the documentation
+
+- [Getting started](docs/guides/getting-started.md) — install, configure a provider, first session
+- [Quick start](docs/guides/quick-start.md) — the shortest path from clone to working chat
+- [Terminal UI](docs/guides/tui.md) — keys, panels, slash commands, approvals
+- [Tools](docs/guides/tools.md) — all builtin tools and how to extend them
+- [Subagents & swarm](docs/guides/subagents.md) — delegation, profiles, background work
+- [Tasks & cron](docs/guides/tasks-and-cron.md) — supervised processes, schedules, automations
+- [Memory](docs/guides/memory.md) — scopes, trust, retrieval, curated snapshot
+- [Hooks](docs/guides/hooks.md) — 20 external events, stdin JSON, decisions
+- [SDK](docs/guides/sdk.md) — embed OmniCode in Rust or drive it over JSON-RPC
+- [Architecture](docs/architecture/overview.md) — crate map, data flow, durability model
+- [Security model](docs/architecture/security.md) — permissions, sandbox, egress, secrets
+- [Configuration](docs/reference/configuration.md) — every config section
+- [Roadmap](docs/project/roadmap.md) — what is shipped and what comes next
+
+## Development
+
+```bash
+cargo check --workspace --all-targets
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+node scripts/guard-file-size.mjs
+node scripts/guard-legacy-naming.mjs
+node scripts/guard-layering.mjs
+node scripts/prompt_surface.mjs --check
+cargo run -q -p omnicode -- sdk schema --check
+
+# Docs site
+npm install
+npm run site:dev
+npm run site:build
+```
+
+Rules: small files (≤ ~400 lines, one responsibility), protocol types as the single source of truth,
+durable state through the kernel, typed errors (no panics on IO/corruption), security constants in
+one place and test-pinned. See [Contributing](docs/project/contributing.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Hilbras

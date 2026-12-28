@@ -1,0 +1,28 @@
+//! OmniCode MCP — client, config, policy, naming, grants, transports, in-process server.
+//!
+//! ```text
+//! ServerConfig::parse(json!("{\"command\":\"npx\",\"args\":[\"srv\"]}"))
+//! StdioTransport::start(cfg) -> McpClient::initialize() -> list_tools() / call_tool()
+//! ```
+
+pub mod client;
+pub mod command_policy;
+pub mod config;
+pub mod grants;
+pub mod naming;
+pub mod oauth;
+pub mod policy;
+pub mod pool;
+pub mod protocol;
+pub mod server;
+pub mod transport;
+
+pub use client::McpClient;
+pub use config::{ServerConfig, ServerConfigParse};
+pub use naming::tool_name;
+pub use pool::{Pool, ServerStatus};
+pub use protocol::{McpError, ToolDefinition, ToolResultContent};
+pub use transport::{InProcessTransport, StdioTransport, Transport};
+
+/// MCP crate result alias.
+pub type Result<T> = std::result::Result<T, McpError>;

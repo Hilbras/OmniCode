@@ -1,0 +1,206 @@
+---
+title: Configuration
+description: Every configuration section and field in config.toml.
+---
+
+# Configuration
+
+OmniCode reads TOML configuration from `~/.omnicode/config.toml` (or `<home>/config.toml`).
+Sections reject unknown fields (`deny_unknown_fields`). Environment variables override config
+values where noted.
+
+The config model supports layered merging — **managed > project > global** — for policy and
+deployment scenarios. The TUI and CLI load the home `config.toml`; managed policy tiers are applied
+by hosts using `omnicode_config::merge`.
+
+## `[model]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `provider` | `"anthropic"` | Default provider id |
+| `model` | `""` | Default model id (empty = provider default) |
+| `effort` | `"medium"` | Reasoning effort: `low`, `medium`, `high` |
+| `context_window` | `0` | Context window in tokens (0 = unknown) |
+
+## `[identity]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `name` | `"OmniCode"` | Product name in the prompt |
+| `slug` | derived from name | Slug used in paths/identifiers |
+
+Env: `OMNICODE_IDENTITY_NAME`, `OMNICODE_IDENTITY_SLUG`.
+
+## `[permissions]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `mode` | `auto` | `manual`, `auto`, `yolo` |
+| `default_plan_mode` | `false` | Start sessions in plan mode |
+| `hard_deny` | `["~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "**/.env", "**/.env.*"]` | Paths never allowed |
+| `dangerous_command_guard` | `true` | Tree-sitter-bash dangerous-command guard |
+| `exec_policy` | none | Path to the exec-policy JSON file (relative to the OmniCode home) |
+
+## `[sandbox]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Enforce the sandbox when available |
+| `net_allow` | `[]` | Network allowlist (empty = deny) |
+| `mode` | derived | `off`, `auto`, `required` |
+| `backend` | none | Backend pin (`bwrap`) |
+| `network_shared` | `false` (or true when `net_allow` non-empty) | Share host network |
+| `write_roots` | `[]` | Workspace write allowlist |
+
+Env: `OMNICODE_SANDBOX_MODE`, `OMNICODE_SANDBOX_BACKEND`, `OMNICODE_SANDBOX_NETWORK`,
+`OMNICODE_SANDBOX_WRITE_ROOTS`.
+
+## `[compaction]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `auto` | `true` | Auto-compact near the context window |
+| `model` | none | Optional summary model alias |
+| `keep_tokens` | `30000` | Recent-context token budget |
+| `tool_output_max_chars` | `4096` | Per-tool-output cap in recent context |
+| `clear_tool_results` | `true` | Clear stale tool results before a request |
+
+Env: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTION_KEEP_TOKENS`,
+`OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`.
+
+## `[loop_control]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `max_steps` | `16` | Maximum logical steps per turn |
+| `retry_max_retries` | `4` | Model-call retries |
+| `retry_base_delay_ms` | `500` | Base retry delay |
+| `retry_max_delay_ms` | `8000` | Max retry delay |
+| `retry_jitter` | `true` | Retry jitter |
+| `stall_guard` | `true` | Stall guard enabled |
+| `stall_cap` | `2` | Stall nudges per turn |
+| `repeat_breaker` | `true` | Repeat breaker enabled |
+| `repeat_reminder_cap` | `2` | Repeat streak reminder threshold |
+| `repeat_hard_cap` | `4` | Repeat streak hard stop |
+| `text_loop_breaker` | `true` | Text-loop detector enabled |
+| `text_loop_window` | `8` | N-gram window |
+| `text_loop_reminder_cap` | `1` | Text-loop reminder threshold |
+| `text_loop_hard_cap` | `2` | Text-loop hard stop |
+| `max_output_tokens` | `32000` | Per-turn output token cap |
+
+Env: `OMNICODE_MAX_STEPS`, `OMNICODE_RETRY_*`, `OMNICODE_STALL_*`, `OMNICODE_REPEAT_*`,
+`OMNICODE_TEXT_LOOP_*`, `OMNICODE_MAX_OUTPUT_TOKENS`.
+
+## `[providers.<id>]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `base_url` | preset | Endpoint base URL |
+| `auth` | `api_key` | `api_key`, `bearer`, `custom_header`, `none` |
+| `header` | none | Header name for `custom_header` |
+| `api_key_env` | preset | Environment variable for the key |
+| `models` | `[]` | Known model ids |
+| `wire` | inferred | `openai-chat`, `openai-responses`, `anthropic`, `google-genai` |
+| `allow_private_network` | `false` | Allow loopback/private targets and plain HTTP |
+| `source_url` | none | Registry URL imported from |
+
+## `[agents]`
+
+| Field | Meaning |
+| --- | --- |
+| `extra_agent_dirs` | Extra directories scanned for agent Markdown files |
+
+Env: `OMNICODE_EXTRA_AGENT_DIRS`.
+
+## `[secondary_model]`
+
+| Field | Meaning |
+| --- | --- |
+| `default_model` | Default alias for secondary-model routing |
+| `models.<alias>` | `{ provider, model, effort? }` entries |
+
+## `[subagent]`
+
+| Field | Default |
+| --- | --- |
+| `timeout_ms` | `7200000` |
+| `max_concurrent_children` | `10` |
+| `max_spawn_depth` | `1` |
+| `orchestrator_enabled` | `true` |
+| `auto_resume` | `false` |
+
+Env: `OMNICODE_SUBAGENT_TIMEOUT_MS`, `OMNICODE_SUBAGENT_MAX_CONCURRENT_CHILDREN`,
+`OMNICODE_SUBAGENT_MAX_SPAWN_DEPTH`, `OMNICODE_SUBAGENT_ORCHESTRATOR_ENABLED`,
+`OMNICODE_SUBAGENT_AUTO_RESUME`.
+
+## `[swarm]`
+
+| Field | Default |
+| --- | --- |
+| `timeout_ms` | `7200000` |
+| `max_concurrency` | none |
+
+Env: `OMNICODE_SWARM_TIMEOUT_MS`, `OMNICODE_AGENT_SWARM_MAX_CONCURRENCY`.
+
+## `[background]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `max_running_tasks` | none | Concurrent background task cap |
+| `keep_alive_on_exit` | `false` | Keep background tasks alive on exit |
+| `bash_auto_background_on_timeout` | `true` | Move timed-out Bash to background |
+| `bash_task_timeout_s` | `600` | Background Bash timeout (0 = none) |
+| `print_background_mode` | `exit` | Print mode: `exit`, `drain`, `steer` |
+| `print_wait_ceiling_s` | `2147483` | Print mode wait ceiling |
+| `print_max_turns` | `100000` | Print mode max triggered turns |
+
+Env: `OMNICODE_BACKGROUND_*`.
+
+## `[cron]`
+
+| Field | Default |
+| --- | --- |
+| `disabled` | `false` |
+| `timeout_s` | `600` |
+| `grace_minutes` | none |
+| `catch_up_missed` | `true` |
+| `no_jitter` | `false` |
+| `no_stale` | `false` |
+| `timezone` | none (system local) |
+
+Env: `OMNICODE_DISABLE_CRON`, `OMNICODE_CRON_TIMEOUT`, `OMNICODE_CRON_GRACE_MINUTES`,
+`OMNICODE_CRON_CATCH_UP_MISSED`, `OMNICODE_CRON_NO_JITTER`, `OMNICODE_CRON_NO_STALE`,
+`OMNICODE_CRON_TIMEZONE`.
+
+## `[automation]`
+
+| Field | Default |
+| --- | --- |
+| `enabled` | `true` |
+| `timezone` | none |
+| `max_parallel_jobs` | `4` |
+
+Env: `OMNICODE_AUTOMATIONS_ENABLED`, `OMNICODE_CRON_MAX_PARALLEL_JOBS`.
+
+## `[memory]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | Memory enabled (also requires `[experimental] memory`) |
+| `dir` | `<home>/memory` | Store directory (`~/` expands to HOME) |
+| `max_content_chars` (alias `maxContentChars`) | `4000` | Content cap (1..=100000) |
+
+Env: `OMNICODE_MEMORY_ENABLED`, `OMNICODE_MEMORY_DIR`, `OMNICODE_MEMORY_MAX_CONTENT_CHARS`.
+
+## `[experimental]`
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `memory` | `true` | Memory feature gate |
+
+Env: `OMNICODE_EXPERIMENTAL_MEMORY`.
+
+## `[[hooks]]`
+
+Array of hook rules, each with exactly six fields: `event`, `matcher`, `command`, `timeout`, `cwd`,
+`env`. See [Hooks](../guides/hooks.md) for events and semantics.

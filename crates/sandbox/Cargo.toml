@@ -1,0 +1,14 @@
+[package]
+name = "omnicode-sandbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode sandbox — bubblewrap execution plans, availability probe, policy selection"
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

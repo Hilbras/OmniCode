@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "methods": [
+    "capabilities",
+    "session.create",
+    "session.list",
+    "session.get",
+    "session.rename",
+    "session.fork",
+    "session.export",
+    "session.import",
+    "session.undo",
+    "session.delete",
+    "session.event",
+    "events.after",
+    "session.set_model",
+    "session.set_permission",
+    "session.compact",
+    "session.prompt",
+    "session.steer",
+    "session.cancel",
+    "approval.respond",
+    "tools.list",
+    "skills.list",
+    "skill.activate"
+  ],
+  "title": "omnicode-sdk",
+  "types": {
+    "ApprovalRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "A pending approval request for a tool call.",
+      "properties": {
+        "action": {
+          "description": "Human-readable description of what will happen.",
+          "type": "string"
+        },
+        "args": true,
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_call_id": {
+          "type": "string"
+        },
+        "tool_name": {
+          "type": "string"
+        },
+        "turn_id": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tool_call_id",
+        "tool_name",
+        "action",
+        "args"
+      ],
+      "title": "ApprovalRequest",
+      "type": "object"
+    },
+    "ApprovalResponse": {
+      "$defs": {
+        "ApprovalDecision": {
+          "description": "What the user decided.",
+          "enum": [
+            "allow",
+            "allow_session",
+            "deny"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Decision plus optional reason.",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "title": "ApprovalResponse",
+      "type": "object"
+    },
+    "Capabilities": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Capabilities advertised by an OmniCode host.",
+      "properties": {
+        "approvals": {
+          "type": "boolean"
+        },
+        "features": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mcp": {
+          "type": "boolean"
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "sessions": {
+          "type": "boolean"
+        },
+        "skills": {
+          "type": "boolean"
+        },
+        "streaming": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "features",
+        "sessions",
+        "streaming",
+        "approvals",
+        "tools",
+        "skills",
+        "mcp"
+      ],
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "SdkError": {
+      "$defs": {
+        "ErrorCategory": {
+          "description": "Coarse error category.",
+          "enum": [
+            "config",
+            "runtime",
+            "internal"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "One typed error for every SDK surface (local or over a channel).",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/ErrorCategory"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "session_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stderr_tail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turn_id": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "category",
+        "message"
+      ],
+      "title": "SdkError",
+      "type": "object"
+    },
+    "SdkEvent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "One SDK event: kind + monotonic cursor (`seq`) + payload, derived from a wire record.",
+      "properties": {
+        "agent_id": {
+          "type": "string"
+        },
+        "hash": {
+          "default": "",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "payload": true,
+        "seq": {
+          "description": "Per-agent cursor (wire `seq`).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "ts": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seq",
+        "kind",
+        "ts",
+        "session_id",
+        "agent_id",
+        "payload"
+      ],
+      "title": "SdkEvent",
+      "type": "object"
+    }
+  },
+  "version": "0.1.0"
+}
