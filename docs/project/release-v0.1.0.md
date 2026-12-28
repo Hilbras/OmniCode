@@ -41,7 +41,8 @@ cargo build --release -p omnicode
 ./target/release/omnicode --help
 ```
 
-Release archives are attached to the GitHub release (`omnicode-<target>.tar.gz` with a `.sha256`).
+Release archives are attached to the GitHub release for Linux (`x86_64-unknown-linux-gnu` and
+`aarch64-unknown-linux-gnu`): `omnicode-<target>.tar.gz` with a `.sha256` checksum.
 
 ## Documentation
 
