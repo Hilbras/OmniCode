@@ -169,15 +169,22 @@ impl SessionStore {
                 "steer_delivered",
                 json!({ "text": text, "inbox_item_id": item.item_id }),
             ),
-            InboxKind::Synthetic => (
-                "prompt_submitted",
-                json!({
-                    "text": text,
-                    "synthetic": true,
-                    "source": "inbox",
-                    "inbox_item_id": item.item_id,
-                }),
-            ),
+            InboxKind::Synthetic => {
+                let source = item
+                    .payload
+                    .get("source")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("inbox");
+                (
+                    "prompt_submitted",
+                    json!({
+                        "text": text,
+                        "synthetic": true,
+                        "source": source,
+                        "inbox_item_id": item.item_id,
+                    }),
+                )
+            }
             _ => (
                 "prompt_submitted",
                 json!({ "text": text, "inbox_item_id": item.item_id }),

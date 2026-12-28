@@ -43,11 +43,15 @@ and optional `web_search` / `fetch_url` host ports.
 | `set_swarm_mode`, `swarm_mode_trigger`, `auto_exit_swarm_mode` | Swarm mode |
 | `goal`, `create_goal`, `pause_goal`, `resume_goal`, `block_goal`, `cancel_goal`, `set_goal_budget`, `clear_goal` | Goals |
 | `events_after` cursor replay | Resume a stream after a sequence number |
+| `log_after(after, follow)` | Durable session log replay with one sync marker at the watermark and live follow |
+| `inbox_admit`, `inbox_pending`, `deliver_inbox` | Durable inbox admission, pending view and instruction-synced delivery |
+| `wake`, `interrupt`, `is_executing`, `active_claim` | Execution doorbell, local interrupt, active state and write-ahead claim |
 
 ### Harness
 
 `create_session`, `create_session_in`, `get_session`, `list_sessions`, `fork_session`,
-`export_session`, `import_session`, `delete_session`, `tools_catalog`, `skills_catalog`.
+`export_session`, `import_session`, `delete_session`, `tools_catalog`, `skills_catalog`,
+`recover_claimed` (bounded startup recovery for active execution claims).
 
 ### Memory control
 
@@ -57,7 +61,9 @@ and optional `web_search` / `fetch_url` host ports.
 
 ### Runtime helpers
 
-`runtime::run_prompt` runs a turn with explicit interactions; `runtime::history_from_events`
+`execution::ExecutionCoordinator` (process-local per-session join/wake/interrupt) and
+`recovery::RecoveryReport` (crash recovery outcome) live alongside
+`runtime::run_prompt`, which runs a turn with explicit interactions; `runtime::history_from_events`
 rebuilds the model history; `prompt_runtime` builds system prompts; `compaction_runtime` wires
 auto-compaction and request projection; `hooks_runtime` and `hooks_runtime_turn` fire lifecycle
 hooks; `task_runtime`, `cron_runtime`, `subagent_runtime`, `memory_runtime`, `swarm_runtime`

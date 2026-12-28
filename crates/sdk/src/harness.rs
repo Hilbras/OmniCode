@@ -100,7 +100,7 @@ impl HarnessOptions {
 
 /// A live OmniCode host: sessions, tools catalog, skills catalog.
 pub struct Harness {
-    store: Arc<Mutex<SessionStore>>,
+    pub(crate) store: Arc<Mutex<SessionStore>>,
     options: HarnessOptions,
 }
 

@@ -1,8 +1,8 @@
 # 0050 — Durable inbox, execution claims & crash recovery
 
-Status: **0050a implemented 2026-12-29** — durable inbox and delivery modes
-complete. **0050b planned** — execution coordinator, write-ahead claims,
-recovery and the session log surface.
+Status: **0050a–0050b implemented 2026-12-29** — durable inbox/delivery modes,
+execution coordinator, write-ahead claims, startup recovery and the session
+log surface complete.
 
 Behavior reference: opencode session inbox/exchange contract (rewritten, not
 ported).
@@ -81,17 +81,89 @@ ported).
   `crates/agent/tests/steer_reset.rs` (step allowance reset),
   `crates/protocol/tests/protocol.rs` (inbox kind table).
 
-### 0050b — Execution coordinator, claims, recovery & session log (planned)
+### 0050b — Execution coordinator, claims, recovery & session log
 
-- Coordinator keyed by session id; explicit resume joins active execution;
-  repeated wakes coalesce into one follow-up drain; different sessions run
-  concurrently; interrupt stops local execution without deleting pending input;
-  `active()` is process-local only; doorbell/ring/poke coalescing.
-- Write-ahead execution claim committed at busy-period start; released on
-  success/failure/user interrupt; preserved on unclean death; startup resumes
-  claimed sessions with a bounded recovery continuation; orphan tool calls
-  reconciled at drain start; subagent recovery owned by its job. No
-  exactly-once promise.
-- Session durable log `events_after(seq, follow)`: verifies session, replays
-  after an exclusive aggregate sequence, subscribes before replay, emits one
-  sync marker at the watermark; live-only deltas excluded from replay.
+- R9. Protocol events: `execution_claimed` and `execution_released` are
+  canonical `EventKind` variants in `KIND_NAMES` (`crates/protocol/src/event.rs`).
+- R10. Session claims (`crates/session/src/claims.rs`): folded from the main
+  agent log as the latest `execution_claimed` not superseded by another claim
+  or closed by a matching `execution_released`.
+  - `SessionStore::claim_execution(session, claim_id)` appends
+    `execution_claimed {claim_id}` (attempt 0).
+  - `release_execution(session, claim_id, outcome)` appends
+    `execution_released {claim_id, outcome}` only when `claim_id` matches the
+    active claim; otherwise returns `None`. Outcomes are pinned:
+    `success`, `failure`, `interrupted`, `recovered`, `recovery_exhausted`.
+  - `claim_recovery(session, replacement_id)` supersedes the active claim with
+    `execution_claimed {claim_id, attempt: old+1, recovery_of: old}` up to
+    `MAX_RECOVERY_ATTEMPTS = 3`; beyond the bound it releases the claim as
+    `recovery_exhausted` (`RecoveryClaimOutcome::Exhausted`). With no active
+    claim it returns `NoClaim`.
+  - Claim ids match `[A-Za-z0-9._-]{1,128}` and are not `.`/`..`; missing
+    sessions fail with `SessionNotFound`. Fork and import drop claim events so
+    they never inherit an active claim. Child-agent logs are ignored here: a
+    subagent job owns its child's recovery.
+- R11. Execution coordinator (`crates/sdk/src/execution.rs`), process-local and
+  keyed only by session id:
+  - `begin(session)` joins any active execution for that session (condvar wait)
+    and returns a lease with a fresh `CancelToken` and a `follow_up` flag
+    consumed from the coalesced doorbell bit.
+  - `wake(session)` returns `Woke` when idle with no pending wake, otherwise
+    `Coalesced`; repeated wakes collapse into one pending bit that schedules
+    one follow-up busy period (never concurrent execution for one session).
+  - Different sessions hold leases concurrently.
+  - `interrupt(session)` cancels the active lease token without deleting
+    pending inbox input; returns false when nothing is active.
+  - `active()`/`is_active()` are process-local snapshots only.
+  - `ClaimGuard::{begin, adopt}` appends `execution_claimed` and releases on
+    explicit outcome or drop (failure); forgetting/crashing preserves the
+    claim. `SessionHandle::{wake,is_executing,interrupt,active_claim}` expose
+    the same surface.
+- R12. Prompt wiring (`crates/sdk/src/session.rs`, `runtime.rs`,
+  `runtime_turn.rs`): `SessionHandle::prompt` acquires the coordinator lease
+  (join semantics) and passes the lease token to provider turns; `cancel()`
+  interrupts the coordinator token and the active cancel handle.
+  `run_prompt` commits a write-ahead claim before orphan reconciliation and
+  `prompt_submitted`, then `execute_prompt_turn` releases it with `success`
+  (`Completed`), `interrupted` (`Cancelled`) or `failure` (other outcomes and
+  error/drop paths). The record-only path (no provider configured) holds the
+  lease without adding claim events.
+- R13. Startup recovery (`crates/sdk/src/recovery.rs`,
+  `Harness::recover_claimed`): scans sessions for active claims; bounded
+  `claim_recovery` (attempts 1..3, `Exhausted` report after 3); reconciles
+  orphan tool calls at drain start (`tool_result` with `orphan: true` and
+  preserved `assistant_message_id`); admits a durable synthetic continuation
+  item (`source: "recovery"`, `hidden` turn prompt) and delivers it at the
+  idle boundary; runs the continuation turn when a provider is configured
+  (releasing success/failure/interrupted through the adopted claim guard) or
+  releases `recovered` when only recording the continuation. Recovery is
+  explicitly **not** exactly-once: provider requests and ambiguous tool effects
+  may repeat; orphan calls are never replayed.
+- R14. Instruction-delta admission with inbox delivery
+  (`crates/sdk/src/inbox_delivery.rs`): before a boundary delivery that selects
+  visible items, `instruction_delta::sync_before_delivery` commits one
+  `instructions_updated` baseline/delta; wire order is
+  `instructions_updated? -> visible message -> inbox_delivered`.
+  `SessionHandle::inbox_deliver` uses this path; `deliver_inbox` returns the
+  instruction event plus the delivery.
+- R15. Session durable log (`crates/session/src/log.rs`,
+  `crates/sdk/src/session_log.rs`): `SessionStore::events_after(session, after)`
+  verifies the session (`SessionNotFound` otherwise) and returns main-session
+  records with `seq > after`, excluding live-only kinds (`assistant_delta`,
+  `tool_output`, `tool_call_delta`, `turn_step`, `child_event`).
+  `SessionHandle::log_after(after, follow)`: when `follow` is true the log
+  subscriber is registered before replay is read; the snapshot returns durable
+  replay plus exactly one `log_sync` marker at the captured watermark
+  `{after, watermark, replay_count, following}`; live forwarding delivers
+  durable events with `seq > watermark` and live-only events (`seq = 0`)
+  without duplicating events already carried by replay; dropping the follower
+  unsubscribes. There is no finite history endpoint; callers page with `after`.
+- Tests: `crates/session/tests/claims_log.rs` (release matrix, bounded
+  recovery claims, fork/import isolation, child-agent ownership, exclusive
+  log cursor/live-only filter), `crates/sdk/tests/execution.rs` (wake
+  coalescing, concurrent sessions/join, interrupt keeps pending input, claim
+  release on success/failure/interrupt, orphan fail via recovery),
+  `crates/sdk/tests/recovery.rs` (crash simulation reopen, continuation
+  ordering, provider resume, exhausted bound), `crates/sdk/tests/session_log.rs`
+  (follow sync marker/order/dedupe/unsubscribe), `crates/sdk/tests/inbox.rs`
+  (instruction delta before visible delivery).

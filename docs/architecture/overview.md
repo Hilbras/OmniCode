@@ -92,6 +92,13 @@ truth. The SQLite index is derived and can be dropped and rebuilt.
 ## Durability model
 
 - Kernel `wire.jsonl` is the truth; `session.json` is a cache; SQLite is a projection.
+- Execution claims (`execution_claimed`/`execution_released`) are folded from the
+  main log: a crash leaves a claim active for bounded startup recovery
+  (`Harness::recover_claimed`) that fails orphan tool calls and delivers a
+  durable continuation.
+- `SessionHandle::log_after(after, follow)` subscribes before replay and emits
+  one `log_sync` marker at the captured watermark; live-only deltas never
+  replay.
 - Large outputs go to the content-addressed blob store under `blobs/`.
 - Service stores (memory, cron, tasks, review queue) are atomic JSON files with version fields.
 - Corruption is handled with typed errors; replay repairs to the valid prefix.

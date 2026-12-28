@@ -29,6 +29,7 @@ description: Release history and notable changes.
 - **Hooks** — 20 lifecycle events, config rules, runner, decisions, `hook_decision` events.
 - **Plugins** — declarative manifests, atomic local install/upgrade/uninstall, skills/agents/MCP/hooks/commands/instructions contributions, `/plugins` manager and plugin slash commands.
 - **Durable inbox** — `inbox_enqueued`/`inbox_delivered` events, rebuildable SQLite projection, idempotent admission with typed conflicts, steer/queue/control delivery boundaries, durable steer mapping and step-allowance reset.
+- **Execution coordinator & recovery** — process-local per-session coordinator (join, wake coalescing, interrupt), write-ahead `execution_claimed`/`execution_released` claims, bounded startup recovery with orphan tool-call reconciliation and durable continuation, and session log follow with one `log_sync` marker at the watermark.
 
 ### Interfaces
 
@@ -40,4 +41,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1025 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1040 tests, clippy/fmt/guards/schema/prompt-surface clean.

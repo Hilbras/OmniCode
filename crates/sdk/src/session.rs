@@ -15,6 +15,8 @@ use omnicode_session::{MAIN_AGENT, SessionStore};
 
 /// Subscriber callback for live events.
 type EventCallback = Arc<dyn Fn(SdkEvent) + Send + Sync>;
+/// Follow-log subscriber entry (id + callback).
+type LogSubscribers = Arc<Mutex<Vec<(u64, EventCallback)>>>;
 
 /// Result of one prompt turn (events recorded for the turn).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -33,6 +35,8 @@ pub struct SessionHandle {
     meta: Arc<Mutex<SessionMeta>>,
     pub(crate) options: HarnessOptions,
     subscribers: Arc<Mutex<Vec<EventCallback>>>,
+    pub(crate) log_subscribers: LogSubscribers,
+    pub(crate) next_log_id: Arc<std::sync::atomic::AtomicU64>,
     approval_handler: Arc<Mutex<Option<ApprovalHandler>>>,
     question_handler: Arc<Mutex<Option<QuestionHandler>>>,
     model_override: Arc<Mutex<Option<String>>>,
@@ -60,6 +64,8 @@ impl SessionHandle {
             meta: Arc::new(Mutex::new(meta)),
             options,
             subscribers: Arc::new(Mutex::new(Vec::new())),
+            log_subscribers: Arc::new(Mutex::new(Vec::new())),
+            next_log_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
             approval_handler: Arc::new(Mutex::new(None)),
             question_handler: Arc::new(Mutex::new(None)),
             model_override: Arc::new(Mutex::new(None)),
@@ -118,6 +124,14 @@ impl SessionHandle {
             .map(|s| s.clone())
             .unwrap_or_default();
         for cb in subs {
+            cb(event.clone());
+        }
+        let log_subs = self
+            .log_subscribers
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default();
+        for (_, cb) in log_subs {
             cb(event.clone());
         }
     }
@@ -231,6 +245,8 @@ impl SessionHandle {
     /// event. Otherwise it keeps the record-only behavior used by pure event-log
     /// tests.
     pub fn prompt(&self, text: &str) -> SdkResult<Turn> {
+        let id = self.id();
+        let lease = crate::execution::global().begin(&id);
         let mut config = omnicode_config::read_file(&self.options.home.join("config.toml"))
             .map_err(|e| SdkError::config(e.to_string()))?
             .unwrap_or_default();
@@ -266,6 +282,7 @@ impl SessionHandle {
                 self.model_override().as_deref(),
                 interactions,
                 plan_mode,
+                lease.token(),
             );
         }
         crate::cron_runtime::tick_all(self, &config, &self.options.cwd);
@@ -298,6 +315,7 @@ impl SessionHandle {
     /// Cancel the active turn: signals the running agent loop (if any) and
     /// records the request on the wire log.
     pub fn cancel(&self) -> SdkResult<SdkEvent> {
+        crate::execution::global().interrupt(&self.id());
         if let Ok(slot) = self.active_cancel.lock()
             && let Some(token) = slot.as_ref()
         {

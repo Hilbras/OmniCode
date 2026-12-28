@@ -36,6 +36,7 @@ Every turn records durable events on `sessions/<id>/agents/<agent>/wire.jsonl`:
 - `session_created`, `session_renamed`, `session_forked`, `session_undone`
 - `prompt_submitted`, `prompt_steered`, `steer_delivered`
 - `inbox_enqueued`, `inbox_delivered`
+- `execution_claimed`, `execution_released`
 - `assistant_message`, `tool_call`, `tool_result`, `approval_requested`, `approval_decided`
 - `reminder_injected`, `retry_scheduled`, `todo_updated`, `goal_set`, `goal_updated`
 - `compaction_started`, `compaction_applied`, `compaction_completed`, `compaction_cancelled`
@@ -87,3 +88,47 @@ Input can be admitted to a durable per-session inbox before execution:
 `session export` produces a JSON document containing metadata and the event records. `session import`
 restores it into the store. Fork copies the session up to an optional sequence number and records
 `session_forked` on the new session.
+
+## Execution coordinator, claims & recovery
+
+Execution is coordinated per session in-process (keyed only by session id):
+
+- **Join and concurrency** — starting a prompt acquires a coordinator lease; a
+  second prompt for the same session joins (waits for) the active execution,
+  while different sessions run concurrently. `session.wake()` is the doorbell:
+  repeated wakes while one is pending coalesce into a single follow-up busy
+  period (`Woke` / `Coalesced`). `active()` is only a process-local snapshot.
+- **Interrupt** — `session.cancel()` / `session.interrupt()` cancels the active
+  local execution token; pending inbox items are left intact.
+- **Write-ahead claims** — a provider-backed turn commits `execution_claimed`
+  before orphan reconciliation and `prompt_submitted`, and releases
+  `execution_released {claim_id, outcome}` on `success`, `failure` or
+  `interrupted`. A crash leaves the claim active in the wire log.
+- **Startup recovery** — `harness.recover_claimed()` scans sessions for active
+  claims, claims a bounded recovery attempt (`attempt = 1..3`; beyond the bound
+  the claim is released as `recovery_exhausted`), fails orphan tool calls
+  (`tool_result` with `orphan: true`), commits instruction deltas, delivers a
+  durable synthetic continuation (`source: "recovery"`) through the inbox, and
+  resumes the turn when a provider is configured. Recovery is not exactly-once:
+  provider requests and ambiguous tool effects may repeat; orphan calls are
+  never replayed. Subagent jobs own their child agents' recovery.
+
+## Session log follow
+
+`session.log_after(after, follow)` is the durable session log surface:
+
+- `SessionStore::events_after(session, after)` verifies the session and returns
+  durable events with `seq > after`, excluding live-only delta kinds.
+- With `follow: true`, the subscriber is registered before replay is read, the
+  snapshot contains the durable replay followed by one `log_sync` marker at the
+  captured watermark (`{after, watermark, replay_count, following}`), and live
+  forwarding delivers later durable events plus live-only deltas (`seq = 0`).
+  Events already in replay are never duplicated. There is no finite history
+  endpoint; page with `after`.
+
+## Instruction deltas before delivery
+
+Visible inbox delivery first commits instruction value deltas
+(`instructions_updated`) and then writes the visible message before its
+`inbox_delivered` marker: `instructions_updated? -> prompt_submitted|steer_delivered
+-> inbox_delivered`.

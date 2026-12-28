@@ -19,16 +19,20 @@ use omnicode_kernel::{
 };
 use omnicode_protocol::{AgentId, EventRecord, SessionId, SessionMeta};
 
+pub mod claims;
 pub mod inbox;
 mod inbox_types;
+pub mod log;
 mod meta;
 mod meta_ops;
 mod meta_sanitize;
 mod named;
+pub use claims::{ExecutionClaim, MAX_RECOVERY_ATTEMPTS, RecoveryClaimOutcome, new_claim_id};
 pub use inbox::new_inbox_item_id;
 pub use inbox::{
     DeliveryBoundary, InboxAdmission, InboxDelivery, InboxDraft, InboxItem, InboxStatus,
 };
+pub use log::{LIVE_ONLY_KINDS, is_live_only};
 use meta::{MAX_TITLE_CHARS, read_meta, uuid_v7_like, write_meta};
 
 /// Default primary agent id.
@@ -243,6 +247,7 @@ impl SessionStore {
         let cut: Vec<EventRecord> = records
             .into_iter()
             .filter(|r| at_seq.map(|m| r.seq <= m).unwrap_or(true))
+            .filter(|r| !matches!(r.kind.as_str(), "execution_claimed" | "execution_released"))
             .collect();
         let log = WireLog::new(self.wire_path(&id, &AgentId::parse(MAIN_AGENT)?));
         for r in &cut {
@@ -338,6 +343,12 @@ impl SessionStore {
         let log = WireLog::new(self.wire_path(&id, &AgentId::parse(MAIN_AGENT)?));
         for val in records_val {
             let rec: EventRecord = serde_json::from_value(val.clone())?;
+            if matches!(
+                rec.kind.as_str(),
+                "execution_claimed" | "execution_released"
+            ) {
+                continue;
+            }
             let copy = EventRecord::new(id.as_str(), MAIN_AGENT, rec.kind, rec.ts, rec.payload);
             let appended = log.append(copy)?;
             self.index.insert_event(&appended)?;

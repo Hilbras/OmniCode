@@ -58,6 +58,8 @@ pub enum EventKind {
     HookDecision,
     InboxEnqueued,
     InboxDelivered,
+    ExecutionClaimed,
+    ExecutionReleased,
 }
 
 /// Canonical name table (stable wire strings; do not rename).
@@ -107,6 +109,8 @@ pub const KIND_NAMES: &[&str] = &[
     "hook_decision",
     "inbox_enqueued",
     "inbox_delivered",
+    "execution_claimed",
+    "execution_released",
 ];
 
 impl EventKind {
@@ -158,6 +162,8 @@ impl EventKind {
             EventKind::HookDecision => "hook_decision",
             EventKind::InboxEnqueued => "inbox_enqueued",
             EventKind::InboxDelivered => "inbox_delivered",
+            EventKind::ExecutionClaimed => "execution_claimed",
+            EventKind::ExecutionReleased => "execution_released",
         }
     }
 
@@ -211,6 +217,8 @@ impl EventKind {
                 EventKind::HookDecision,
                 EventKind::InboxEnqueued,
                 EventKind::InboxDelivered,
+                EventKind::ExecutionClaimed,
+                EventKind::ExecutionReleased,
             ])
             .find_map(|(name, kind)| (*name == value).then_some(kind))
     }

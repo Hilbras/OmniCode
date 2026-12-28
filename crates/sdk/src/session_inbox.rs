@@ -65,7 +65,13 @@ impl SessionHandle {
     }
 
     /// Deliver eligible items at `boundary`, emitting visible + marker events.
+    /// Visible deliveries first commit instruction value deltas (W0-04).
     pub fn inbox_deliver(&self, boundary: DeliveryBoundary) -> SdkResult<InboxDelivery> {
+        crate::inbox_delivery::deliver_at(self, boundary).map(|outcome| outcome.delivery)
+    }
+
+    /// Raw delivery without the instruction-delta prelude.
+    pub(crate) fn inbox_deliver_raw(&self, boundary: DeliveryBoundary) -> SdkResult<InboxDelivery> {
         let id = self.id();
         let delivery =
             self.with_store(|store| store.inbox_deliver(&id, boundary).map_err(SdkError::from))?;
