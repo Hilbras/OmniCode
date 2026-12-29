@@ -11,7 +11,7 @@ use omnicode_providers::Message;
 
 use crate::compaction::{CompactOptions, compact_session_with};
 use crate::compaction_clear::ToolResultClearer;
-use crate::compaction_env::{build_recovery_sections, journal_path, model_window_for_alias};
+use crate::compaction_env::{build_recovery_sections, journal_path};
 use crate::compaction_files::{RecentlyTouchedFile, RecentlyTouchedFilesTracker};
 use crate::compaction_micro::{MicrocompactionOptions, microcompact_context};
 use crate::events::SdkEvent;
@@ -88,14 +88,16 @@ pub fn request_projector(
     }))
 }
 
-/// The model window for compaction decisions: config `[model].context_window`
-/// when set, else the cached models.dev limit for the active alias.
+/// The model window for compaction decisions: explicit config override >
+/// context-length cache (explicit entry > provider-confirmed > static table).
 pub fn window_tokens(config: &Config, home: &Path, model_alias: &str) -> u64 {
-    if config.model.context_window > 0 {
-        return config.model.context_window;
-    }
-    let limits = model_window_for_alias(home, model_alias);
-    limits.unwrap_or(0)
+    crate::context_lengths::resolve_for_alias_with_override(
+        home,
+        model_alias,
+        config.model.context_window,
+    )
+    .map(|resolved| resolved.tokens)
+    .unwrap_or(0)
 }
 
 /// Whether auto-compaction is enabled (config `[compaction].auto`, default
@@ -155,6 +157,15 @@ pub fn auto_compaction_due_for(
     true
 }
 
+/// Last durable model-error note message from a turn result.
+pub(crate) fn turn_error_message(result: &omnicode_agent::TurnResult) -> Option<&str> {
+    result.events.iter().rev().find_map(|event| {
+        (event.kind == "note")
+            .then(|| event.payload.get("error").and_then(|v| v.as_str()))
+            .flatten()
+    })
+}
+
 /// Record durable turn-end compaction state: provider-overflow failure
 /// cooldown and the persisted usage anchor.
 pub fn record_turn_compaction_state(
@@ -164,11 +175,7 @@ pub fn record_turn_compaction_state(
 ) -> Vec<SdkEvent> {
     let mut events = Vec::new();
     if result.outcome == omnicode_agent::TurnOutcome::Failed
-        && let Some(error) = result.events.iter().rev().find_map(|event| {
-            (event.kind == "note")
-                .then(|| event.payload.get("error").and_then(|v| v.as_str()))
-                .flatten()
-        })
+        && let Some(error) = turn_error_message(result)
         && crate::compaction_thresholds::is_context_overflow_error(error)
         && let Ok(Some(event)) = crate::compaction_thresholds::record_overflow_cooldown(
             handle,
@@ -219,6 +226,17 @@ pub fn maybe_auto_compact_for(
     ) {
         return Vec::new();
     }
+    compact_and_collect(handle, config, cwd, window_tokens, "auto")
+}
+
+fn compact_and_collect(
+    handle: &SessionHandle,
+    config: &Config,
+    cwd: &Path,
+    window_tokens: u64,
+    source: &'static str,
+) -> Vec<SdkEvent> {
+    let events = handle.events().unwrap_or_default();
     let before_seq = events.last().map(|e| e.seq).unwrap_or(0);
     let touched = touched_files_from_events(&events);
     let subagents = crate::compaction_env::subagent_snapshot_from_events(&events);
@@ -228,8 +246,10 @@ pub fn maybe_auto_compact_for(
         window_tokens,
         extra_footer_sections,
         journal_path: Some(journal_path(handle)),
-        source: "auto",
+        source,
         overhead_tokens: crate::compaction_env::request_overhead(handle, cwd, false),
+        aggressive: false,
+        keep_recent_exchanges: None,
     };
     if compact_session_with(handle, config, options).is_err() {
         return Vec::new();

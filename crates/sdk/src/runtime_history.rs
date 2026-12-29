@@ -178,9 +178,36 @@ pub fn history_from_events(events: &[SdkEvent]) -> Vec<Message> {
                     // bounded real user messages, append the summary message,
                     // the recent-context slice and the continuation note.
                     let input = compaction_shape_input(&event.payload);
-                    history =
-                        crate::compaction_handoff::build_context_compaction_shape(&history, &input)
+                    let partial = event
+                        .payload
+                        .get("partial")
+                        .and_then(|value| value.as_bool())
+                        == Some(true);
+                    let head = if partial {
+                        let count = event
+                            .payload
+                            .get("compacted_count")
+                            .and_then(|value| value.as_u64())
+                            .unwrap_or(history.len() as u64)
+                            as usize;
+                        &history[..count.min(history.len())]
+                    } else {
+                        &history[..]
+                    };
+                    let mut messages =
+                        crate::compaction_handoff::build_context_compaction_shape(head, &input)
                             .messages;
+                    if let Some(tail) = event
+                        .payload
+                        .get("verbatim_tail")
+                        .cloned()
+                        .and_then(|value| serde_json::from_value::<Vec<Message>>(value).ok())
+                    {
+                        messages = crate::compaction_modes::rejoin_compressed_head_and_tail(
+                            messages, tail,
+                        );
+                    }
+                    history = messages;
                 } else {
                     // Legacy payload (pre-handoff): summary-only history.
                     history.clear();

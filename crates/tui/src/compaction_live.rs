@@ -61,6 +61,7 @@ impl App {
             );
             return;
         }
+        let request = omnicode_sdk::compaction_modes::parse_compact_args(args);
         let handle = match self.with_session_handle() {
             Ok(handle) => handle,
             Err(message) => {
@@ -68,9 +69,21 @@ impl App {
                 return;
             }
         };
-        let instruction = args.trim();
-        let instruction = (!instruction.is_empty()).then(|| instruction.to_string());
-        self.start_compaction_run(handle, instruction, true);
+        if request.preview {
+            match handle.compact_preview(&request) {
+                Ok(preview) => {
+                    self.add_transcript(TranscriptKind::Info, preview.render());
+                }
+                Err(err) => {
+                    self.add_transcript(
+                        TranscriptKind::Error,
+                        format!("Preview failed: {}", err.message),
+                    );
+                }
+            }
+            return;
+        }
+        self.start_compaction_run(handle, request, true);
     }
 
     /// Start a compaction worker: appends the running block and spawns the
@@ -79,10 +92,11 @@ impl App {
     pub(crate) fn start_compaction_run(
         &mut self,
         handle: omnicode_sdk::SessionHandle,
-        instruction: Option<String>,
+        request: omnicode_sdk::compaction_modes::CompactRequest,
         manual: bool,
     ) {
         let _ = manual;
+        let instruction = request.display_instruction();
         let view = CompactionView::running(instruction.clone());
         let transcript_index = self.transcript.len();
         self.add_transcript(TranscriptKind::Compaction(view), String::new());
@@ -90,12 +104,12 @@ impl App {
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_handle = handle.clone();
         let worker_tx = tx;
-        let worker_instruction = instruction.clone();
+        let worker_request = request;
         std::thread::spawn(move || {
             // The worker appends events directly through the handle; live
             // subscribers also receive them, so the TUI sees the lifecycle.
             let result = worker_handle
-                .compact_with_instruction(worker_instruction.as_deref())
+                .compact_request(&worker_request)
                 .map(|_| ())
                 .map_err(|e| e.message);
             let _ = worker_tx.send(CompactionMsg::Finished(result));

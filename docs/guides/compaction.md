@@ -8,6 +8,30 @@ description: Context compaction, handoff summaries, recovery footers and per-req
 When the conversation approaches the model's context window, OmniCode compacts it into a handoff
 summary and keeps a recent-context window.
 
+## Prune-before-summary and summary fallback
+
+Compaction runs in a fixed order:
+
+1. **Prune old tool results** deterministically (no model call) inside the
+   protected head/tail boundaries. Large middle tool results are replaced in
+   the summary request with compact stubs (`[tool result pruned: ...]`); the
+   durable history is never mutated by pruning, and nothing is committed
+   until `compaction_applied`.
+2. **Select boundaries** using `protect_first` (3) / `protect_last` (20);
+   `--aggressive` omits recent context and uses a small prune tail.
+3. **Structured summary** via the summary model with one retry on the local
+   fallback chain (configured `[compaction].model` → session model) and one
+   shrunk-history retry; repeated failures/stalls end with a deterministic
+   structured fallback summary instead of failing compaction.
+4. **Overflow retry**: if a turn fails with a provider context-overflow
+   error before any durable model/tool output, OmniCode compacts once
+   (`source: "overflow"`) and retries the turn. A second overflow in the same
+   turn is terminal.
+
+The compaction engine is behind a small `ContextEngine` trait
+(`prepare` + `fallback_summary`) so a future plugin engine can replace the
+default pruning/summary policy without changing lifecycle events.
+
 ## Automatic compaction
 
 Auto-compaction runs before a turn when the history nears the window (`[compaction].auto = true`
@@ -51,8 +75,24 @@ whenever possible:
 
 ## Manual compaction
 
-`/compact [instruction]` runs a manual compaction with an optional instruction. `/compact` is also
-available in the TUI; the compaction block shows progress and can be cancelled with `Esc`/`Ctrl+C`.
+`/compact` shares one parser across the TUI, CLI and SDK:
+
+```
+/compact [here [N]] [--preview] [--aggressive] [focus text]
+```
+
+- `here [N]` / `up to here [N]` keeps the newest N real-user exchanges
+  verbatim (default 2, clamped 1–100) and summarizes everything older; the
+  tail is rejoined after the new summary. An empty split falls back to full
+  compaction.
+- `--preview` (alias `--dry-run`) reports what would be compressed, pruned
+  and protected without touching history or writing events.
+- `--aggressive` omits recent context and prunes tool results more strongly.
+- Remaining words become the focus instruction for the summary model.
+
+In the TUI preview prints an info entry and does not start the compaction
+worker; real runs still show the compaction block and can be cancelled with
+`Esc`/`Ctrl+C`. CLI: `omnicode session compact <id> here 1 --preview focus tests`.
 
 ## Lifecycle events
 
@@ -102,6 +142,19 @@ Environment overrides: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`,
 `OMNICODE_COMPACTION_KEEP_TOKENS`, `OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`,
 `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`, `OMNICODE_COMPACTION_TRIGGER_RATIO`,
 `OMNICODE_COMPACTION_HYGIENE_RATIO`.
+
+## Context-length cache
+
+Model windows resolve from `<home>/cache/context-lengths.json` (plus the
+models.dev cache and a built-in static table):
+
+1. explicit override (`[model].context_window` or explicit cache entry)
+2. provider-confirmed entry with provenance (probe/API evidence)
+3. static table (models.dev cache, then built-in model families)
+
+Provider probes use a 5-minute failure cooldown before retrying, and cache
+writes are atomic and provenance-preserving (an explicit override is never
+downgraded by a provider refresh).
 
 ## Memory capture
 

@@ -274,38 +274,53 @@ pub(crate) fn execute_prompt_turn(
     // MCP servers are connected on the same short-lived runtime that runs the
     // turn: their stdio reader tasks live on that runtime, and the pool is
     // closed before it shuts down.
-    let result = block_on(async {
-        let mcp = match crate::mcp_bridge::attach_servers_with_config(
-            handle.home(),
-            cwd,
-            config,
-            &mut registry,
-        )
-        .await
-        {
-            Ok(conn) => Some(conn),
-            Err(err) => {
-                let _ =
-                    handle.append_event("note", json!({ "error": err.message, "phase": "mcp" }));
-                None
+    let mut overflow_retried = false;
+    let result = loop {
+        let attempt = block_on(async {
+            let mcp = match crate::mcp_bridge::attach_servers_with_config(
+                handle.home(),
+                cwd,
+                config,
+                &mut registry,
+            )
+            .await
+            {
+                Ok(conn) => Some(conn),
+                Err(err) => {
+                    let _ = handle
+                        .append_event("note", json!({ "error": err.message, "phase": "mcp" }));
+                    None
+                }
+            };
+            if let Some(profile) = &main_profile {
+                crate::subagent_runtime::filter_registry_for_profile(&mut registry, profile);
             }
-        };
-        if let Some(profile) = &main_profile {
-            crate::subagent_runtime::filter_registry_for_profile(&mut registry, profile);
+            let result = run_turn(
+                &agent_config,
+                Arc::new(registry.clone()),
+                &hooks,
+                &mut history,
+                &mut emits,
+            )
+            .await;
+            if let Some(conn) = &mcp {
+                conn.close().await;
+            }
+            result
+        });
+        if !overflow_retried
+            && let Some(events) =
+                crate::compaction_overflow::overflow_retry(handle, config, cwd, window, &attempt)
+        {
+            overflow_retried = true;
+            if let Ok(mut slot) = appended.lock() {
+                slot.extend(events);
+            }
+            history = history_from_events(&handle.events().unwrap_or_default());
+            continue;
         }
-        let result = run_turn(
-            &agent_config,
-            Arc::new(registry),
-            &hooks,
-            &mut history,
-            &mut emits,
-        )
-        .await;
-        if let Some(conn) = &mcp {
-            conn.close().await;
-        }
-        result
-    });
+        break attempt;
+    };
     handle.clear_active_steer(&steer);
     handle.clear_active_cancel(&cancel);
     let release_outcome = match result.outcome {
@@ -345,26 +360,9 @@ pub(crate) fn execute_prompt_turn(
     recorded.extend(crate::compaction_runtime::record_turn_compaction_state(
         handle, config, &result,
     ));
-    // Account the finished turn against an active goal (re-read from the wire
-    // log first: goal tools may have changed it during the turn).
-    if goal_before
-        .as_ref()
-        .is_some_and(|g| g.status == omnicode_tools::goal::GoalStatus::Active)
-    {
-        let records = handle.events().unwrap_or_default();
-        let mut goal = crate::goal::goal_from_events(&records)
-            .or(goal_before)
-            .expect("active goal checked above");
-        let outcome = result.outcome.as_str();
-        if let Some(updated) = crate::goal::account_turn(
-            &mut goal,
-            &result.usage,
-            omnicode_kernel::now_ms() as u64,
-            outcome,
-        ) && let Ok(ev) = handle.record_goal(&updated)
-        {
-            recorded.push(ev);
-        }
+    // Account the finished turn against an active goal.
+    if let Some(ev) = crate::runtime_helpers::account_goal_turn(handle, &goal_before, &result) {
+        recorded.push(ev);
     }
     let mut events = delivered_before;
     events.push(prompt_event.clone());

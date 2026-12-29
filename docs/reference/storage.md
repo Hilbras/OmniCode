@@ -28,6 +28,9 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
     automations.json       durable home-level automations
     .leader.lease          automation leader lease
     .tick.lock             cron tick lock
+  cache/
+    models-dev-limits.json models.dev context-window cache
+    context-lengths.json   explicit/provider context lengths + probe cooldown
   index/
     omnicode.db            SQLite projection (WAL + FTS5)
   blobs/

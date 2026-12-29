@@ -31,6 +31,7 @@ description: Release history and notable changes.
 - **Durable inbox** — `inbox_enqueued`/`inbox_delivered` events, rebuildable SQLite projection, idempotent admission with typed conflicts, steer/queue/control delivery boundaries, durable steer mapping and step-allowance reset.
 - **Execution coordinator & recovery** — process-local per-session coordinator (join, wake coalescing, interrupt), write-ahead `execution_claimed`/`execution_released` claims, bounded startup recovery with orphan tool-call reconciliation and durable continuation, and session log follow with one `log_sync` marker at the watermark.
 - **Usage anchor & compression thresholds** — persisted provider usage anchors with content fingerprints and appended-message deltas, dual-layer agent/hygiene triggers with per-model ratios, small-window trigger math, deferral to real usage when unanchored, and provider-overflow failure cooldown.
+- **Compaction pipeline** — prune-before-summary with protected boundaries and deterministic stubs, one fallback-chain summary retry with shrunk history, deterministic fallback summary on repeated stalls, `ContextEngine` seam, manual `/compact` modes (`here [N]`, focus, `--preview`, `--aggressive`) across TUI/CLI/SDK, overflow-triggered single compaction retry, and provenance-preserving context-length cache with probe cooldown.
 
 ### Interfaces
 
@@ -42,4 +43,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1046 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1060 tests, clippy/fmt/guards/schema/prompt-surface clean.

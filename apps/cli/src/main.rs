@@ -12,6 +12,7 @@ mod agent_select;
 mod cli_args;
 mod prompt;
 mod sdk_cmd;
+mod session_compact;
 mod tui_launch;
 use agent_select::resolve_agent_selection;
 use prompt::run_prompt;
@@ -150,6 +151,12 @@ enum SessionCmd {
     Import { file: PathBuf },
     /// Rebuild the SQLite index from wire logs.
     RebuildIndex,
+    /// Compact a session's context (`here [N]`, focus text, --preview, --aggressive).
+    Compact {
+        id: String,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 fn home_path(cli: &Cli) -> PathBuf {
@@ -292,6 +299,9 @@ fn run(cli: Cli) -> Result<(), String> {
                     let n = store.rebuild_index().map_err(|e| e.to_string())?;
                     println!("indexed {n} events");
                     Ok(())
+                }
+                SessionCmd::Compact { id, args } => {
+                    session_compact::run(&home, cwd_hint.clone(), id, args)
                 }
             }
         }

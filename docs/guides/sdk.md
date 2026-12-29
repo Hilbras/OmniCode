@@ -62,7 +62,8 @@ and optional `web_search` / `fetch_url` host ports.
 ### Runtime helpers
 
 `usage_anchor` persists provider usage anchors; `compaction_thresholds` / `compaction_cooldown`
-expose dual-layer trigger math and overflow cooldown; `execution::ExecutionCoordinator` (process-local per-session join/wake/interrupt) and
+expose dual-layer trigger math and overflow cooldown; `compaction_modes` parses manual `/compact`
+requests + preview; `context_lengths` resolves cached context windows; `execution::ExecutionCoordinator` (process-local per-session join/wake/interrupt) and
 `recovery::RecoveryReport` (crash recovery outcome) live alongside
 `runtime::run_prompt`, which runs a turn with explicit interactions; `runtime::history_from_events`
 rebuilds the model history; `prompt_runtime` builds system prompts; `compaction_runtime` wires

@@ -1,9 +1,8 @@
 # 0045 — Compression thresholds, usage anchor & pluggable engine
 
-Status: **0045a implemented 2026-12-29** — usage anchor, dual-layer thresholds,
-small-window trigger math, per-model overrides and provider-overflow cooldown
-complete. **0045b planned** — prune-before-summary, fallback summary, manual
-`/compact` modes, pluggable `ContextEngine` and context-length cache.
+Status: **0045a–0045b implemented 2026-12-29** — usage anchor, dual-layer
+thresholds, prune-before-summary, fallback summary, manual `/compact` modes,
+`ContextEngine` seam, overflow single-retry and context-length cache complete.
 
 Behavior reference: Hermes `agent/usage_anchor.py`,
 `agent/context_compressor.py` trigger math and `gateway/run_turn_hygiene.py`
@@ -86,14 +85,90 @@ Behavior reference: Hermes `agent/usage_anchor.py`,
   clear/disabled), existing `crates/sdk/tests/compaction.rs` flow (mock usage
   realistic for the anchor).
 
-### 0045b — Prune-before-summary, fallback summary, manual modes, context cache (planned)
+### 0045b — Prune-before-summary, fallback summary, manual modes, context cache
 
-- Order: prune old tool results first (no LLM call) → boundary selection using
-  `protect_first`/`protect_last` → structured summary via chosen model; summary
-  stream retries once on fallback chain; repeated stall ends with deterministic
-  fallback summary; never commit prune outside fence; one overflow-triggered
-  compaction before durable output.
-- Minimal `ContextEngine` trait seam; manual `/compact` modes (`here [N]`,
-  focus, `--preview`, `--aggressive`) across TUI/CLI; context-length cache with
-  explicit override > provider-confirmed provenance > static table and failed
-  probe cooldown.
+- R8. Prune-before-summary order (`crates/sdk/src/compaction_prune.rs`,
+  `compaction_engine.rs`): before any summary model call, the engine's
+  `prepare` deterministically replaces old middle tool results with compact
+  stubs (`[tool result pruned: <name> returned <chars> chars (~N tokens, M
+  lines); first line: "..."]`) using protected head/tail boundaries
+  (`protected_bounds`, with one trailing message kept readable on small
+  histories) and `PRUNE_MIN_TOKENS` (aggressive mode prunes down to 1 token
+  with a 2-message tail and shorter preview). The input history is never
+  mutated and pruning never emits events or calls a model; raw tool results
+  are only shaped for the summary request, and pruning is committed only
+  through the `compaction_applied` fence. `compaction_started`/`applied`
+  payloads carry `pruned_tool_results`, `pruned_tokens` and `engine`.
+- R9. Summary retry + deterministic fallback (`crates/sdk/src/compaction_summary.rs`,
+  `compaction_fallback.rs`): the local fallback chain is the configured
+  `[compaction].model` (or session model) then the session model when
+  different (same model is retried once in place); each failure shrinks the
+  request once (`pre_shrink_history`, then `reduce_compact_on_overflow` /
+  `flatten_and_drop_oldest` / oldest-drop) before the single fallback retry.
+  Repeated failure/stall/empty summary ends with a deterministic structured
+  fallback summary (`## Objective`, `## Requirements`, `## Decisions`,
+  `## Work State`, `## Next Move`, `## Relevant Files`, `## Important
+  Context`) derived from preserved history instead of erroring;
+  `compaction_applied` records `fallback: true`, `summary_attempts`,
+  `summary_error`, or `summary_model`.
+- R10. Pluggable `ContextEngine` trait seam
+  (`crates/sdk/src/compaction_engine.rs`): `name()`, `prepare(history,
+  config, aggressive) -> PreparedCompaction`, `fallback_summary(history,
+  instruction, reason) -> String`; `DefaultContextEngine` composes pruning
+  and deterministic fallback; `compact_session_with_engine` accepts a custom
+  engine and records its name in the lifecycle payloads (plugin selection
+  later).
+- R11. Manual `/compact` modes (`crates/sdk/src/compaction_modes.rs`,
+  `session_context.rs`, TUI `compaction_live.rs`, CLI `session compact`):
+  one parser handles flags anywhere (`--preview`/`--dry-run`/`--dryrun`,
+  `--aggressive`), boundary form `here [N]` / `up to here [N]` (default 2
+  exchanges, clamped 1..=100) and focus text. `here N` splits history at the
+  earliest of the newest N real-user exchanges (`tail` kept verbatim; empty
+  tail falls back to full compaction) and rejoins compressed head + tail by
+  merging same-role user/assistant seams. Manual requests carry
+  `partial`/`keep_last`/`aggressive`/`instruction` through
+  `SessionHandle::compact_request`; `compact_session(handle, config,
+  instruction)` remains the full-request compatibility wrapper. `--preview`
+  returns `CompactPreview` lines (no worker, no events, history untouched);
+  `--aggressive` omits recent context and uses stronger pruning. Partial
+  compaction records `verbatim_tail` in `compaction_applied`; history
+  reconstruction slices the head by `compacted_count` and rejoins the tail.
+  TUI keeps the running/cancel/busy gates, renders preview lines as an info
+  entry, and dispatches non-preview requests through the worker. CLI
+  `omnicode session compact <id> [here N ... | --preview | --aggressive |
+  focus ...]` uses the same parser.
+- R12. Context-length cache (`crates/sdk/src/context_lengths.rs`):
+  `<home>/cache/context-lengths.json` version 1 holds `entries` (tokens,
+  source `explicit|provider|static`, provenance, updated_at_ms) and `probes`
+  (failed_at_ms, error). Resolution precedence: config
+  `[model].context_window` / explicit cache entry (`source = explicit`) >
+  provider-confirmed entry with provenance > static table (models.dev limits
+  cache, then built-in substrings such as `claude-sonnet-4` 200K,
+  `gpt-4.1` 1M). Writes are atomic (`tmp` + rename) and preserve explicit
+  entries and other entries/provenance; `record_provider_confirmed` never
+  downgrades an explicit entry and clears the probe failure.
+  `probe_with(home, alias, now_ms, probe)` enforces a 5-minute failure
+  cooldown (`PROBE_COOLDOWN_MS`) without calling the closure while active,
+  records failures, and stores successful probes as
+  `source = provider, provenance = provider:probe`. Compaction
+  `window_tokens`, manual compaction window lookup and TUI context-meter
+  refresh resolve through this cache.
+- R13. Overflow-triggered compaction (`crates/sdk/src/compaction_overflow.rs`,
+  `runtime_turn.rs`): when a turn fails before any durable model/tool output
+  (`assistant_message`/`tool_call`/`tool_result`) with a provider
+  context-overflow error, the runtime performs exactly one compaction
+  (`source = "overflow"`), rebuilds history from the compacted events and
+  retries the turn once. A second overflow in the same turn is terminal (no
+  second compaction) and records the provider-overflow cooldown note from
+  0045a; successful retry completes without cooldown.
+- Tests: `crates/sdk/tests/compaction_modes.rs` (parser flags/here/focus/
+  clamp/display, partial split/rejoin, preview pure + lines),
+  `crates/sdk/tests/compaction_pipeline.rs` (prune-before-summary order +
+  raw output not sent + no model call for prune, deterministic fallback +
+  epoch reset, custom `ContextEngine`, partial tail rejoin + aggressive),
+  `crates/sdk/tests/compaction_overflow.rs` (single overflow retry with
+  compacted history, second overflow terminal + cooldown),
+  `crates/sdk/tests/context_lengths.rs` (precedence/provenance/atomic
+  writes, probe 5-minute cooldown), `crates/tui/tests/extra_cmds.rs` (preview
+  no mutation, here+aggressive modes), `apps/cli/tests/session_compact.rs`
+  (shared parser preview/apply), existing compaction flow tests.

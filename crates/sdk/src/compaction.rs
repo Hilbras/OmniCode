@@ -1,25 +1,23 @@
-//! Compaction engine (old `fullCompactionService.ts`): handoff summary request
-//! with overflow retry, recovery footer, and durable lifecycle events.
+//! Compaction engine (old `fullCompactionService.ts` + spec 0045b): prune old
+//! tool results first (no LLM call), select boundaries, request a structured
+//! handoff summary with one fallback-chain retry or deterministic fallback
+//! summary, and record durable lifecycle events as the commit fence.
 
-use omnicode_config::Config;
-use omnicode_providers::{Message, ModelRequest, Provider, StreamEvent};
+use omnicode_config::{Config, ResolvedCompactionConfig};
+use omnicode_providers::Message;
 use serde_json::json;
 
-use crate::compaction_core::{CompactionStrategy, estimate_tokens_for_message};
-use crate::compaction_env::{build_recovery_sections, journal_path, model_window_for_alias};
+use crate::compaction_engine::{ContextEngine, default_engine};
+use crate::compaction_env::build_recovery_sections;
 use crate::compaction_footer::{
     ContextRecoveryPointer, StateReminderGoal, StateReminderInput, StateReminderTodo,
     WireLineRange, render_context_recovery_pointer, render_state_reminder,
 };
 use crate::compaction_handoff::{ContextCompactionShapeInput, build_context_compaction_shape};
-use crate::compaction_instr::{
-    COMPACTION_OUTPUT_MIN_TOKENS, DEFAULT_COMPACTION_MAX_COMPLETION_TOKENS,
-    MAX_COMPACTION_RETRY_ATTEMPTS, OVERFLOW_CONTEXT_SAFETY_RATIO,
-};
-use crate::compaction_recent::{build_recent_context_text, flatten_and_drop_oldest};
+use crate::compaction_modes::{CompactRequest, split_history_for_partial_compact};
+use crate::compaction_summary::{generate_summary, resolve_summary_targets};
 use crate::errors::SdkResult;
 use crate::events::SdkEvent;
-use crate::runtime::resolve_runtime;
 use crate::session::SessionHandle;
 
 /// Old `compaction-summary-prefix.md`.
@@ -27,6 +25,7 @@ pub use crate::compaction_handoff::COMPACTION_SUMMARY_PREFIX as SUMMARY_PREFIX;
 pub use crate::compaction_instr::{
     COMPACTION_INSTRUCTION_TEMPLATE, render_compaction_instruction, summary_has_required_headings,
 };
+pub use crate::compaction_summary::pre_shrink_history;
 
 /// Old `CompactionResult` (what the engine returns for the TUI + event).
 #[derive(Debug, Clone, PartialEq)]
@@ -49,175 +48,131 @@ pub struct CompactOptions<'a> {
     pub instruction: Option<&'a str>,
     /// The model window in tokens (0 = unknown: no strategy triggers).
     pub window_tokens: u64,
-    /// Extra recovery footer sections supplied by the host (file restoration,
-    /// subagent snapshot). Pre-rendered so the engine stays pure.
+    /// Extra recovery footer sections supplied by the host (pre-rendered).
     pub extra_footer_sections: Vec<String>,
     /// The wire log path for the recovery pointer (None → no pointer).
     pub journal_path: Option<String>,
-    /// `auto` for the automatic pre-turn compaction, `manual` for `/compact`.
+    /// `auto` / `manual` / `overflow` source label.
     pub source: &'static str,
-    /// Request overhead in tokens (system prompt + tool specs), counted in
-    /// `tokens_before`/`tokens_after` like the old `requestTokens` basis.
+    /// Request overhead in tokens (system prompt + tool specs).
     pub overhead_tokens: u64,
+    /// Aggressive manual mode: omit recent context and prune more strongly.
+    pub aggressive: bool,
+    /// `here [N]` partial compaction: keep the newest N exchanges verbatim.
+    pub keep_recent_exchanges: Option<usize>,
 }
 
 /// Run a manual compaction (`/compact [instruction]`) and record the durable
-/// events. Returns the applied event + result.
+/// events. Returns the applied event.
 pub fn compact_session(
     handle: &SessionHandle,
     config: &Config,
     instruction: Option<&str>,
+) -> SdkResult<SdkEvent> {
+    let request = CompactRequest {
+        focus: instruction.map(str::to_string),
+        ..Default::default()
+    };
+    compact_session_request(handle, config, &request)
+}
+
+/// Run a manual compaction request (parsed `/compact` modes).
+pub fn compact_session_request(
+    handle: &SessionHandle,
+    config: &Config,
+    request: &CompactRequest,
 ) -> SdkResult<SdkEvent> {
     let events = handle.events().unwrap_or_default();
     let touched = crate::compaction_runtime::touched_files_from_events(&events);
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     let subagents = crate::compaction_env::subagent_snapshot_from_events(&events);
     let extra_footer_sections = build_recovery_sections(&cwd, &touched, &subagents);
-    let window = if config.model.context_window > 0 {
-        config.model.context_window
-    } else {
-        handle
-            .model_override()
-            .and_then(|alias| model_window_for_alias(handle.home(), &alias))
-            .unwrap_or(0)
-    };
+    let alias = handle
+        .model_override()
+        .unwrap_or_else(|| config.model.model.clone());
+    let window = crate::compaction_runtime::window_tokens(config, handle.home(), &alias);
     let overhead_tokens = crate::compaction_env::request_overhead(handle, &cwd, false);
     let options = CompactOptions {
-        instruction,
+        instruction: request.focus.as_deref(),
         window_tokens: window,
         extra_footer_sections,
-        journal_path: Some(journal_path(handle)),
+        journal_path: Some(crate::compaction_env::journal_path(handle)),
         source: "manual",
         overhead_tokens,
+        aggressive: request.aggressive,
+        keep_recent_exchanges: request.partial.then_some(request.keep_last),
     };
     compact_session_with(handle, config, options)
 }
 
-/// Run compaction with explicit options (auto-compaction path, tests).
+/// Run compaction with explicit options and the default context engine.
 pub fn compact_session_with(
     handle: &SessionHandle,
     config: &Config,
     options: CompactOptions<'_>,
 ) -> SdkResult<SdkEvent> {
+    compact_session_with_engine(handle, config, options, default_engine())
+}
+
+/// Run compaction with an explicit `ContextEngine` (plugin seam).
+pub fn compact_session_with_engine(
+    handle: &SessionHandle,
+    config: &Config,
+    options: CompactOptions<'_>,
+    engine: &dyn ContextEngine,
+) -> SdkResult<SdkEvent> {
     let events = handle.events()?;
-    let history = crate::runtime_history::history_from_events(&events);
-    let tokens_before = request_tokens(&history) + options.overhead_tokens;
-    if history.is_empty() {
+    let full_history = crate::runtime_history::history_from_events(&events);
+    let tokens_before = request_tokens(&full_history) + options.overhead_tokens;
+    if full_history.is_empty() {
         return Err(crate::errors::SdkError::runtime(
             "No messages to compact in current history.",
         ));
     }
     let resolved = config.compaction.resolve();
-    let model_alias = resolved.model.clone().unwrap_or_else(|| {
-        handle
-            .model_override()
-            .unwrap_or_else(|| config.model.model.clone())
-    });
-    let runtime = resolve_runtime(config, handle.home(), &model_alias)?;
-    let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
-        .map_err(|e| crate::errors::SdkError::config(e.to_string()))?;
-
+    // Summary targets resolve before the lifecycle fence (missing model → error, no events).
+    let targets = resolve_summary_targets(config, handle, &resolved)?;
+    let (head_history, tail_messages) = match options.keep_recent_exchanges {
+        Some(keep_last) => split_history_for_partial_compact(&full_history, keep_last),
+        None => (full_history.clone(), Vec::new()),
+    };
+    let tail_messages = if head_history.len() == full_history.len() && tail_messages.is_empty() {
+        Vec::new()
+    } else {
+        tail_messages
+    };
+    // 1) Prune old tool results (deterministic, no LLM call) + protected boundaries.
+    let prepared = engine.prepare(&head_history, &resolved, options.aggressive);
     handle.append_event(
         "compaction_started",
         json!({
             "source": options.source,
             "instruction": options.instruction,
+            "engine": engine.name(),
+            "pruned_tool_results": prepared.pruned_tool_results,
+            "pruned_tokens": prepared.tokens_saved,
+            "partial": options.keep_recent_exchanges.is_some(),
+            "keep_last": options.keep_recent_exchanges,
+            "aggressive": options.aggressive,
         }),
     )?;
     crate::hooks_runtime_turn::pre_compact(handle, config, options.source, tokens_before);
 
-    let strategy = CompactionStrategy::new(options.window_tokens);
-    let instruction = render_compaction_instruction(options.instruction);
-    let max_attempts = MAX_COMPACTION_RETRY_ATTEMPTS;
-    let mut history_for_model: Vec<Message> = history.clone();
-    let mut dropped_count = 0usize;
-    let mut attempt: Option<String> = None;
-    let mut request_attempts = 0usize;
-    let mut last_error: Option<String> = None;
-
-    // Pre-shrink the history to the window budget when the request is too large.
-    let pre_shrunk = pre_shrink_history(&history_for_model, &instruction, options.window_tokens);
-    if pre_shrunk.len() < history_for_model.len() {
-        dropped_count += history_for_model.len() - pre_shrunk.len();
-        history_for_model = pre_shrunk;
-    }
-
-    loop {
-        request_attempts += 1;
-        let mut messages: Vec<Message> = history_for_model.clone();
-        messages.push(Message::user(instruction.clone()));
-        let request = ModelRequest {
-            model: runtime.model.clone(),
-            messages,
-            tools: Vec::new(),
-            system: None,
-            max_tokens: None,
-            effort: Some(runtime.effort.clone()).filter(|s| !s.is_empty()),
-            tool_choice: None,
-        };
-        let stream: Result<Vec<StreamEvent>, String> = crate::runtime::block_on(async {
-            provider.stream(&request).await.map_err(|e| e.to_string())
-        });
-        match stream {
-            Ok(stream) => {
-                let response = omnicode_providers::adapter::assemble(&stream);
-                let summary = response.text.trim().to_string();
-                if summary.is_empty() {
-                    last_error = Some(
-                        "The compaction response did not contain a non-empty summary.".to_string(),
-                    );
-                } else {
-                    attempt = Some(summary);
-                    break;
-                }
-            }
-            Err(message) => {
-                last_error = Some(message);
-            }
-        }
-        if request_attempts >= max_attempts || history_for_model.len() <= 1 {
-            break;
-        }
-        // Overflow recovery: shrink further, flatten to one message, or drop
-        // the oldest message, then retry.
-        let reduced = strategy.reduce_compact_on_overflow(&history_for_model);
-        let next: Vec<Message> = history_for_model
-            .iter()
-            .skip(reduced.min(history_for_model.len()))
-            .cloned()
-            .collect();
-        if !next.is_empty() && next.len() < history_for_model.len() {
-            dropped_count += history_for_model.len() - next.len();
-            history_for_model = next;
-            continue;
-        }
-        let target = (estimate_messages(&history_for_model) / 2).max(1);
-        match flatten_and_drop_oldest(
-            &history_for_model,
-            target,
-            resolved.tool_output_max_chars as usize,
-        ) {
-            Some((text, omitted)) => {
-                dropped_count += omitted;
-                history_for_model = vec![Message::injected(text)];
-            }
-            None => {
-                if history_for_model.len() <= 1 {
-                    break;
-                }
-                dropped_count += 1;
-                history_for_model.remove(0);
-            }
-        }
-    }
-
-    let Some(raw_summary) = attempt else {
-        // Failed: record the cancellation + surface the typed error.
-        let _ = handle.append_event("compaction_cancelled", json!({ "error": last_error }));
-        return Err(crate::errors::SdkError::runtime(
-            last_error.unwrap_or_else(|| "Compaction failed.".to_string()),
-        ));
-    };
+    // 2) Structured summary via chosen model with one fallback-chain retry,
+    //    then deterministic fallback summary when model generation fails.
+    let instruction_text = render_compaction_instruction(options.instruction);
+    let outcome = generate_summary(
+        options.window_tokens,
+        &instruction_text,
+        options.instruction,
+        &resolved,
+        &prepared,
+        engine,
+        &head_history,
+        &targets,
+    );
+    let raw_summary = outcome.summary;
+    let dropped_count = outcome.dropped_count;
 
     // Post-process: append the live todo list as `## TODO List`.
     let todos = crate::todo::items_from_events(&events);
@@ -279,21 +234,29 @@ pub fn compact_session_with(
         Some(footer) => format!("{summary_text}\n\n{footer}"),
         None => summary_text.clone(),
     };
-    let recent_budget =
-        crate::compaction_core::recent_context_token_budget(&resolved, options.window_tokens);
-    let recent_context = build_recent_context_text(
-        &history,
-        recent_budget,
-        resolved.tool_output_max_chars as usize,
-    );
+    // 3) Boundaries + recent context (aggressive omits recent context).
+    let recent_budget = if options.aggressive {
+        0
+    } else {
+        crate::compaction_core::recent_context_token_budget(&resolved, options.window_tokens)
+    };
+    let recent_context = (recent_budget > 0)
+        .then(|| {
+            crate::compaction_recent::build_recent_context_text(
+                &head_history,
+                recent_budget,
+                resolved.tool_output_max_chars as usize,
+            )
+        })
+        .flatten();
 
     let shape = build_context_compaction_shape(
-        &history,
+        &head_history,
         &ContextCompactionShapeInput {
             summary: summary.clone(),
             context_summary: Some(context_summary.clone()),
             recent_context: recent_context.clone(),
-            compacted_count: history.len(),
+            compacted_count: head_history.len(),
             tokens_before,
             dropped_count: (dropped_count > 0).then_some(dropped_count),
             request_overhead_tokens: (options.overhead_tokens > 0)
@@ -301,21 +264,46 @@ pub fn compact_session_with(
             ..Default::default()
         },
     );
-
+    let tokens_after =
+        shape.tokens_after + crate::compaction_core::estimate_tokens_for_messages(&tail_messages);
     let mut payload = json!({
         "summary": summary,
         "context_summary": context_summary,
         "recent_context": recent_context,
-        "compacted_count": history.len(),
+        "compacted_count": head_history.len(),
         "tokens_before": tokens_before,
-        "tokens_after": shape.tokens_after,
+        "tokens_after": tokens_after,
         "kept_user_message_count": shape.kept_user_message_count,
         "kept_head_user_message_count": shape.kept_head_user_message_count,
         "dropped_count": shape.dropped_count,
         "prefix": SUMMARY_PREFIX,
+        "pruned_tool_results": prepared.pruned_tool_results,
+        "pruned_tokens": prepared.tokens_saved,
+        "engine": engine.name(),
     });
-    if let Some(instruction) = options.instruction.map(str::trim).filter(|s| !s.is_empty()) {
+    if outcome.used_fallback {
+        payload["fallback"] = json!(true);
+    } else if let Some(alias) = &outcome.model_alias {
+        payload["summary_model"] = json!(alias);
+    }
+    payload["summary_attempts"] = json!(outcome.attempts);
+    if let Some(error) = &outcome.last_error {
+        payload["summary_error"] = json!(error);
+    }
+    if tail_messages.is_empty()
+        && let Some(instruction) = options.instruction.map(str::trim).filter(|s| !s.is_empty())
+    {
         payload["instruction"] = json!(instruction);
+    }
+    if !tail_messages.is_empty() {
+        payload["partial"] = json!(true);
+        if let Some(instruction) = options.instruction.map(str::trim).filter(|s| !s.is_empty()) {
+            payload["instruction"] = json!(instruction);
+        }
+        payload["verbatim_tail"] = serde_json::to_value(&tail_messages).unwrap_or(json!([]));
+    }
+    if options.aggressive {
+        payload["aggressive"] = json!(true);
     }
     let applied = handle.append_event("compaction_applied", payload)?;
     crate::memory_runtime::capture_compaction(handle, config, &applied);
@@ -325,10 +313,11 @@ pub fn compact_session_with(
             "summary": shape.summary,
             "compacted_count": shape.compacted_count,
             "tokens_before": shape.tokens_before,
-            "tokens_after": shape.tokens_after,
+            "tokens_after": tokens_after,
+            "fallback": outcome.used_fallback,
         }),
     )?;
-    crate::hooks_runtime_turn::post_compact(handle, config, options.source, shape.tokens_after);
+    crate::hooks_runtime_turn::post_compact(handle, config, options.source, tokens_after);
     Ok(applied)
 }
 
@@ -336,51 +325,8 @@ pub fn request_tokens(history: &[Message]) -> u64 {
     history.iter().map(estimate_tokens_for_message).sum()
 }
 
-fn estimate_messages(history: &[Message]) -> u64 {
-    request_tokens(history)
-}
-
-/// Old `preShrinkHistoryToWindowBudget`: when the summary request would
-/// exceed the window, keep the newest messages that fit the budget.
-pub fn pre_shrink_history(
-    history: &[Message],
-    instruction: &str,
-    window_tokens: u64,
-) -> Vec<Message> {
-    if window_tokens == 0 {
-        return history.to_vec();
-    }
-    let output_reserve = (window_tokens / 8).clamp(
-        COMPACTION_OUTPUT_MIN_TOKENS,
-        DEFAULT_COMPACTION_MAX_COMPLETION_TOKENS,
-    );
-    let budget = ((window_tokens as f64 - output_reserve as f64) * OVERFLOW_CONTEXT_SAFETY_RATIO)
-        .floor()
-        .max(0.0) as u64;
-    let estimated =
-        estimate_messages(history) + crate::compaction_core::estimate_tokens(instruction);
-    if budget == 0 || estimated <= budget {
-        return history.to_vec();
-    }
-    let mut start = history.len();
-    let mut tokens = 0u64;
-    for i in (0..history.len()).rev() {
-        let message_tokens = estimate_tokens_for_message(&history[i]);
-        if tokens + message_tokens > budget {
-            break;
-        }
-        tokens += message_tokens;
-        start = i;
-    }
-    if start == 0 && !history.is_empty() {
-        start = 1;
-    }
-    // Drop leading tool results: a tool message with no preceding call is
-    // invalid on the wire.
-    while start < history.len() && history[start].role == omnicode_providers::Role::Tool {
-        start += 1;
-    }
-    history[start..].to_vec()
+fn estimate_tokens_for_message(message: &Message) -> u64 {
+    crate::compaction_core::estimate_tokens_for_message(message)
 }
 
 /// The previous compaction's wire line range, from the latest
@@ -396,4 +342,10 @@ fn previous_compaction_range(events: &[SdkEvent]) -> Option<WireLineRange> {
             end: range.get("end")?.as_u64()?,
         })
     })
+}
+
+/// Allow callers/tests to construct resolved config from raw compaction
+/// options without duplicating defaults.
+pub fn resolve_compaction_config(config: &Config) -> ResolvedCompactionConfig {
+    config.compaction.resolve()
 }

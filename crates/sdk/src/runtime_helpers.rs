@@ -169,3 +169,24 @@ where
             .expect("runtime thread panicked")
     })
 }
+
+/// Account a finished turn against an active goal; returns the goal event.
+pub(crate) fn account_goal_turn(
+    handle: &SessionHandle,
+    goal_before: &Option<omnicode_tools::goal::GoalState>,
+    result: &omnicode_agent::TurnResult,
+) -> Option<SdkEvent> {
+    let goal_before = goal_before.as_ref()?;
+    if goal_before.status != omnicode_tools::goal::GoalStatus::Active {
+        return None;
+    }
+    let records = handle.events().unwrap_or_default();
+    let mut goal = crate::goal::goal_from_events(&records).unwrap_or_else(|| goal_before.clone());
+    let updated = crate::goal::account_turn(
+        &mut goal,
+        &result.usage,
+        omnicode_kernel::now_ms() as u64,
+        result.outcome.as_str(),
+    )?;
+    handle.record_goal(&updated).ok()
+}

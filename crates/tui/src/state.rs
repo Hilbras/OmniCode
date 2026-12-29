@@ -116,7 +116,9 @@ impl AppState {
         let servers = load_servers(&home.join("mcp.json"));
         let mut config_window = config.model.context_window;
         if config_window == 0 && !model_alias.is_empty() {
-            config_window = crate::model_limits::window_for_alias(&home, &model_alias).unwrap_or(0);
+            config_window = omnicode_sdk::context_lengths::resolve_for_alias(&home, &model_alias)
+                .map(|resolved| resolved.tokens)
+                .unwrap_or(0);
         }
         let trusted = crate::trust_store::is_trusted(&home, &work_dir);
         Self {
@@ -153,7 +155,9 @@ impl AppState {
             return;
         }
         let window =
-            crate::model_limits::window_for_alias(&self.home, &self.model_alias).unwrap_or(0);
+            omnicode_sdk::context_lengths::resolve_for_alias(&self.home, &self.model_alias)
+                .map(|resolved| resolved.tokens)
+                .unwrap_or(0);
         self.max_context_tokens = window;
     }
 

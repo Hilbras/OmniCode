@@ -187,7 +187,7 @@ pub const COMMANDS: &[SlashCommand] = &[
         name: "compact",
         aliases: &[],
         description: "Compact the conversation context",
-        argument_hint: "<instruction>",
+        argument_hint: "[here [N]] [--preview] [--aggressive] [focus]",
     },
     SlashCommand {
         name: "undo",

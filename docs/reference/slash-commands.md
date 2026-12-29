@@ -35,7 +35,7 @@ Type `/` in the TUI editor to open live completion. The table lists all 31 comma
 | `/version` | | Show version information | |
 | `/goal` | | Start or manage an autonomous goal | `[status\|pause\|resume\|cancel\|replace\|next] \| <objective>` |
 | `/usage` | | Show session tokens + context window + plan quotas | |
-| `/compact` | | Compact the conversation context | `<instruction>` |
+| `/compact` | | Compact the conversation (`here [N]`, focus, `--preview`, `--aggressive`) | `[here [N]] [--preview] [--aggressive] [focus]` |
 | `/undo` | | Withdraw the last prompt from the transcript | |
 | `/btw` | | Ask a forked side agent a question | |
 | `/memory` | | Review, confirm and forget the memories saved for this project | `[list [scope] [status]] \| show <id> \| confirm <id> \| forget <id> [reason] \| export [path] \| pending \| approve [id]` |

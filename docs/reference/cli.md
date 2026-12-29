@@ -50,6 +50,7 @@ indexed event count and the resolved config summary.
 | `export <ID>` | Export a session as JSON |
 | `import <FILE>` | Import a session from JSON |
 | `rebuild-index` | Rebuild the SQLite index from wire logs |
+| `compact <id> [here N] [--preview] [--aggressive] [focus]` | Manual context compaction using the shared `/compact` parser |
 
 ### `tools list`
 

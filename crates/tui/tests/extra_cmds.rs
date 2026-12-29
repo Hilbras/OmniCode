@@ -249,3 +249,65 @@ fn hidden_prompt_submitted_is_skipped_on_replay() {
     assert_eq!(replayed.len(), 1);
     assert_eq!(replayed[0].1, "visible");
 }
+
+#[test]
+fn compact_preview_and_here_modes_parse_without_mutation() {
+    let dir = tempfile::tempdir().unwrap();
+    let app_dir = dir.path();
+    let home = app_dir.join("home");
+    let work = app_dir.join("work");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    let id = seed_session(&home, &work);
+    let before = SessionStore::open(&home)
+        .unwrap()
+        .records(&id, MAIN_AGENT)
+        .unwrap()
+        .len();
+    let mut app = App::new(AppState::load(home.clone(), work));
+    app.handle_key(&key_enter());
+    app.state.session_id = Some(id.clone());
+
+    // Preview is side-effect-free: no worker starts and no events are written.
+    submit(&mut app, "/compact here 1 --preview focus tests");
+    assert!(!app.is_compacting(), "preview must not start compaction");
+    let s = screen(&app);
+    assert!(s.contains("Preview — no changes made."), "{s}");
+    assert!(s.contains("Would compress 2 of 4 message(s)"), "{s}");
+    assert!(
+        s.contains("Boundary: keeping the last 1 exchange(s) (2 message(s)) verbatim."),
+        "{s}"
+    );
+    assert!(s.contains("Focus topic: \"focus tests\""), "{s}");
+    let after = SessionStore::open(&home)
+        .unwrap()
+        .records(&id, MAIN_AGENT)
+        .unwrap()
+        .len();
+    assert_eq!(after, before, "preview must not write durable events");
+
+    // `here N` + `--aggressive` run through the worker and record the parsed modes.
+    submit(&mut app, "/compact here 1 --aggressive");
+    assert!(app.is_compacting());
+    let done = std::time::Instant::now();
+    while app.is_compacting() && done.elapsed().as_secs() < 5 {
+        app.tick(1_000);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(!app.is_compacting());
+    let events = SessionStore::open(&home)
+        .unwrap()
+        .records(&id, MAIN_AGENT)
+        .unwrap();
+    let note = events
+        .iter()
+        .rev()
+        .find(|e| e.kind == "note" && e.payload["compact_requested"] == true)
+        .expect("compact_requested note");
+    assert_eq!(note.payload["partial"], true);
+    assert_eq!(note.payload["keep_last"], 1);
+    assert_eq!(note.payload["aggressive"], true);
+    let s = screen(&app);
+    assert!(s.contains("Compaction complete"), "{s}");
+    assert!(s.contains("here 1 --aggressive"), "{s}");
+}
