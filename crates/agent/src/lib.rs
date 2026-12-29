@@ -15,6 +15,7 @@ pub mod limits;
 pub mod message_shape;
 pub mod plan;
 pub mod policy;
+pub mod policy_algebra;
 pub mod repeat;
 pub mod retry;
 pub mod runaway;
@@ -25,7 +26,13 @@ pub mod steer;
 pub mod text_loop;
 pub use limits::GuardConfig;
 pub use message_shape::{assert_message_shape, normalize_message_shape};
-pub use policy::{CallDecision, Permission, action_fingerprint, decide_call, permission_for};
+pub use policy::{
+    CallDecision, Permission, action_fingerprint, decide_call, permission_for, preview_call,
+};
+pub use policy_algebra::{
+    EXPLICIT_ACTIONS, EvaluateOptions, Policy, PolicyEffect, PolicyRule, evaluate, evaluate_all,
+    ignores_case, wildcard_match,
+};
 pub use retry::RetryPolicy;
 pub use shell::{ShellPolicy, ShellVerdict};
 pub use steer::{SteerInbox, SteerMessage};

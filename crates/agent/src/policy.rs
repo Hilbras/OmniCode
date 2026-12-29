@@ -7,8 +7,11 @@
 //!   workspace ask first.
 //! - `yolo` ("Never Ask"): everything runs except hard-denied paths.
 //!
-//! A session approval ("Approve for this session") is keyed by the
-//! action fingerprint (tool + args), never by tool name alone.
+//! Decisions are composed through the [`crate::policy_algebra`] layers: mode
+//! defaults, path/safety override layer, and fingerprint-based session
+//! approvals as an ask-settling fallback (never overriding deny/allow). A
+//! session approval ("Approve for this session") is keyed by the action
+//! fingerprint (tool + args), never by tool name alone.
 
 use std::collections::BTreeSet;
 
@@ -17,6 +20,7 @@ use omnicode_tools::path_policy::{PathPolicy, PathVerdict};
 use serde_json::Value;
 
 use crate::AgentConfig;
+use crate::policy_algebra::{Policy, PolicyEffect, PolicyRule};
 
 /// Policy decision for a tool call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,44 +164,80 @@ pub fn decide_call(
     }
 
     let fingerprint = action_fingerprint(&meta.name, args);
-    if approved.contains(&fingerprint) {
-        return CallDecision::allow();
-    }
-
     let base = permission_for(mode, meta);
-    if base == Permission::Deny {
-        return CallDecision::deny(format!("tool '{}' is denied by policy", meta.name));
-    }
 
-    if let Some(path) = sensitive {
-        if yolo {
-            return CallDecision::allow();
+    // Algebra layers: mode defaults → path/safety override → saved-approval
+    // fallback (settles Ask only; Deny/Allow are preserved).
+    let action = meta.name.as_str();
+    let mut base_policy =
+        Policy::from_rules(vec![PolicyRule::new(policy_effect(base), action, "*")]);
+    if base != Permission::Deny && !yolo {
+        let mut safety_rules = Vec::new();
+        if all_access
+            && meta.side_effect == omnicode_tools::SideEffect::Workspace
+            && meta.name != "Bash"
+        {
+            safety_rules.push(PolicyRule::ask(action, fingerprint.as_str()));
         }
-        // Sensitive reads/writes already asking keep their base; otherwise ask.
-        return CallDecision::ask(format!("sensitive file '{path}'"));
-    }
-    if let Some(path) = outside_write {
-        if yolo {
-            return CallDecision::allow();
+        if outside_write.is_some() {
+            safety_rules.push(PolicyRule::ask(action, fingerprint.as_str()));
         }
-        return CallDecision::ask(format!("write outside the workspace: '{path}'"));
+        if sensitive.is_some() {
+            safety_rules.push(PolicyRule::ask(action, fingerprint.as_str()));
+        }
+        base_policy = base_policy.override_with(safety_rules);
     }
-    // Fail closed: a Workspace-side-effect tool that declared no file access
-    // (e.g. a malformed patch) must not ride the auto-approve fast path.
-    if all_access
-        && meta.side_effect == omnicode_tools::SideEffect::Workspace
-        && meta.name != "Bash"
-        && !yolo
-    {
-        return CallDecision::ask(format!("{} has unrestricted file access", meta.name));
+    if approved.contains(&fingerprint) {
+        let saved = Policy::from_rules(vec![PolicyRule::allow(action, fingerprint.as_str())]);
+        base_policy = Policy::fallback(base_policy, saved);
     }
-    if base == Permission::Ask {
-        return CallDecision {
-            permission: Permission::Ask,
-            reason: None,
-        };
+    let evaluated = base_policy.evaluate(action, &fingerprint);
+    match evaluated.effect {
+        PolicyEffect::Allow => CallDecision::allow(),
+        PolicyEffect::Deny => {
+            CallDecision::deny(format!("tool '{}' is denied by policy", meta.name))
+        }
+        PolicyEffect::Ask => {
+            if let Some(path) = sensitive {
+                return CallDecision::ask(format!("sensitive file '{path}'"));
+            }
+            if let Some(path) = outside_write {
+                return CallDecision::ask(format!("write outside the workspace: '{path}'"));
+            }
+            if all_access
+                && meta.side_effect == omnicode_tools::SideEffect::Workspace
+                && meta.name != "Bash"
+                && !yolo
+            {
+                return CallDecision::ask(format!("{} has unrestricted file access", meta.name));
+            }
+            CallDecision {
+                permission: Permission::Ask,
+                reason: None,
+            }
+        }
     }
-    CallDecision::allow()
+}
+
+fn policy_effect(permission: Permission) -> PolicyEffect {
+    match permission {
+        Permission::Allow => PolicyEffect::Allow,
+        Permission::Ask => PolicyEffect::Ask,
+        Permission::Deny => PolicyEffect::Deny,
+    }
+}
+
+/// Side-effect-free preview of the permission decision for one tool call
+/// (same algebra and inputs as [`decide_call`]).
+pub fn preview_call(
+    mode: &str,
+    meta: &ToolMeta,
+    args: &Value,
+    accesses: &[ToolAccess],
+    approved: &BTreeSet<String>,
+    policy: &PathPolicy,
+) -> CallDecision {
+    decide_call(mode, meta, args, accesses, approved, policy)
 }
 
 #[cfg(test)]

@@ -53,7 +53,8 @@ For each tool call:
 1. **Static admission** (`turn_checks`): unknown tool, allowlist, deferred gating, skill grant,
    plan-mode write guard.
 2. **Permission policy** (`policy`): mode table, hard-deny, sensitive files, outside-workspace
-   writes, session approvals.
+   writes, session approvals — composed as an algebra (`Rules`/`Override`/`Fallback`) with
+   case-aware path matching; `preview_call` mirrors `decide_call` without side effects.
 3. **Shell policy**: dangerous-command guard and exec-policy verdict for `Bash`.
 4. **PreToolUse hooks**: block refuses; approve turns `ask` into `allow`.
 5. **Interactive approval**: event `approval_requested`, wait for handler, `approval_decided`.

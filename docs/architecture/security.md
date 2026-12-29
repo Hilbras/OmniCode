@@ -22,8 +22,12 @@ independent of model behavior.
 ## Permission layers
 
 1. **Static admission** runs first: unknown tools, allowlists, skill grants and plan-mode guards.
-2. **Permission policy** evaluates the mode table plus hard-deny paths, sensitive files and
-   out-of-workspace access.
+2. **Permission policy** composes through the policy algebra (`crates/agent/src/policy_algebra.rs`):
+   mode defaults (`Rules`, last match wins), a higher-precedence path/safety `Override` layer
+   (sensitive files, out-of-workspace writes, unrestricted workspace-side-effect tools), and saved
+   session approvals as a `Fallback` layer that settles only `Ask` — it never overrides `Deny` or
+   `Allow`. Hard-deny paths and Bash hard-deny tokens always return `Deny` first. `preview_call`
+   returns the same decision without side effects.
 3. **Shell policy** parses `Bash` commands with tree-sitter-bash; dangerous commands ask and
    exec-policy rules can deny in every mode.
 4. **Hooks** run after static/shell denies and before approval; an approve can never override a
@@ -32,6 +36,13 @@ independent of model behavior.
 
 `manual` asks for nearly everything, `auto` asks for risky actions, `yolo` never asks — but
 hard-denied paths and shell-policy denies still apply in every mode, including `yolo`.
+
+Policy evaluation supports `*`/`?` wildcards and explicit-only actions (`artifact_publish`): only
+an allow rule naming the action grants it; a blanket or wildcard allow answers `ask` instead, while
+deny/ask patterns still apply. Path actions (`read`, `edit`, `external_directory`) use case-aware
+matching: Windows paths (`C:/…`, `//server/…`, `\\server\…`, and namespaced Windows tails) ignore
+case on every host, POSIX workspace sandboxes (`wrk_…:/…`) stay case-sensitive, and machine-prefixed
+paths consult a machine case-insensitivity hook when known.
 
 ## Hard-deny and sensitive files
 

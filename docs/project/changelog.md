@@ -34,6 +34,7 @@ description: Release history and notable changes.
 - **Compaction pipeline** — prune-before-summary with protected boundaries and deterministic stubs, one fallback-chain summary retry with shrunk history, deterministic fallback summary on repeated stalls, `ContextEngine` seam, manual `/compact` modes (`here [N]`, focus, `--preview`, `--aggressive`) across TUI/CLI/SDK, overflow-triggered single compaction retry, and provenance-preserving context-length cache with probe cooldown.
 - **Auxiliary model routes** — six side-task slots (`compression`, `title`, `search_summary`, `vision`, `curator`, `memory_consolidation`) with `[auxiliary.<task>]` provider/model/base_url/effort pins or auto main-model routes, fail-open `pre_auxiliary_call`/`post_auxiliary_call` observer events isolated from main-loop hooks, aux-model title generation for the first prompt, and compression summary routing.
 - **Credential pool & fallback ladder** — multi-key provider pools (`api_key_envs` env lists, credential-store arrays), per-endpoint/per-caller round-robin rotation, per-key cooldowns on 429/5xx/auth, bounded rate-limit backoff, redacted key handling and typed pool exhaustion, provider health probe, SSE stream watchdog with `stream_stalled`, and ordered per-task `fallback_chain` ladders with optional main-model fallback across title and compression calls.
+- **Permission policy algebra** — composable `Rules`/`Override`/`Fallback` policy layers with last-match-wins rules, ask-only session-approval fallback, explicit-only `artifact_publish`, `*`/`?` wildcards, and case-aware path matching for Windows paths, POSIX workspace sandboxes and machine case-sensitivity hooks; `decide_call` and `preview_call` compose through the algebra.
 
 ### Interfaces
 
@@ -45,4 +46,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1096 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1107 tests, clippy/fmt/guards/schema/prompt-surface clean.

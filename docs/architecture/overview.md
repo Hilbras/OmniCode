@@ -41,7 +41,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `providers` | 4 wire adapters + 17 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog |
 | `sandbox` | Bubblewrap execution plans, availability probe, policy selection |
 | `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
-| `agent` | Turn state machine: prompt → model → tools → settle |
+| `agent` | Turn state machine: prompt → model → tools → settle; policy algebra + path case matching |
 | `subagent` | Profiles, agent files, discovery, model pool, runner |
 | `tasks` | Background task supervision, records, notifications, WaitFor |
 | `cron` | Schedules, jitter, coalescing, durable jobs, automations |

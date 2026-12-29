@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1096 tests** across the workspace.
+Current test suite: **1107 tests** across the workspace.
 
 ## Wave 1 — runtime (complete)
 
@@ -51,7 +51,7 @@ Current test suite: **1096 tests** across the workspace.
 
 - **Compression thresholds & usage anchor** — 2 of 2 tasks done (persistent provider usage anchors, dual-layer agent/hygiene thresholds, small-window trigger math, per-model overrides, provider-overflow cooldown, prune-before-summary, deterministic fallback summaries, `ContextEngine` seam, manual `/compact` modes across TUI/CLI, overflow single-retry and context-length cache).
 - **Auxiliary model routes & credential pool** — 2 of 2 tasks done (`[auxiliary.<task>]` pins/auto routes, observer-only `pre/post_auxiliary_call` events isolated from main-loop hooks, aux title generation, compression routing; multi-key credential pool with per-scope rotation, 429/5xx/auth cooldowns, rate-limit backoff, health probe, typed exhaustion, ordered per-task fallback chains with optional main fallback, and stream watchdog).
-- Permission policy algebra and policy statements; managed/org policy delivery.
+- **Permission policy algebra** — 1 of 2 tasks done (composable `Rules`/`Override`/`Fallback` algebra, explicit-only actions, wildcards, case-aware path matching, algebra-backed `decide_call`/`preview_call`); policy statements, legacy migration and managed/org delivery next.
 - History snapshots, search depth, media, export/import/apply; budgets and usage accounting.
 - OAuth device flow and token store; provider conformance and reasoning replay.
 - MCP Streamable HTTP and legacy SSE transports, OAuth, elicitation.

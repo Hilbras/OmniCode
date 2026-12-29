@@ -221,6 +221,68 @@ pub fn is_sensitive_file(path: &Path) -> bool {
     crate::sensitive::is_sensitive_file(path)
 }
 
+/// Permission actions whose resources are file paths and therefore follow the
+/// case-aware path matching rules.
+pub const PATH_ACTIONS: [&str; 3] = ["external_directory", "read", "edit"];
+
+/// Whether an action is a path action (`read`, `edit`, `external_directory`).
+pub fn is_path_action(action: &str) -> bool {
+    PATH_ACTIONS.contains(&action)
+}
+
+/// Split a namespace-prefixed path (`machine:/x`, `wrk_abc:/x`, `local:C:/x`)
+/// into its prefix and tail. Plain drive letters (`C:/x`) are not namespaces.
+pub fn path_namespace(resource: &str) -> Option<(&str, &str)> {
+    let (prefix, rest) = resource.split_once(':')?;
+    if prefix.len() <= 1 || rest.is_empty() {
+        return None;
+    }
+    if !prefix
+        .chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+    {
+        return None;
+    }
+    Some((prefix, rest))
+}
+
+/// Workspace sandbox ids (`wrk_...`) keep POSIX case-sensitivity on every host.
+pub fn is_workspace_sandbox_id(prefix: &str) -> bool {
+    prefix.starts_with("wrk_")
+}
+
+/// Windows-style absolute path prefix: drive (`C:/` or `C:\`) or UNC (`//` or `\\`).
+pub fn is_windows_path_rest(rest: &str) -> bool {
+    let bytes = rest.as_bytes();
+    let drive = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\');
+    drive || rest.starts_with("//") || rest.starts_with("\\\\")
+}
+
+/// Whether a resource (or its namespace tail) is a Windows path that ignores
+/// case on every host.
+pub fn is_windows_path_like(resource: &str) -> bool {
+    if is_windows_path_rest(resource) {
+        return true;
+    }
+    path_namespace(resource).is_some_and(|(_, rest)| is_windows_path_rest(rest))
+}
+
+/// Tail after a machine namespace that can carry an OS case-sensitivity
+/// hint: POSIX absolute (`/x`, not `//x`), `~`, a Windows path, a single
+/// backslash, or the literal `*` wildcard.
+pub fn is_machine_path_rest(rest: &str) -> bool {
+    if rest == "*" {
+        return true;
+    }
+    if let Some(after) = rest.strip_prefix('/') {
+        return !after.starts_with('/');
+    }
+    rest.starts_with('~') || is_windows_path_rest(rest) || rest.starts_with('\\')
+}
+
 fn shell_tokens(command: &str) -> impl Iterator<Item = &str> {
     command
         .split(|c: char| {
