@@ -72,3 +72,15 @@ pub fn run_prompt(
     };
     crate::runtime_turn::execute_prompt_turn(handle, config, cwd, text, control, input, claim)
 }
+
+/// Whether the turn executed a successful plan-mode enter/exit tool call.
+pub(crate) fn plan_tool_flags(events: &[omnicode_agent::AgentEvent]) -> (bool, bool) {
+    let flag = |name: &str| {
+        events.iter().any(|e| {
+            e.kind == "tool_result"
+                && e.payload.get("name").and_then(|v| v.as_str()) == Some(name)
+                && e.payload.get("is_error").and_then(|v| v.as_bool()) == Some(false)
+        })
+    };
+    (flag("ExitPlanMode"), flag("EnterPlanMode"))
+}

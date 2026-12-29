@@ -5,7 +5,7 @@ use std::path::Path;
 
 use omnicode_providers::Message;
 
-use crate::compaction_core::{CompactionStrategy, estimate_tokens, estimate_tokens_for_tools};
+use crate::compaction_core::{estimate_tokens, estimate_tokens_for_tools};
 use crate::compaction_footer::{
     SubagentSnapshotConfig, SubagentSnapshotEntry, render_subagent_snapshot,
 };
@@ -236,11 +236,14 @@ pub fn build_recovery_sections(
     sections
 }
 
-/// Test/auto helper: should an auto compaction run for this history?
+/// Test/auto helper: should an auto compaction run for this history using the
+/// default agent threshold math (50% default, small-window floor/cap/floor).
 pub fn should_auto_compact(history: &[Message], window_tokens: u64) -> bool {
-    if window_tokens == 0 {
+    if window_tokens == 0 || history.is_empty() {
         return false;
     }
-    CompactionStrategy::new(window_tokens)
-        .should_compact(crate::compaction::request_tokens(history))
+    let config = omnicode_config::ResolvedCompactionConfig::default();
+    let threshold =
+        crate::compaction_thresholds::derive_agent_threshold(&config, "", "", window_tokens);
+    crate::compaction::request_tokens(history) >= threshold.threshold_tokens
 }

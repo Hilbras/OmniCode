@@ -92,8 +92,13 @@ pub(crate) fn execute_prompt_turn(
     }
     // Auto-compaction before a turn when the context nears the window.
     let window = crate::compaction_runtime::window_tokens(config, handle.home(), &model_alias);
-    let auto_compaction_events =
-        crate::compaction_runtime::maybe_auto_compact(handle, config, cwd, window);
+    let auto_compaction_events = crate::compaction_runtime::maybe_auto_compact_for(
+        handle,
+        config,
+        cwd,
+        window,
+        &model_alias,
+    );
     // Snapshot before injecting this turn's durable reminders.
     let prior_events = handle.events()?;
     // Date reminder: first turn of a session and whenever the UTC date changes
@@ -315,16 +320,7 @@ pub(crate) fn execute_prompt_turn(
         result.outcome,
         &result.events,
     );
-    let plan_exited = result.events.iter().any(|e| {
-        e.kind == "tool_result"
-            && e.payload.get("name").and_then(|v| v.as_str()) == Some("ExitPlanMode")
-            && e.payload.get("is_error").and_then(|v| v.as_bool()) == Some(false)
-    });
-    let plan_entered = result.events.iter().any(|e| {
-        e.kind == "tool_result"
-            && e.payload.get("name").and_then(|v| v.as_str()) == Some("EnterPlanMode")
-            && e.payload.get("is_error").and_then(|v| v.as_bool()) == Some(false)
-    });
+    let (plan_exited, plan_entered) = crate::runtime::plan_tool_flags(&result.events);
     let mut recorded = appended.lock().map(|e| e.clone()).unwrap_or_default();
     if plan_exited {
         handle.set_plan_mode_silent(false);
@@ -346,6 +342,9 @@ pub(crate) fn execute_prompt_turn(
     if let Some(exit) = crate::swarm_runtime::auto_exit_event(handle, &swarm_mode_active) {
         recorded.push(exit);
     }
+    recorded.extend(crate::compaction_runtime::record_turn_compaction_state(
+        handle, config, &result,
+    ));
     // Account the finished turn against an active goal (re-read from the wire
     // log first: goal tools may have changed it during the turn).
     if goal_before

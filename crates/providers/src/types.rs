@@ -190,6 +190,20 @@ impl Usage {
     pub fn total(&self) -> u64 {
         self.input_tokens + self.output_tokens
     }
+
+    /// Prompt tokens across all input classes (uncached + cache read/write).
+    /// Adapters report cached prompt tokens separately from `input_tokens` on
+    /// Anthropic-style wires; OpenAI-style `prompt_tokens` already includes
+    /// cached tokens, so this is the conservative provider-prompt sum used by
+    /// the usage anchor.
+    pub fn prompt_tokens(&self) -> u64 {
+        self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
+    }
+
+    /// Prompt + completion tokens (the context footprint after the response).
+    pub fn context_tokens(&self) -> u64 {
+        self.prompt_tokens() + self.output_tokens
+    }
 }
 
 /// Why the model ended its turn.

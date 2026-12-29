@@ -64,9 +64,17 @@ Env: `OMNICODE_SANDBOX_MODE`, `OMNICODE_SANDBOX_BACKEND`, `OMNICODE_SANDBOX_NETW
 | `keep_tokens` | `30000` | Recent-context token budget |
 | `tool_output_max_chars` | `4096` | Per-tool-output cap in recent context |
 | `clear_tool_results` | `true` | Clear stale tool results before a request |
+| `trigger_ratio` | `0.50` | Agent compressor trigger ratio |
+| `hygiene_ratio` | `0.85` | Session hygiene safety-net ratio |
+| `models` | `{}` | Per-model trigger map: `"substr"` or `"provider:substr"` → ratio (longest match wins) |
+| `protect_first` | `3` | Protected head messages for compression boundaries |
+| `protect_last` | `20` | Protected tail messages for compression boundaries |
+| `min_context` | `64000` | Minimum context floor in tokens (capped at 85% of small windows) |
+| `overflow_cooldown_secs` | `300` | Failure cooldown after provider-proven context overflow (`0` disables) |
 
 Env: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTION_KEEP_TOKENS`,
-`OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`.
+`OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`,
+`OMNICODE_COMPACTION_TRIGGER_RATIO`, `OMNICODE_COMPACTION_HYGIENE_RATIO`.
 
 ## `[loop_control]`
 

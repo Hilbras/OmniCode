@@ -93,7 +93,7 @@ fn sse_text(text: &str) -> String {
     let body = format!(
         "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
         serde_json::json!({"choices":[{"delta":{"content":text}}]}),
-        serde_json::json!({"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}})
+        serde_json::json!({"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1500,"completion_tokens":500}})
     );
     body
 }

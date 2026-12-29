@@ -11,9 +11,7 @@ use omnicode_providers::Message;
 
 use crate::compaction::{CompactOptions, compact_session_with};
 use crate::compaction_clear::ToolResultClearer;
-use crate::compaction_env::{
-    build_recovery_sections, journal_path, model_window_for_alias, should_auto_compact,
-};
+use crate::compaction_env::{build_recovery_sections, journal_path, model_window_for_alias};
 use crate::compaction_files::{RecentlyTouchedFile, RecentlyTouchedFilesTracker};
 use crate::compaction_micro::{MicrocompactionOptions, microcompact_context};
 use crate::events::SdkEvent;
@@ -101,13 +99,47 @@ pub fn window_tokens(config: &Config, home: &Path, model_alias: &str) -> u64 {
 }
 
 /// Whether auto-compaction is enabled (config `[compaction].auto`, default
-/// true) and the turn should compact before running.
+/// true) and the turn should compact before running. Uses default model scope
+/// and the current clock; runtime turns call `maybe_auto_compact_for`.
 pub fn auto_compaction_due(events: &[SdkEvent], config: &Config, window_tokens: u64) -> bool {
-    if !config.compaction.resolve().auto || window_tokens == 0 {
+    auto_compaction_due_for(
+        events,
+        config,
+        window_tokens,
+        "",
+        "",
+        omnicode_kernel::now_ms(),
+    )
+}
+
+/// Gate decision for one explicit provider/model/window/clock: usage-anchored
+/// dual-layer thresholds, deferral to real usage, and overflow cooldown.
+pub fn auto_compaction_due_for(
+    events: &[SdkEvent],
+    config: &Config,
+    window_tokens: u64,
+    provider: &str,
+    model: &str,
+    now_ms: i64,
+) -> bool {
+    let resolved = config.compaction.resolve();
+    if !resolved.auto || window_tokens == 0 {
         return false;
     }
     let history = crate::runtime_history::history_from_events(events);
-    if history.is_empty() || !should_auto_compact(&history, window_tokens) {
+    if history.is_empty() {
+        return false;
+    }
+    let gate = crate::compaction_thresholds::evaluate_gate(
+        events,
+        &history,
+        &resolved,
+        provider,
+        model,
+        window_tokens,
+        now_ms,
+    );
+    if !gate.due {
         return false;
     }
     // Skip when the last compaction already covers everything since: nothing
@@ -123,6 +155,36 @@ pub fn auto_compaction_due(events: &[SdkEvent], config: &Config, window_tokens: 
     true
 }
 
+/// Record durable turn-end compaction state: provider-overflow failure
+/// cooldown and the persisted usage anchor.
+pub fn record_turn_compaction_state(
+    handle: &SessionHandle,
+    config: &Config,
+    result: &omnicode_agent::TurnResult,
+) -> Vec<SdkEvent> {
+    let mut events = Vec::new();
+    if result.outcome == omnicode_agent::TurnOutcome::Failed
+        && let Some(error) = result.events.iter().rev().find_map(|event| {
+            (event.kind == "note")
+                .then(|| event.payload.get("error").and_then(|v| v.as_str()))
+                .flatten()
+        })
+        && crate::compaction_thresholds::is_context_overflow_error(error)
+        && let Ok(Some(event)) = crate::compaction_thresholds::record_overflow_cooldown(
+            handle,
+            config,
+            omnicode_kernel::now_ms(),
+            error,
+        )
+    {
+        events.push(event);
+    }
+    if let Ok(Some(event)) = crate::usage_anchor::persist_from_events(handle) {
+        events.push(event);
+    }
+    events
+}
+
 /// Run auto-compaction before a turn when due. Returns the events recorded
 /// (empty when nothing ran).
 pub fn maybe_auto_compact(
@@ -131,11 +193,30 @@ pub fn maybe_auto_compact(
     cwd: &Path,
     window_tokens: u64,
 ) -> Vec<SdkEvent> {
+    maybe_auto_compact_for(handle, config, cwd, window_tokens, "")
+}
+
+/// Auto-compaction for one session model alias (per-model thresholds).
+pub fn maybe_auto_compact_for(
+    handle: &SessionHandle,
+    config: &Config,
+    cwd: &Path,
+    window_tokens: u64,
+    model_alias: &str,
+) -> Vec<SdkEvent> {
+    let (provider, model) = crate::runtime_config::split_model_alias(model_alias, config);
     let events = match handle.events() {
         Ok(events) => events,
         Err(_) => return Vec::new(),
     };
-    if !auto_compaction_due(&events, config, window_tokens) {
+    if !auto_compaction_due_for(
+        &events,
+        config,
+        window_tokens,
+        &provider,
+        &model,
+        omnicode_kernel::now_ms(),
+    ) {
         return Vec::new();
     }
     let before_seq = events.last().map(|e| e.seq).unwrap_or(0);

@@ -80,5 +80,7 @@ interface SdkEvent {
 | `approval_requested` | `{approval_id, tool_call_id, tool_name, action, args}` |
 | `approval_decided` | `{approval_id, decision (allow/allow_session/deny), fingerprint}` |
 | `hook_decision` | `{event, target, action, reason, matched, failed}` |
+| `note` (usage anchor) | `{usage_anchor: {prompt_tokens, completion_tokens, content_fingerprint, message_count, ts} \| null}` |
+| `note` (compaction cooldown) | `{compaction_cooldown: {until_ms, seconds, reason, provider_proven, error} \| null}` |
 | `memory_updated` | `{id, action, scope, trust, status}` |
 | `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, ...}` |
