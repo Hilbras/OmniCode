@@ -16,7 +16,7 @@ only); this page summarizes the public state.
 - **Config** — layered TOML with managed tier and environment overrides.
 - **Agent loop** — retries, loop guards, message-shape invariants, durable tool identity,
   settlement.
-- **Tools** — 41 builtin tools: read/write/edit/patch, glob, grep, bash, todo, goals, plan mode,
+- **Tools** — 42 builtin tools: read/write/edit/patch, glob, grep, bash, todo, goals, plan mode,
   notebook, worktree, records, context, background tasks, cron, automations, subagents, swarm.
 - **TUI** — trust gate, transcript, markdown, tool cards, editor, footer, approval panel, question
   dialog, slash pages, streaming motion.
@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1139 tests** across the workspace.
+Current test suite: **1155 tests** across the workspace.
 
 ## Wave 1 — runtime (complete)
 
@@ -52,7 +52,7 @@ Current test suite: **1139 tests** across the workspace.
 - **Compression thresholds & usage anchor** — 2 of 2 tasks done (persistent provider usage anchors, dual-layer agent/hygiene thresholds, small-window trigger math, per-model overrides, provider-overflow cooldown, prune-before-summary, deterministic fallback summaries, `ContextEngine` seam, manual `/compact` modes across TUI/CLI, overflow single-retry and context-length cache).
 - **Auxiliary model routes & credential pool** — 2 of 2 tasks done (`[auxiliary.<task>]` pins/auto routes, observer-only `pre/post_auxiliary_call` events isolated from main-loop hooks, aux title generation, compression routing; multi-key credential pool with per-scope rotation, 429/5xx/auth cooldowns, rate-limit backoff, health probe, typed exhaustion, ordered per-task fallback chains with optional main fallback, and stream watchdog).
 - **Permission policy algebra & statements** — 2 of 2 tasks done (composable `Rules`/`Override`/`Fallback` algebra, explicit-only actions, wildcards, case-aware path matching, algebra-backed `decide_call`/`preview_call`; ordered `[policy]` statements with `provider.use`, `tool.use`, `integration.connect`, `integration.use`, `mcp.use`, `skill.use`, `plugin.use`, `websearch.use` gates, repo < user < org < managed layers, last-match wildcards, legacy `enabled_providers`/`disabled_providers` migration, and gate-only `tool.use` that never grants permission).
-- **File history snapshots & restore** — 1 of 4 tasks done (`crates/history`: content-addressed pre/post file snapshots in the blob CAS, `history/turns.jsonl`, dedupe, bounded diffs, drift-checked/force restore with created-file deletion, typed missing-snapshot errors, oldest-first retention, store lock/maintenance, dev/ino-corroborated orphan pruning, optional shared-ref git checkpoints; SDK per-turn recording + `file_changed`/`turn_diff`/`file_restored` events + history-backed `RestoreFile` behind `file_restore`; `/restore` and `/add-dir` TUI commands; workspace `additional_dirs` in path policy + prompt context; optional history export). Search depth, media, export/import/apply and budgets remain.
+- **File history, search & restore** — 2 of 4 tasks done (`crates/history`: content-addressed pre/post file snapshots in the blob CAS, `history/turns.jsonl`, dedupe, bounded diffs, drift-checked/force restore with created-file deletion, typed missing-snapshot errors, oldest-first retention, store lock/maintenance, dev/ino-corroborated orphan pruning, optional shared-ref git checkpoints; SDK per-turn recording + `file_changed`/`turn_diff`/`file_restored` events + history-backed `RestoreFile` behind `file_restore`; `/restore` and `/add-dir` TUI commands; workspace `additional_dirs` in path policy + prompt context; optional history export; FTS search migration/rebuild, filtered session/global search with snippets/pagination/honest incomplete, large-scan worker, open-session live tail, `SearchSessions` browse-around + optional auxiliary summary, CLI search). Media, export/import/apply and budgets remain.
 - OAuth device flow and token store; provider conformance and reasoning replay.
 - MCP Streamable HTTP and legacy SSE transports, OAuth, elicitation.
 - Sandbox: landlock/seccomp/cgroups, macOS Seatbelt, Windows AppContainer; egress broker.

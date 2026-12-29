@@ -131,7 +131,9 @@ Env: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTI
 ## `[auxiliary.<task>]`
 
 Per-task routes for auxiliary model calls. Tasks: `compression`, `title`, `search_summary`,
-`vision`, `curator`, `memory_consolidation`. Each task block accepts only these fields (unknown
+`vision`, `curator`, `memory_consolidation`. `search_summary` powers the optional summary in the
+`SearchSessions` tool (explicit `summarize: true`); when unconfigured, search still returns hits
+with a summary note. Each task block accepts only these fields (unknown
 fields and unknown task tables fail config load):
 
 | Field | Meaning |

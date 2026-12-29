@@ -92,6 +92,8 @@ pub struct AgentConfig {
     /// File-history port: snapshots before mutating writes and backs the
     /// `RestoreFile` tool.
     pub history_port: Option<std::sync::Arc<dyn omnicode_tools::HistoryPort>>,
+    /// Host session-search port injected into `SearchSessions`.
+    pub search_port: Option<std::sync::Arc<dyn omnicode_tools::SearchPort>>,
     /// Additional workspace roots (`/add-dir` / `[workspace] additional_dirs`)
     /// allowed by path policy.
     pub additional_dirs: Vec<std::path::PathBuf>,
@@ -163,6 +165,7 @@ impl AgentConfig {
             automation_port: None,
             memory_port: None,
             history_port: None,
+            search_port: None,
             additional_dirs: Vec::new(),
             hooks: None,
             subagent_port: None,

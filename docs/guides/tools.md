@@ -25,7 +25,7 @@ directory (`<home>/tool-spills`). Read-only tools are cached per turn.
 `side_effect` values: `none`, `session`, `workspace`, `external`, `all`. `disclosure` controls
 deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` activates them).
 
-## Builtin tools (41)
+## Builtin tools (42)
 
 ### Files & search
 
@@ -37,6 +37,7 @@ deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` ac
 | `ApplyPatch` | no | Apply a unified diff/patch |
 | `Glob` | yes | Find files by glob pattern |
 | `Grep` | yes | Search file contents with regex |
+| `SearchSessions` | yes | Search past session transcripts with filters, snippets, pagination, browse-around (`around` message id) and optional auxiliary-model summary |
 | `RestoreFile` | no | Restore files to pre-turn state from session history (requires `[experimental] file_restore`) |
 | `NotebookEdit` | no | Edit notebook cells |
 

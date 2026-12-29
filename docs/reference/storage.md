@@ -60,12 +60,25 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
 
 - **Truth** is `wire.jsonl` per agent — append-only, hash-chained. Corruption is repaired to the
   valid prefix with a typed correction, never a panic.
-- **Derived** is `index/omnicode.db` — SQLite projection with FTS5 for session listing and event
-  search. It is rebuildable with `omnicode session rebuild-index`.
+- **Derived** is `index/omnicode.db` — SQLite projection with FTS5 for session listing and
+  session-transcript search (`search_docs` + `search_fts`, migrated from the legacy `events_fts`
+  table on open). It is rebuildable with `omnicode session rebuild-index`, which clears and
+  replays every wire log.
 - **Blobs** are content-addressed by BLAKE3 (`blobs/<hash>`), written atomically through a temp
   file and rename.
 - **Per-service stores** (`memory.json`, `review-queue.json`, `cron.json`, `automations.json`,
   task records) are written atomically (temp file + rename) and versioned.
+
+## Search projection
+
+`search_docs` holds one row per searchable event (`doc_id, session_id, agent_id, seq, kind, role,
+ts, text`) and `search_fts` is an external-content FTS5 table (`content='search_docs',
+content_rowid='doc_id'`, porter unicode61) kept in sync by insert/delete triggers. Only user
+prompts, assistant message text and bounded tool outputs are indexed (notes, tool calls and
+deltas are not); tool outputs are capped at 8,000 characters. `PRAGMA user_version` tracks the
+search schema (`SEARCH_SCHEMA_VERSION = 2`); opening an older database drops `events_fts` and
+reindexes the documents from the projected `events` table. When FTS5 is unavailable, queries fall
+back to `LIKE` over `search_docs`.
 
 ## Memory layout
 

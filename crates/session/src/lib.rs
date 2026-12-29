@@ -361,6 +361,7 @@ impl SessionStore {
 
     /// Rebuild the SQLite index from every wire log on disk.
     pub fn rebuild_index(&self) -> Result<u64> {
+        self.index.clear_projection()?;
         let sessions_dir = self.home.join("sessions");
         let mut count = 0u64;
         let entries = fs::read_dir(&sessions_dir)?;

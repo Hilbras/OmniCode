@@ -28,6 +28,7 @@ pub mod question;
 pub mod registry;
 pub mod scheduler;
 pub mod schema;
+pub mod search_port;
 pub mod sensitive;
 pub mod spill;
 pub mod task_inline;
@@ -50,9 +51,10 @@ pub use path_policy::{PathPolicy, PathVerdict, is_sensitive_file};
 pub use ports::{
     AutomationCreateView, AutomationPort, AutomationView, CronCreateRequest, CronJobView, CronPort,
     FetchUrlPort, FetchUrlRequest, FetchUrlResponse, HistoryPort, LspPort, MediaPort, NotifyPort,
-    PermissionGrant, PermissionPort, PermissionRuleRequest, SearchPort, SubagentInfo,
-    SubagentOutcome, SubagentPort, SubagentRequest, SubagentStopResult, SwarmPort, WebSearchPort,
-    WebSearchRequest, WebSearchResponse, WebSearchResult,
+    PermissionGrant, PermissionPort, PermissionRuleRequest, SearchHitView, SearchPort,
+    SearchRequestView, SearchResponseView, SubagentInfo, SubagentOutcome, SubagentPort,
+    SubagentRequest, SubagentStopResult, SwarmPort, WebSearchPort, WebSearchRequest,
+    WebSearchResponse, WebSearchResult,
 };
 pub use registry::{Entry, Registry, is_reserved_tool_name, normalize_tool_name};
 pub use scheduler::{BatchOutcome, Scheduler};

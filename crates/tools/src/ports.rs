@@ -126,11 +126,7 @@ pub trait HistoryPort: Send + Sync {
     }
 }
 
-pub trait SearchPort: Send + Sync {
-    fn search_sessions(&self, _query: &str, _limit: usize) -> Result<Vec<String>, String> {
-        Err("search port unavailable".into())
-    }
-}
+pub use crate::search_port::{SearchHitView, SearchPort, SearchRequestView, SearchResponseView};
 
 pub trait LspPort: Send + Sync {
     fn diagnostics(&self, _path: &str) -> Result<String, String> {

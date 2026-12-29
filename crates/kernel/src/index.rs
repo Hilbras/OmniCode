@@ -3,12 +3,14 @@
 //! The projection is disposable: delete `index/omnicode.db` and rebuild from
 //! `sessions/*/agents/*/wire.jsonl` at any time.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use omnicode_protocol::{EventRecord, SessionMeta};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::Result;
+use crate::search::{SearchPage, SearchQuery};
+use crate::search_schema::init_search_schema;
 
 const SCHEMA: &str = r#"
 PRAGMA journal_mode = WAL;
@@ -61,7 +63,8 @@ CREATE INDEX IF NOT EXISTS inbox_pending ON inbox (session_id, status, seq);
 /// SQLite index over sessions and events.
 pub struct Index {
     pub(crate) conn: Connection,
-    fts: bool,
+    pub(crate) fts: bool,
+    pub(crate) path: Option<PathBuf>,
 }
 
 impl Index {
@@ -73,8 +76,12 @@ impl Index {
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
         ensure_session_columns(&conn)?;
-        let fts = Self::try_init_fts(&conn);
-        Ok(Self { conn, fts })
+        let fts = init_search_schema(&conn)?;
+        Ok(Self {
+            conn,
+            fts,
+            path: Some(path.to_path_buf()),
+        })
     }
 
     /// In-memory index (tests).
@@ -82,24 +89,12 @@ impl Index {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
         ensure_session_columns(&conn)?;
-        let fts = Self::try_init_fts(&conn);
-        Ok(Self { conn, fts })
-    }
-
-    fn try_init_fts(conn: &Connection) -> bool {
-        let ok = conn
-            .execute_batch(
-                r#"
-                CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(
-                    session_id UNINDEXED, agent_id UNINDEXED, seq UNINDEXED, text
-                );
-                "#,
-            )
-            .is_ok();
-        if !ok {
-            tracing::warn!("FTS5 unavailable; falling back to LIKE search");
-        }
-        ok
+        let fts = init_search_schema(&conn)?;
+        Ok(Self {
+            conn,
+            fts,
+            path: None,
+        })
     }
 
     pub fn has_fts(&self) -> bool {
@@ -135,9 +130,10 @@ impl Index {
         Ok(())
     }
 
-    /// Insert an event row (ignored if already present).
+    /// Insert an event row (ignored if already present) and project its
+    /// searchable text into `search_docs`.
     pub fn insert_event(&self, record: &EventRecord) -> Result<()> {
-        self.conn.execute(
+        let inserted = self.conn.execute(
             "INSERT OR IGNORE INTO events (session_id, agent_id, seq, kind, ts, hash, payload)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
@@ -150,12 +146,8 @@ impl Index {
                 record.payload.to_string()
             ],
         )?;
-        if self.fts {
-            let text = record.payload.to_string();
-            self.conn.execute(
-                "INSERT INTO events_fts (session_id, agent_id, seq, text) VALUES (?1, ?2, ?3, ?4)",
-                params![record.session_id, record.agent_id, record.seq as i64, text],
-            )?;
+        if inserted > 0 {
+            self.index_event_doc(record)?;
         }
         self.apply_inbox_event(record)?;
         Ok(())
@@ -188,42 +180,49 @@ impl Index {
 
     /// Remove a session and all its indexed events.
     pub fn delete_session(&self, id: &str) -> Result<()> {
+        self.remove_session_docs(id)?;
         self.conn
             .execute("DELETE FROM events WHERE session_id = ?1", params![id])?;
         self.conn
             .execute("DELETE FROM inbox WHERE session_id = ?1", params![id])?;
-        if self.fts {
-            let _ = self
-                .conn
-                .execute("DELETE FROM events_fts WHERE session_id = ?1", params![id]);
-        }
         self.conn
             .execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
         Ok(())
     }
 
-    /// Search event payloads. Uses FTS5 when available, else LIKE.
+    /// Search indexed event text (compatibility helper; same search layer as
+    /// [`Index::search`], returning full event records).
     pub fn search_events(&self, query: &str, limit: usize) -> Result<Vec<EventRecord>> {
-        let limit = limit.clamp(1, 500) as i64;
-        if self.fts {
-            let q = fts_query(query);
-            let mut stmt = self.conn.prepare(
-                "SELECT e.session_id, e.agent_id, e.seq, e.kind, e.ts, e.hash, e.payload
-                 FROM events_fts f JOIN events e
-                   ON e.session_id = f.session_id AND e.agent_id = f.agent_id AND e.seq = f.seq
-                 WHERE events_fts MATCH ?1
-                 ORDER BY f.rank LIMIT ?2",
-            )?;
-            let rows = stmt.query_map(params![q, limit], row_to_record)?;
-            return collect(rows);
+        let page: SearchPage = self.search(&SearchQuery {
+            text: query.to_string(),
+            limit: limit.clamp(1, 500),
+            ..Default::default()
+        })?;
+        let mut out = Vec::new();
+        for hit in page.hits {
+            if let Some(record) = self.get_event(&hit.session_id, &hit.agent_id, hit.seq)? {
+                out.push(record);
+            }
         }
-        let like = format!("%{}%", query.replace('%', "\\%").replace('_', "\\_"));
-        let mut stmt = self.conn.prepare(
-            "SELECT session_id, agent_id, seq, kind, ts, hash, payload
-             FROM events WHERE payload LIKE ?1 ESCAPE '\\' ORDER BY ts DESC LIMIT ?2",
-        )?;
-        let rows = stmt.query_map(params![like, limit], row_to_record)?;
-        collect(rows)
+        Ok(out)
+    }
+
+    /// Fetch one projected event by key.
+    pub fn get_event(
+        &self,
+        session_id: &str,
+        agent_id: &str,
+        seq: u64,
+    ) -> Result<Option<EventRecord>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT session_id, agent_id, seq, kind, ts, hash, payload
+                 FROM events WHERE session_id = ?1 AND agent_id = ?2 AND seq = ?3",
+                params![session_id, agent_id, seq as i64],
+                row_to_record,
+            )
+            .optional()?)
     }
 
     /// Number of indexed events.
@@ -289,28 +288,4 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<EventRecord> {
         prev: String::new(),
         hash: row.get(5)?,
     })
-}
-
-fn collect(
-    rows: rusqlite::MappedRows<'_, impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<EventRecord>>,
-) -> Result<Vec<EventRecord>> {
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row?);
-    }
-    Ok(out)
-}
-
-/// Turn a user string into a safe FTS5 match expression (quoted terms, AND).
-fn fts_query(query: &str) -> String {
-    let terms: Vec<String> = query
-        .split_whitespace()
-        .filter(|t| !t.is_empty())
-        .map(|t| format!("\"{}\"", t.replace('"', "\"\"")))
-        .collect();
-    if terms.is_empty() {
-        "\"\"".to_string()
-    } else {
-        terms.join(" ")
-    }
 }

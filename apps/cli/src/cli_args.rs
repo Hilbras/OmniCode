@@ -2,6 +2,9 @@
 //! global resume alias (the `prompt` subcommand keeps its own `--session`).
 
 use std::ffi::OsString;
+use std::path::PathBuf;
+
+use clap::Subcommand;
 
 pub fn normalize_args<I: IntoIterator<Item = OsString>>(args: I) -> Vec<OsString> {
     let mut out = Vec::new();
@@ -48,4 +51,63 @@ mod tests {
             .collect();
         assert_eq!(out, vec!["omnicode", "prompt", "--session", "s-2", "hi"]);
     }
+}
+
+#[derive(Subcommand, Debug)]
+pub enum SessionCmd {
+    /// Create a new session.
+    Create {
+        #[arg(long, default_value = "New session")]
+        title: String,
+    },
+    /// List sessions.
+    List,
+    /// Show session metadata and projected state.
+    Show { id: String },
+    /// Replay a session's wire log.
+    Replay {
+        id: String,
+        #[arg(long)]
+        upto: Option<u64>,
+    },
+    /// Search session transcripts (prompts, assistant replies, tool outputs).
+    Search {
+        query: String,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long)]
+        session: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        since: Option<String>,
+        #[arg(long)]
+        until: Option<String>,
+    },
+    /// Rename a session.
+    Rename { id: String, title: String },
+    /// Fork a session.
+    Fork {
+        id: String,
+        #[arg(long)]
+        at: Option<u64>,
+    },
+    /// Undo the last turn.
+    Undo { id: String },
+    /// Export a session as JSON.
+    Export { id: String },
+    /// Import a session from a JSON file.
+    Import { file: PathBuf },
+    /// Rebuild the SQLite index from wire logs.
+    RebuildIndex,
+    /// Compact a session's context (`here [N]`, focus text, --preview, --aggressive).
+    Compact {
+        id: String,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }

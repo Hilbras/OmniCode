@@ -11,11 +11,26 @@ pub mod cas;
 pub mod chain;
 pub mod index;
 mod index_inbox;
+mod index_search;
 pub use index_inbox::InboxRow;
+pub mod limits;
 pub mod replay;
+pub mod search;
+mod search_like;
+mod search_rows;
+mod search_schema;
+mod search_tail;
+pub mod search_text;
 pub mod wire;
 
 pub use replay::{Replay, SessionState};
+pub use search::{
+    REASON_SCAN_BUDGET, REASON_TIME_BUDGET, REASON_WORKER_FAILED, SearchHit, SearchLimits,
+    SearchPage, SearchQuery, parse_time_bound, preview_snippet,
+};
+pub use search_schema::SEARCH_SCHEMA_VERSION;
+pub use search_tail::{parse_message_id, tail_hits};
+pub use search_text::SearchKind;
 
 /// Kernel error type (typed, no panics on IO or corruption paths).
 #[derive(Debug, thiserror::Error)]

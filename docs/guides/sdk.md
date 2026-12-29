@@ -49,13 +49,25 @@ and optional `web_search` / `fetch_url` host ports.
 | `history_store`, `history_turns`, `history_status`, `history_diff` | File-history store, recorded turns, stats and bounded diff |
 | `restore_files(turn?, paths?, force)` | Restore pre-turn contents (gated by `[experimental] file_restore`) |
 | `export_with_history(include)` | Export with optional history records and snapshot blobs |
+| `search_sessions(&SearchQuery)`, `search_sessions_with(&SearchQuery, SearchLimits)`, `search_sessions_text(text, limit)` | Session-transcript search over the FTS projection with live-tail merge for unindexed open-session events |
 
 ### Harness
 
 `create_session`, `create_session_in`, `get_session`, `list_sessions`, `fork_session`,
 `export_session`, `export_session_with_history`, `import_session`, `delete_session`,
 `tools_catalog`, `skills_catalog`, `recover_claimed` (bounded startup recovery for active execution
-claims).
+claims), `search_sessions(&SearchQuery)` / `search_sessions_with(&SearchQuery, SearchLimits)`
+(global search over the index).
+
+### Search layer
+
+`omnicode_sdk::search` exposes `SearchQuery` filters (`text`, `session_id`, `agent_id`, `project`,
+`kind`, `since_ms`, `until_ms`, `offset`, `limit`), `SearchKind`, `SearchLimits`, `SearchPage`
+(`hits`, `total`, `has_more`, `complete`, `reason`, `offset`, `limit`, `live_tail`), `search_store`,
+`search_port` (the host `SearchPort` injected into `SearchSessions`) and `parse_time_bound`.
+`search_summary::summarize` calls the configured `[auxiliary.search_summary]` route through the
+auxiliary observer funnel. `SearchSessions` also supports browse-around via `Index::around` or the
+tool's `around` argument.
 
 ### Memory control
 

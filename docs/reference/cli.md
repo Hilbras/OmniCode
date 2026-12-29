@@ -43,7 +43,7 @@ indexed event count and the resolved config summary.
 | `list` | List sessions (`id`, `updated_at`, `title`) |
 | `show <ID>` | Show metadata and projected state |
 | `replay <ID> [--upto N]` | Replay a session's wire log |
-| `search <QUERY> [--limit N]` | Search indexed event payloads (default 20) |
+| `search <QUERY> [--limit N] [--offset N] [--session ID] [--project PATH] [--kind user\|assistant\|tool] [--since TIME] [--until TIME]` | Search session transcripts (prompts, assistant replies, bounded tool outputs) with snippets and pagination; notes incomplete results on stderr |
 | `rename <ID> <TITLE>` | Rename a session |
 | `fork <ID> [--at N]` | Fork a session |
 | `undo <ID>` | Undo the last turn |

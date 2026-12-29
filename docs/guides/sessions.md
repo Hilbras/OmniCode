@@ -17,7 +17,7 @@ for tasks, cron jobs, plans and approvals.
 | List | `omnicode session list` | `/sessions` | `harness.list_sessions()` |
 | Show | `omnicode session show <id>` | `/status` | `session.meta()` |
 | Replay | `omnicode session replay <id> [--upto N]` | resume replays the transcript | `session.events()` / `session.events_after(seq, filter)` |
-| Search | `omnicode session search <query> [--limit N]` | — | `store.index().search_events(...)` |
+| Search | `omnicode session search <query> [--limit N] [--offset N] [--session ID] [--project PATH] [--kind user\|assistant\|tool] [--since TIME] [--until TIME]` | — | `session.search_sessions(&SearchQuery)` / `harness.search_sessions(&SearchQuery)` / `sdk::search::search_store(&store, &query, limits)` |
 | Rename | `omnicode session rename <id> <title>` | `/title <title>` | `session.rename(title)` |
 | Fork | `omnicode session fork <id> [--at N]` | `/fork` | `harness.fork_session(id, at)` |
 | Undo | `omnicode session undo <id>` | `/undo` | `session.undo()` |
@@ -52,6 +52,41 @@ Every turn records durable events on `sessions/<id>/agents/<agent>/wire.jsonl`:
 Each record is hash-chained with BLAKE3 over its canonical fields and the previous hash. The SQLite
 projection (with FTS5 when available) is derived and rebuildable from the logs; corruption is
 repaired to the valid prefix rather than panicking.
+
+## Transcript search
+
+Session transcript search is a rebuildable SQLite FTS5 projection over durable event text. Only
+conversation text is indexed: user prompts (`prompt_submitted`, `steer_delivered`), assistant
+message text (`assistant_message`; thinking is not indexed) and bounded tool outputs
+(`tool_result`, first 8,000 chars). Notes, tool calls and deltas are not indexed. The legacy
+`events_fts` table is migrated on open (dropped and reindexed from the projected `events` table),
+and when FTS5 is unavailable the projection falls back to `LIKE`.
+
+- **Query filters** — `session_id`, `agent_id`, `project` (exact session `work_dir`), `kind`
+  (`user|assistant|tool`), inclusive `since_ms`/`until_ms`, `offset`, `limit` (default 20, max
+  100). Time bounds accept ISO dates (`YYYY-MM-DD`, `YYYY-MM-DDTHH:MM:SSZ`) or unix
+  seconds/milliseconds.
+- **Results** — every hit carries a stable `message_id` (`<session_id>:<seq>`), role, event kind,
+  timestamp, optional session title/work_dir and a snippet with `[[...]]` highlight markers around
+  matched terms. `SearchPage` reports `{hits, total, has_more, complete, reason?, offset, limit,
+  live_tail}`; an empty query returns an empty complete page.
+- **Honest limits** — scans above 5,000 indexed documents run on a worker thread with its own
+  SQLite connection; above 50,000 documents the page is returned `complete: false, reason:
+  "scan_budget_exceeded"` with `total: null`, and an expired wall-clock budget reports
+  `reason: "time_budget_exceeded"`.
+- **Live tail** — `SessionHandle` search merges unindexed wire records above the indexed watermark
+  for the open session (read-only) and reports `live_tail`; results are sorted and deduplicated by
+  `message_id`.
+- **Browse around** — `Index::around` and the `SearchSessions` tool's `around` argument (a
+  `message_id`, or a numeric seq in the current session) return the messages surrounding that
+  point with a `window` (default 3, max 20).
+- **Optional LLM recall** — `SearchSessions` with `summarize: true` sends the query and bounded
+  hit excerpts through the `[auxiliary.search_summary]` route via the observer-only auxiliary funnel
+  (`pre_auxiliary_call`/`post_auxiliary_call`, no main-loop hooks). Hits are always returned;
+  missing configuration or model failures surface as `summary_note` instead of failing the tool.
+- **CLI & rebuild** — `omnicode session search` uses the same SDK/kernel layer and prints
+  `session_id<TAB>seq<TAB>role<TAB>kind<TAB>snippet`; `omnicode session rebuild-index` clears and
+  rebuilds the projection (including search documents) from all wire logs.
 
 ## Turn history
 

@@ -38,6 +38,7 @@ mod read_status;
 mod records;
 mod records_source;
 mod restore;
+mod search_sessions;
 mod search_util;
 mod select;
 mod skill_tool;
@@ -65,6 +66,7 @@ pub fn register_all(registry: &mut Registry) {
     patch::register(registry);
     glob_tool::register(registry);
     grep_tool::register(registry);
+    search_sessions::register(registry);
     bash::register(registry);
     todo::register(registry);
     goal_tools::register(registry);

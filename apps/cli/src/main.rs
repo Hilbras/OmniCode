@@ -13,8 +13,10 @@ mod cli_args;
 mod prompt;
 mod sdk_cmd;
 mod session_compact;
+mod session_search;
 mod tui_launch;
 use agent_select::resolve_agent_selection;
+use cli_args::SessionCmd;
 use prompt::run_prompt;
 use sdk_cmd::SdkCmd;
 use tui_launch::run_tui;
@@ -109,53 +111,6 @@ enum SkillsCmd {
         cwd: PathBuf,
         #[arg(long, default_value_t = 6000)]
         budget: usize,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-enum SessionCmd {
-    /// Create a new session.
-    Create {
-        #[arg(long, default_value = "New session")]
-        title: String,
-    },
-    /// List sessions.
-    List,
-    /// Show session metadata and projected state.
-    Show { id: String },
-    /// Replay a session's wire log.
-    Replay {
-        id: String,
-        #[arg(long)]
-        upto: Option<u64>,
-    },
-    /// Search indexed event payloads.
-    Search {
-        query: String,
-        #[arg(long, default_value_t = 20)]
-        limit: usize,
-    },
-    /// Rename a session.
-    Rename { id: String, title: String },
-    /// Fork a session.
-    Fork {
-        id: String,
-        #[arg(long)]
-        at: Option<u64>,
-    },
-    /// Undo the last turn.
-    Undo { id: String },
-    /// Export a session as JSON.
-    Export { id: String },
-    /// Import a session from a JSON file.
-    Import { file: PathBuf },
-    /// Rebuild the SQLite index from wire logs.
-    RebuildIndex,
-    /// Compact a session's context (`here [N]`, focus text, --preview, --aggressive).
-    Compact {
-        id: String,
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-        args: Vec<String>,
     },
 }
 
@@ -265,16 +220,28 @@ fn run(cli: Cli) -> Result<(), String> {
                         .map_err(|e| e.to_string())?;
                     print_json(&state)
                 }
-                SessionCmd::Search { query, limit } => {
-                    let hits = store
-                        .index()
-                        .search_events(query, *limit)
-                        .map_err(|e| e.to_string())?;
-                    for r in hits {
-                        println!("{}\t{}\t{}\t{}", r.session_id, r.seq, r.kind, r.payload);
-                    }
-                    Ok(())
-                }
+                SessionCmd::Search {
+                    query,
+                    limit,
+                    offset,
+                    session,
+                    project,
+                    kind,
+                    since,
+                    until,
+                } => session_search::run(
+                    &store,
+                    session_search::SearchArgs {
+                        query: query.clone(),
+                        limit: *limit,
+                        offset: *offset,
+                        session: session.clone(),
+                        project: project.clone(),
+                        kind: kind.clone(),
+                        since: since.clone(),
+                        until: until.clone(),
+                    },
+                ),
                 SessionCmd::Rename { id, title } => {
                     print_json(&store.rename(id, title).map_err(|e| e.to_string())?)
                 }

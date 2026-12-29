@@ -30,7 +30,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | Crate | Responsibility |
 | --- | --- |
 | `protocol` | Wire contract: event records, ids, versions, JSON Schema |
-| `kernel` | Append-only wire log (BLAKE3 chain), blob CAS, SQLite/FTS5 index, replay |
+| `kernel` | Append-only wire log (BLAKE3 chain), blob CAS, SQLite/FTS5 index + searchable event-text projection, replay |
 | `session` | Session lifecycle: create/open/fork/undo/export/import |
 | `config` | Layered TOML config (global → project → org → managed) + ordered `[policy]` statements |
 | `prompt` | Layered system prompt assembly, AGENTS.md/SYSTEM.md/SOUL.md, reminders |
@@ -48,7 +48,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `memory` | Records, scopes, trust algebra, retrieval, curated snapshot |
 | `hooks` | Hook rules, matcher, process runner, decisions |
 | `history` | Content-addressed file snapshots, bounded diffs, restore, retention, store lock/orphan guard, optional git checkpoints |
-| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, schema |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow
