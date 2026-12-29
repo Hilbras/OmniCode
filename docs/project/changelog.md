@@ -13,7 +13,7 @@ description: Release history and notable changes.
   import, replay), layered config.
 - Agent loop with retries, loop guards, message-shape invariants, durable tool identity and
   settlement.
-- 42 builtin tools, provider adapters (OpenAI Chat/Responses, Anthropic, Google GenAI) and 17
+- 43 builtin tools, provider adapters (OpenAI Chat/Responses, Anthropic, Google GenAI) and 17
   provider presets over a rustls egress broker.
 - Sandbox (bubblewrap), tree-sitter-bash shell policy, permission modes and approvals.
 - Skills, MCP client (stdio + in-process), compaction, prompt context and prompt-surface snapshots.
@@ -38,6 +38,7 @@ description: Release history and notable changes.
 - **Policy statements & managed/org delivery** — ordered `[policy]` `{effect, action, resource}` statements for provider, tool, integration connect/use, MCP, skill, plugin and web search gates; wildcard last-match evaluation; repo < user < org < managed precedence; legacy `enabled_providers`/`disabled_providers` migration; gate-only `tool.use` that refuses calls without ever turning ask into allow; provider resolution, tool admission, MCP connect, skill catalog, plugin contribution and web search port gates.
 - **File history & restore** — `crates/history` with content-addressed before/after file snapshots in the shared blob CAS, `history/turns.jsonl` turn records, dedupe and bounded diffs; drift-checked restore with `--force`, created-file deletion and typed missing-snapshot errors; oldest-first retention, store lock/maintenance, dev/ino-corroborated orphan pruning and optional shared-ref git checkpoints; SDK per-turn recording (`file_changed`/`turn_diff`/`file_restored`), history-backed `RestoreFile` behind `[experimental] file_restore`, `/restore` and `/add-dir` TUI commands, workspace `additional_dirs` path-policy/prompt inclusion, and optional history export.
 - **Session transcript search** — rebuildable FTS5 projection over user prompts, assistant messages and bounded tool outputs with legacy `events_fts` migration and LIKE fallback; filtered session/global queries (`session_id`, project, role, time range), `[[...]]` snippets, pagination and honest incomplete metadata (`reason`, `total: null`), large-scan worker, live tail merge for unindexed open-session events, browse-around by message id, the read-only `SearchSessions` tool, optional `[auxiliary.search_summary]` LLM summarization through the auxiliary observer funnel, and CLI `session search` on the same layer.
+- **Media reads** — new `crates/media` for PNG/JPEG/WebP/GIF-first-frame decoding, max-edge resizing, region crops, full-resolution reads and budget-bounded re-encoding (PNG/JPEG ladders), 100 MB media cap, media type sniffing, video first-frame extraction via optional ffmpeg (typed unsupported fallback), `[image]` config with `OMNICODE_IMAGE_*` overrides, model `image_in`/`video_in` capability metadata with optional cache, and the `ReadMediaFile` tool with CAS blob storage, typed error guidance and registry/capability gating in main and subagent turns.
 
 ### Interfaces
 
@@ -49,4 +50,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 22 workspace crates, 1155 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 23 workspace crates, 1173 tests, clippy/fmt/guards/schema/prompt-surface clean.

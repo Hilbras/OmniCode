@@ -263,6 +263,7 @@ pub(crate) fn execute_prompt_turn(
     agent_config.subagent_port = Some(Arc::new(subagent_runner));
     agent_config.task_port = Some(task_manager.clone());
     agent_config.hooks = hook_runner.clone();
+    crate::media_runtime::attach_turn(&mut agent_config, &mut registry, handle, &runtime);
     let hist = crate::runtime_helpers::apply_ports(&mut agent_config, handle, config, cwd);
     let appended: Arc<Mutex<Vec<SdkEvent>>> = Arc::new(Mutex::new(Vec::new()));
     let hooks = ProviderHooks {

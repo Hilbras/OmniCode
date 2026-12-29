@@ -5,7 +5,7 @@ description: Crate map, layering, data flow and durability model.
 
 # Architecture overview
 
-OmniCode is a Cargo workspace with 22 crates and a thin CLI binary. Layering is enforced by
+OmniCode is a Cargo workspace with 23 crates and a thin CLI binary. Layering is enforced by
 `scripts/guard-layering.mjs`.
 
 ## Crate map
@@ -25,7 +25,7 @@ OmniCode is a Cargo workspace with 22 crates and a thin CLI binary. Layering is 
 ```
 
 Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `config`, `cron`,
-`memory`, `skills`, `mcp`, `egress`, `sandbox`, `shell-policy`, `hooks`) have no dependency cycles.
+`memory`, `skills`, `mcp`, `egress`, `sandbox`, `shell-policy`, `hooks`, `media`) have no dependency cycles.
 
 | Crate | Responsibility |
 | --- | --- |
@@ -38,7 +38,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `skills` | SKILL.md parser, discovery, trust, catalog, activation, scan, lock |
 | `mcp` | MCP client, config, policy, naming, grants, transports, pool, OAuth store |
 | `egress` | Policy-checked HTTP/SSE client over rustls |
-| `providers` | 4 wire adapters + 17 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog |
+| `providers` | 4 wire adapters + 17 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog, model media capability metadata |
 | `sandbox` | Bubblewrap execution plans, availability probe, policy selection |
 | `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
 | `agent` | Turn state machine: prompt → model → tools → settle; policy algebra, statement gates + path case matching |
@@ -48,6 +48,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `memory` | Records, scopes, trust algebra, retrieval, curated snapshot |
 | `hooks` | Hook rules, matcher, process runner, decisions |
 | `history` | Content-addressed file snapshots, bounded diffs, restore, retention, store lock/orphan guard, optional git checkpoints |
+| `media` | Image decode/resize/region crop/budget compression, media type sniffing, video limits and first-frame extraction fallback |
 | `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 

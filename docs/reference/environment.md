@@ -29,6 +29,14 @@ ignored for typed overrides.
 | `OMNICODE_MEMORY_DIR` | Store directory override |
 | `OMNICODE_MEMORY_MAX_CONTENT_CHARS` | Content cap override |
 
+## Media
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_IMAGE_MAX_EDGE_PX` | `[image].max_edge_px` override (positive integer; default 2000) |
+| `OMNICODE_IMAGE_READ_BYTE_BUDGET` | `[image].read_byte_budget` override (positive bytes; default 262144) |
+| `OMNICODE_FFMPEG` | `ffmpeg` command used for video first-frame extraction (default `ffmpeg`) |
+
 ## Loop control
 
 `OMNICODE_MAX_STEPS`, `OMNICODE_RETRY_MAX_RETRIES`, `OMNICODE_RETRY_BASE_DELAY_MS`,

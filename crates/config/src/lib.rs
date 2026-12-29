@@ -30,6 +30,7 @@ pub use memory::{
 pub use plugins::PluginsSection;
 pub mod compaction;
 pub mod hooks;
+pub mod image;
 pub use compaction::{
     COMPACTION_AUTO_ENV, COMPACTION_CLEAR_TOOL_RESULTS_ENV, COMPACTION_HYGIENE_RATIO_ENV,
     COMPACTION_KEEP_TOKENS_ENV, COMPACTION_MODEL_ENV, COMPACTION_TOOL_OUTPUT_MAX_CHARS_ENV,
@@ -38,6 +39,10 @@ pub use compaction::{
     DEFAULT_TRIGGER_RATIO, ResolvedCompactionConfig,
 };
 pub use hooks::{HookConfig, HookEventName, HooksSection};
+pub use image::{
+    DEFAULT_MAX_EDGE_PX as DEFAULT_IMAGE_MAX_EDGE_PX, DEFAULT_READ_BYTE_BUDGET,
+    IMAGE_MAX_EDGE_PX_ENV, IMAGE_READ_BYTE_BUDGET_ENV, ImageSection, ResolvedImageConfig,
+};
 pub mod identity;
 pub use identity::{
     DEFAULT_NAME, IDENTITY_NAME_ENV, IDENTITY_SLUG_ENV, IdentitySection, ResolvedIdentity,
@@ -90,6 +95,8 @@ pub struct Config {
     pub plugins: PluginsSection,
     pub policy: PolicySection,
     pub workspace: WorkspaceSection,
+    #[serde(default, skip_serializing_if = "ImageSection::is_empty")]
+    pub image: ImageSection,
     /// Legacy provider allow-list (migrated into `provider.use` statements).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled_providers: Option<Vec<String>>,
@@ -123,6 +130,7 @@ impl Default for Config {
             plugins: PluginsSection::default(),
             policy: PolicySection::default(),
             workspace: WorkspaceSection::default(),
+            image: ImageSection::default(),
             enabled_providers: None,
             disabled_providers: None,
         }

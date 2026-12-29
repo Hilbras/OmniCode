@@ -71,7 +71,7 @@ pub(crate) fn context_facts(
         history_port: config.history_port.clone(),
         search_port: config.search_port.clone(),
         lsp_port: None,
-        media_port: None,
+        media_port: config.media_port.clone(),
         notify_port: None,
         permission_port: None,
         web_search_port: config.web_search_port.clone(),

@@ -9,6 +9,7 @@ pub mod anthropic;
 pub mod anthropic_body;
 pub mod auxiliary;
 pub mod cache_plan;
+pub mod capabilities;
 pub mod catalog;
 pub mod credential_pool;
 pub mod error;
@@ -29,6 +30,7 @@ pub use adapter::{Provider, ProviderConfig};
 pub use auxiliary::{
     AuxRouteKind, AuxRouteOverride, AuxTask, ResolvedAuxRoute, resolve_aux_route, route_is_pinned,
 };
+pub use capabilities::{ModelCapability, model_capability};
 pub use credential_pool::{
     CredentialPool, KeySnapshot, PoolKey, PoolPolicy, PoolSnapshot, Selection, global_pool,
     scope_key,

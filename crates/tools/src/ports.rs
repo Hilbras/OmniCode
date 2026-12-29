@@ -134,11 +134,7 @@ pub trait LspPort: Send + Sync {
     }
 }
 
-pub trait MediaPort: Send + Sync {
-    fn read_media(&self, _path: &str) -> Result<String, String> {
-        Err("media port unavailable".into())
-    }
-}
+pub use crate::media_port::{MediaPort, MediaRegion, MediaRequest, MediaResponse};
 
 pub trait NotifyPort: Send + Sync {
     fn notify(&self, _message: &str) -> Result<(), String> {

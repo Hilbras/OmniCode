@@ -25,13 +25,14 @@ directory (`<home>/tool-spills`). Read-only tools are cached per turn.
 `side_effect` values: `none`, `session`, `workspace`, `external`, `all`. `disclosure` controls
 deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` activates them).
 
-## Builtin tools (42)
+## Builtin tools (43)
 
 ### Files & search
 
 | Tool | Read-only | Purpose |
 | --- | --- | --- |
 | `Read` | yes | Read a file (line range, encoding detection, read-before-write cache) |
+| `ReadMediaFile` | yes | Read an image (PNG/JPEG/WebP/GIF first frame) or video frame: decode/resize/region crop/full resolution within byte budgets, 100 MB cap, CAS blob storage, model `image_in`/`video_in` gating |
 | `Write` | no | Create or overwrite a file |
 | `Edit` | no | Apply exact string edits |
 | `ApplyPatch` | no | Apply a unified diff/patch |

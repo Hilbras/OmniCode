@@ -1,0 +1,15 @@
+[package]
+name = "omnicode-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode media — image decode/resize/crop/budget compression and video frame limits"
+
+[dependencies]
+thiserror.workspace = true
+image.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

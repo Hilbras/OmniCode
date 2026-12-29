@@ -9,8 +9,12 @@ TUI commands, workspace additional directories, and optional history export.
 filtered session/global queries with snippets, pagination and honest
 completeness, large-scan worker, live tail, `SearchSessions` tool with
 browse-around and optional auxiliary-model summary, and CLI search on the same
-layer. Parts **0023c (`crates/media`), 0023d (export/import/apply), 0023e
-(budgets)** remain planned and are tracked as W2-09..W2-11.
+layer. **0023c implemented 2026-12-29** — `crates/media` image decode/resize/
+crop/budget compression, video limits and typed frame-extraction fallback,
+`[image]` config + env overrides, model capability metadata, the
+`ReadMediaFile` tool with CAS blob storage and capability gating. Parts
+**0023d (export/import/apply), 0023e (budgets)** remain planned and are tracked
+as W2-10..W2-11.
 
 ## Requirements
 
@@ -198,3 +202,104 @@ layer. Parts **0023c (`crates/media`), 0023d (export/import/apply), 0023e
   auxiliary summary with mock provider + observer event, unconfigured summary
   note). Prompt-surface fixtures regenerated for the new `SearchSessions`
   schema; existing workspace tests remain green.
+
+
+### 0023c — `crates/media` + `ReadMediaFile`
+
+- R16. `crates/media` (new leaf crate): pinned `limits.rs` (`MAX_IMAGE_EDGE_PX`
+  2000, `DEFAULT_READ_BYTE_BUDGET` 256 KiB, `DEFAULT_INLINE_IMAGE_BYTE_BUDGET`
+  3.75 MiB, `MAX_IMAGE_DECODE_BYTES` 64 MiB, `MAX_DECODE_PIXELS` 100M,
+  `MAX_MEDIA_BYTES`/`MAX_MEDIA_MEGABYTES` 100 MB, `MEDIA_SNIFF_BYTES` 512,
+  `JPEG_QUALITY_STEPS` `[80,60,40,20]`, `FALLBACK_EDGES_PX`
+  `[2000,1000,768,512,384,256]`, `PNG_RESCALE_FLOOR_PX` 1000, full-resolution
+  JPEG quality 90, video frame byte cap 64 MiB); typed `MediaError` variants
+  with `render(path)` model-facing copy (empty, 100 MB cap, decode-limit
+  guidance, pixel-limit guidance, unsupported format conversion guidance,
+  decode/encode errors, `Budget` "create a smaller copy" guidance,
+  `FullResolutionTooLarge`, `RegionBudget`, invalid/out-of-bounds region,
+  video frame extraction unavailable guidance, io/invalid argument);
+  `detect_file_type` magic sniffing for PNG/JPEG/GIF/WebP/BMP/TIFF/ICO and
+  AVIF/HEIC/HEIF images, MP4/QuickTime/WebM/AVI/ASF videos, extension,
+  fallbacks, SVG/text detection and unknown binary classification;
+  `extract_video_frame`/`extract_video_frame_with` invoking `ffmpeg`
+  (`OMNICODE_FFMPEG` override) with `-frames:v 1` PNG output, stderr/status
+  errors and frame byte cap.
+- R17. Image processing (`image.rs` + `codec.rs`): `process_image(bytes, mime,
+  ImageReadOptions)` supports PNG, JPEG, WebP and GIF (first frame). Default
+  reads return `Untouched` when `bytes <= read_byte_budget` and longest edge
+  `<= max_edge_px`; otherwise decode (100M-pixel guard), fit the longest edge
+  (triangle resample), and encode within `read_byte_budget` using the PNG-best
+  pass (source non-JPEG), PNG rescale down to the 1000 px floor, JPEG quality
+  ladder and fallback edges; a payload that cannot fit returns typed
+  `MediaError::Budget` (never the original image). Region reads decode the
+  source (64 MiB decode cap), validate original-pixel coordinates (width/height
+  >= 1, origin inside bounds, width/height clamped to the image) and return
+  `Crop`: with `full_resolution` encode lossless (PNG) or JPEG quality 90
+  without downscaling and enforce the inline budget (`RegionBudget`); without
+  it fit `max_edge_px` and encode within the inline budget (`resized` reports
+  whether scaling occurred). Whole-image `full_resolution` returns original
+  bytes when `<= inline_byte_budget` (`Full`, no downscaling) or
+  `FullResolutionTooLarge` otherwise. Results carry delivered mime, dimensions,
+  original dimensions/bytes, final bytes, delivery kind, region, resized and
+  changed flags.
+- R18. Config `[image]` (`crates/config/src/image.rs`, `Config.image`,
+  `ImageSection {max_edge_px?, read_byte_budget?}` with defaults 2000 /
+  262144, unknown fields rejected, `merge_from` for global/project and managed
+  wholesale section replacement). `resolve()` applies env overrides
+  `OMNICODE_IMAGE_MAX_EDGE_PX` and `OMNICODE_IMAGE_READ_BYTE_BUDGET` (positive
+  values win; invalid zero/non-numeric ignored) and returns
+  `ResolvedImageConfig`.
+- R19. Model capability metadata: `providers::capabilities::{ModelCapability
+  {image_in, video_in}, model_capability(provider, model)}` — Gemini families
+  get image+video; Claude 3/4, GPT-4o/4.1/4.5/5, o3/o4, LLaVA, Pixtral,
+  Qwen-VL, InternVL, MiniCPM-V, GLM-4V, Phi vision/multimodal, Llama vision/4
+  and Grok vision families get image-only; text-only/embedding models get none.
+  SDK `media_runtime::capabilities_for(home, provider, model)` prefers an
+  optional `<home>/cache/models-dev-capabilities.json` metadata cache
+  (`{provider: {model: {image_in, video_in}}}` with exact/base/prefix and
+  any-provider fallback) and otherwise uses the built-in metadata.
+- R20. Tools `media_port.rs` (`MediaRegion`, `MediaRequest {path, region?,
+  full_resolution, image_in, video_in}`, `MediaResponse {kind, mime, width,
+  height, original_width, original_height, original_bytes, bytes, blob_hash,
+  delivery, region?, resized, changed}`, `MediaPort` with `read` and legacy
+  `read_media`). `ReadMediaFile` (`builtins/media.rs`, registered in
+  `register_all`; 43 builtins) is read-only, concurrent-safe, schema
+  `{path, region? {x,y,width,height}, full_resolution?}`, validates path,
+  region integers/ranges and boolean, refuses missing/non-file/empty files and
+  files over 100 MB from metadata before reading, requires
+  `model_image_in`/`model_video_in` tool-context facts (typed capability
+  message when neither), respects sensitive-path refusal without a path policy,
+  calls `MediaPort::read`, renders a `<system>` note (kind, mime, original
+  size, original dimensions, delivery instructions including downsampling
+  region guidance/crop coordinate offsets/full/frame, blob hash, read-back
+  reminder) and returns metadata `{kind, mime, width, height, original_width,
+  original_height, bytes, original_bytes, blob_hash, delivery, region?,
+  resized, changed}`.
+- R21. SDK `media_runtime.rs`: `SessionMediaPort` reads `[image]` config,
+  enforces the metadata caps, sniffs via `detect_file_type`, rejects text
+  (`Use Read`) and unknown files, enforces image/video capability messages per
+  detected kind, rejects `region`/`full_resolution` for video, processes images
+  with configured `max_edge_px`/`read_byte_budget` (inline budget constant),
+  extracts a first video frame and processes it as PNG, stores the processed
+  payload in the shared `<home>/blobs/<BLAKE3>` CAS via `BlobStore` and
+  returns the response; `read_media` legacy helper renders a summary.
+  `AgentConfig.media_port` flows to `ToolContext.media_port` via
+  `turn_facts`; `SubagentSettings.media_port` propagates to child configs and
+  child `extra_facts` get `model_image_in`/`model_video_in` from the binding
+  provider/model. `runtime_turn` calls `media_runtime::attach_turn`, which sets
+  the media port, inserts `model_image_in`/`model_video_in` facts from
+  `capabilities_for` and removes `ReadMediaFile` from the main registry when
+  the model accepts neither (the subagent base registry is cloned before
+  removal so capable children can still use it; unsupported child models get
+  the typed error).
+- R22. Tests: `crates/media/tests/media.rs` (7: PNG/JPEG/GIF/WebP decode,
+  resize/budget, region/full-resolution, budget failure copy, corrupt/empty/
+  unsupported + limit messages, type detection + video unavailable, crop/full
+  budget errors) + `limits.rs` pinned test; `crates/config/src/image.rs` unit
+  tests (3: pinned defaults, merge, env overrides) + `crates/config/tests/
+  image.rs` (3: parse/resolve, unknown field rejection, layer merge/managed);
+  `crates/providers/src/capabilities.rs` unit test; `crates/sdk/tests/media.rs`
+  (3: ReadMediaFile resize/crop/full/CAS dedupe, typed errors/100 MB cap,
+  capability metadata/cache/registry gating/port checks). Prompt-surface
+  fixtures regenerated for `ReadMediaFile`; existing workspace tests remain
+  green.

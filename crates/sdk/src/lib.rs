@@ -48,6 +48,7 @@ pub mod hooks_runtime_turn;
 mod inbox_delivery;
 pub mod instruction_delta;
 pub mod mcp_bridge;
+pub mod media_runtime;
 pub mod memory_control;
 mod memory_port;
 mod memory_port_ops;

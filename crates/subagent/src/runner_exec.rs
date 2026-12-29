@@ -71,6 +71,7 @@ impl SubagentRunner {
         config.notify_user = settings.notify_user;
         config.web_search_port = settings.web_search_port.clone();
         config.search_port = settings.search_port.clone();
+        config.media_port = settings.media_port.clone();
         config.fetch_url_port = settings.fetch_url_port.clone();
         config.todos = settings.todos.clone();
         config.max_steps = settings.max_steps;
@@ -87,6 +88,14 @@ impl SubagentRunner {
         config
             .extra_facts
             .insert("subagent_role".into(), json!(role.as_str()));
+        let media_capability =
+            omnicode_providers::model_capability(&binding.provider, &binding.model);
+        config
+            .extra_facts
+            .insert("model_image_in".into(), json!(media_capability.image_in));
+        config
+            .extra_facts
+            .insert("model_video_in".into(), json!(media_capability.video_in));
         config.denied_tools = denied;
         config.task_port = Some(task_port.clone());
         config.cancel = child_cancel.clone();

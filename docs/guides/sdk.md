@@ -69,6 +69,18 @@ claims), `search_sessions(&SearchQuery)` / `search_sessions_with(&SearchQuery, S
 auxiliary observer funnel. `SearchSessions` also supports browse-around via `Index::around` or the
 tool's `around` argument.
 
+### Media
+
+`omnicode_sdk::media_runtime` exposes `media_port(&session)` (the host
+`MediaPort` used by `ReadMediaFile`: decode/resize/crop via `omnicode-media`,
+shared CAS blob storage, video frame extraction fallback),
+`capabilities_for(home, provider, model)` (optional
+`<home>/cache/models-dev-capabilities.json` metadata first, then built-in model
+family metadata), `filter_registry_for_media(registry, capability)` and
+`image_config(config)`. `ReadMediaFile` is hidden from the main turn registry
+when the model accepts neither images nor video; direct or subagent calls
+return typed capability errors.
+
 ### Memory control
 
 `omnicode_sdk::memory_control` exposes `list_memories`, `get_memory`, `confirm_memory`,

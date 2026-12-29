@@ -128,6 +128,23 @@ Env: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTI
 `OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`,
 `OMNICODE_COMPACTION_TRIGGER_RATIO`, `OMNICODE_COMPACTION_HYGIENE_RATIO`.
 
+## `[image]`
+
+Controls image processing before images are handed to the model across
+`ReadMediaFile` reads.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `max_edge_px` | `2000` | Longest-edge ceiling in pixels; larger images scale down proportionally |
+| `read_byte_budget` | `262144` (256 KiB) | Per-image byte budget for default `ReadMediaFile` reads; `region`/`full_resolution` read-backs use the 3.75 MiB inline budget |
+
+Env: `OMNICODE_IMAGE_MAX_EDGE_PX`, `OMNICODE_IMAGE_READ_BYTE_BUDGET` (positive
+values override config; invalid values are ignored). Availability of
+`ReadMediaFile` depends on model metadata (`image_in` / `video_in`); the SDK
+consults `<home>/cache/models-dev-capabilities.json` when present, then the
+built-in model-family metadata. `ReadMediaFile` also honours `OMNICODE_FFMPEG`
+for optional video first-frame extraction.
+
 ## `[auxiliary.<task>]`
 
 Per-task routes for auxiliary model calls. Tasks: `compression`, `title`, `search_summary`,

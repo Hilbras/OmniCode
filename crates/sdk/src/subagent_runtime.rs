@@ -243,6 +243,7 @@ pub(crate) fn build_subagent_runner(
     settings.web_search_port =
         crate::policy_gate::web_search_port(config, handle.options.web_search.clone());
     settings.search_port = Some(crate::search::search_port(handle));
+    settings.media_port = Some(crate::media_runtime::media_port(handle));
     settings.fetch_url_port = handle.options.fetch_url.clone();
     settings.registry = Arc::new(omnicode_subagent::AgentRegistry::new());
     settings.max_concurrent_children = config.subagent.resolve_max_concurrent_children();

@@ -34,6 +34,8 @@ omnicode-memory = { path = "crates/memory" }
 omnicode-hooks = { path = "crates/hooks" }
 omnicode-plugins = { path = "crates/plugins" }
 omnicode-history = { path = "crates/history" }
+omnicode-media = { path = "crates/media" }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 thiserror = "2"

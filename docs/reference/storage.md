@@ -30,6 +30,7 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
     .tick.lock             cron tick lock
   cache/
     models-dev-limits.json models.dev context-window cache
+    models-dev-capabilities.json optional model image/video capability metadata
     context-lengths.json   explicit/provider context lengths + probe cooldown
   index/
     omnicode.db            SQLite projection (WAL + FTS5)
@@ -79,6 +80,15 @@ deltas are not); tool outputs are capped at 8,000 characters. `PRAGMA user_versi
 search schema (`SEARCH_SCHEMA_VERSION = 2`); opening an older database drops `events_fts` and
 reindexes the documents from the projected `events` table. When FTS5 is unavailable, queries fall
 back to `LIKE` over `search_docs`.
+
+## Media payloads
+
+`ReadMediaFile` stores the processed image/frame payload in the shared
+`blobs/<hash>` CAS (BLAKE3, identical payloads dedupe) and returns its hash in
+the tool metadata. Source files are read up to the 100 MB media cap; default
+reads fit `[image].max_edge_px` and `read_byte_budget` (region/full-resolution
+reads use the 3.75 MiB inline budget). Optional model capability metadata can be
+placed at `<home>/cache/models-dev-capabilities.json`.
 
 ## Memory layout
 
