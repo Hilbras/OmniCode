@@ -65,6 +65,20 @@ pub(crate) fn execute_prompt_turn(
     {
         hook_events.push(event);
     }
+    // Session/agent hard budgets: refuse before any model call when already
+    // exhausted by prior events (the prompt event itself stays durable).
+    let mut claim = Some(claim);
+    let budget_now = omnicode_kernel::now_ms();
+    if let Some(turn) = crate::runtime_budget::check_turn_budget(
+        handle,
+        config,
+        &prompt_event,
+        budget_now,
+        &mut claim,
+    )? {
+        return Ok(turn);
+    }
+    let claim = claim.expect("claim present");
     let model_alias = model_override
         .map(|s| s.to_string())
         .unwrap_or_else(|| config.model.model.clone());
@@ -198,40 +212,21 @@ pub(crate) fn execute_prompt_turn(
     agent_config.statement_policy = crate::policy_gate::policy(config);
 
     // Per-session AGENTS.md hints: skip files already in the startup prompt.
-    let hint_cache = handle.hint_cache.clone();
-    crate::prompt_runtime::seed_hint_cache(&hint_cache, cwd);
-    agent_config.hint_cache = Some(hint_cache);
-    agent_config.file_cache = handle.file_cache.clone();
-    agent_config.spill_dir = Some(omnicode_tools::spill::default_root(handle.home()));
-    agent_config.session_dir = Some(handle.home().join("sessions").join(handle.id()));
-    agent_config.notify_user = std::env::var("OMNICODE_NOTIFY_USER").ok().is_some_and(|v| {
-        matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "on" | "yes"
-        )
-    });
-    let update_handle = handle.clone();
-    agent_config.on_tool_output = Some(Arc::new(move |call_id, update| {
-        update_handle.emit_ephemeral(
-            "tool_output",
-            json!({
-                "tool_call_id": call_id,
-                "kind": update.kind,
-                "text": update.text,
-            }),
-        );
-    }));
+    crate::runtime_helpers::configure_session_runtime(&mut agent_config, handle, cwd);
 
     agent_config.web_search_port =
         crate::policy_gate::web_search_port(config, handle.options.web_search.clone());
     agent_config.search_port = Some(crate::search::search_port(handle));
     agent_config.fetch_url_port = handle.options.fetch_url.clone();
-    agent_config.context_facts = crate::runtime_helpers::context_budget_facts(
+    crate::runtime_budget::attach_context_budget(
+        &mut agent_config,
+        config,
         &current_events,
+        &before_turn,
         &history,
-        agent_config.system.as_deref(),
         omnicode_agent::tool_specs(&registry),
         window,
+        budget_now,
     );
     agent_config.extra_facts = crate::subagent_runtime::subagent_extra_facts(config);
     crate::task_runtime::add_extra_facts(
@@ -340,29 +335,22 @@ pub(crate) fn execute_prompt_turn(
         result.outcome,
         &result.events,
     );
-    let (plan_exited, plan_entered) = crate::runtime::plan_tool_flags(&result.events);
     let mut recorded = appended.lock().map(|e| e.clone()).unwrap_or_default();
-    if plan_exited {
-        handle.set_plan_mode_silent(false);
-        if let Ok(note) =
-            handle.append_event("note", json!({ "plan_mode": false, "plan_exited": true }))
-        {
-            recorded.push(note);
-        }
-    }
-    if plan_entered {
-        handle.set_plan_mode_silent(true);
-        if let Ok(note) =
-            handle.append_event("note", json!({ "plan_mode": true, "plan_entered": true }))
-        {
-            recorded.push(note);
-        }
-    }
+    crate::runtime_helpers::apply_plan_mode_notes(handle, &result.events, &mut recorded);
     // Old TurnEnded auto-exit: task/tool triggered swarms end with the turn.
     if let Some(exit) = crate::swarm_runtime::auto_exit_event(handle, &swarm_mode_active) {
         recorded.push(exit);
     }
     crate::runtime_helpers::finish_turn(hist, handle, config, &result, &mut recorded);
+    // `NewContextWindow`: run the fresh-window compaction at turn end (old
+    // `fullCompaction.begin({source: 'auto', instruction})` semantics).
+    crate::runtime_budget::handle_new_context_window(
+        handle,
+        config,
+        cwd,
+        &result.events,
+        &mut recorded,
+    );
     // Aux-model title generation for the first real prompt (fail-open; no main-loop hooks).
     recorded.extend(crate::auxiliary::title_event(handle, config));
     // Account the finished turn against an active goal.

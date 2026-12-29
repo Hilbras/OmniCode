@@ -50,10 +50,37 @@ pub async fn run_turn<H: TurnHooks>(
             return finish($outcome, events, total_usage, steps, emits, hooks);
         }};
     }
-
+    // Per-turn hard budget: stop at the boundary instead of starting more work.
+    macro_rules! budget_hit {
+        ($limit:expr, $kind:expr, $used:expr) => {{
+            let limit = $limit;
+            push!(AgentEvent {
+                kind: "budget_reached".into(),
+                payload: json!({
+                    "scope": limit.scope,
+                    "limit": $kind,
+                    "used": $used,
+                    "limit_value": limit.limit_value,
+                }),
+            });
+            finish_turn!(TurnOutcome::BudgetReached);
+        }};
+    }
+    let turn_started = std::time::Instant::now();
     loop {
         if config.cancel.is_cancelled() {
             finish_turn!(TurnOutcome::Cancelled);
+        }
+        if let Some(limit) = config
+            .budget
+            .as_ref()
+            .and_then(|budget| budget.wall_clock_ms.as_ref())
+        {
+            let elapsed_ms = turn_started.elapsed().as_millis() as u64;
+            let used = limit.base.saturating_add(elapsed_ms);
+            if used >= limit.limit_value {
+                budget_hit!(limit, "wall_clock", used);
+            }
         }
         // Mid-turn steers enter history at the next step boundary. Promoting
         // user input resets the step allowance once per drained batch.
@@ -138,6 +165,16 @@ pub async fn run_turn<H: TurnHooks>(
                         assistant_count,
                         false,
                     );
+                    if let Some(limit) = config
+                        .budget
+                        .as_ref()
+                        .and_then(|budget| budget.tokens.as_ref())
+                    {
+                        let used = limit.base.saturating_add(total_usage.context_tokens());
+                        if used >= limit.limit_value {
+                            budget_hit!(limit, "tokens", used);
+                        }
+                    }
                     break response;
                 }
                 Err(raw) => ModelCallFailure::decode(&raw),

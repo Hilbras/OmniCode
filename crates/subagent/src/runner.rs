@@ -89,6 +89,8 @@ pub struct SubagentSettings {
     pub credential_pool: Option<Arc<dyn CredentialPool>>,
     /// External hook runner inherited by child turns (None = no hooks).
     pub hooks: Option<omnicode_hooks::HookRunner>,
+    /// Per-turn hard budget inherited from `[budgets]` (spec 0023e).
+    pub turn_budget: Option<omnicode_agent::TurnBudget>,
 }
 
 impl SubagentSettings {
@@ -141,6 +143,7 @@ impl SubagentSettings {
             allowed_subagent_types: None,
             credential_pool: None,
             hooks: None,
+            turn_budget: None,
         }
     }
 

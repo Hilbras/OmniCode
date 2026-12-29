@@ -271,6 +271,7 @@ pub fn compact_session_with_engine(
         "summary": summary,
         "context_summary": context_summary,
         "recent_context": recent_context,
+        "source": options.source,
         "compacted_count": head_history.len(),
         "tokens_before": tokens_before,
         "tokens_after": tokens_after,

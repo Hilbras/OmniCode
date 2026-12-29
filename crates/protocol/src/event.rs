@@ -63,6 +63,7 @@ pub enum EventKind {
     FileChanged,
     TurnDiff,
     FileRestored,
+    BudgetReached,
 }
 
 /// Canonical name table (stable wire strings; do not rename).
@@ -117,6 +118,7 @@ pub const KIND_NAMES: &[&str] = &[
     "file_changed",
     "turn_diff",
     "file_restored",
+    "budget_reached",
 ];
 
 impl EventKind {
@@ -173,6 +175,7 @@ impl EventKind {
             EventKind::FileChanged => "file_changed",
             EventKind::TurnDiff => "turn_diff",
             EventKind::FileRestored => "file_restored",
+            EventKind::BudgetReached => "budget_reached",
         }
     }
 
@@ -231,6 +234,7 @@ impl EventKind {
                 EventKind::FileChanged,
                 EventKind::TurnDiff,
                 EventKind::FileRestored,
+                EventKind::BudgetReached,
             ])
             .find_map(|(name, kind)| (*name == value).then_some(kind))
     }

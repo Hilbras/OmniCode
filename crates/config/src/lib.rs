@@ -17,6 +17,11 @@ pub mod auxiliary;
 pub use auxiliary::{AuxFallbackEntry, AuxiliarySection, AuxiliaryTaskConfig};
 pub mod background;
 pub use background::{BackgroundSection, PrintBackgroundMode, ResolvedBackgroundConfig};
+pub mod budgets;
+pub use budgets::{
+    BudgetLimits, BudgetLimitsSection, BudgetPricingSection, BudgetsSection, ModelPricing,
+    ResolvedBudgetsConfig,
+};
 pub mod cron;
 pub use cron::{CronSection, ResolvedCronConfig};
 pub mod experimental;
@@ -97,6 +102,8 @@ pub struct Config {
     pub workspace: WorkspaceSection,
     #[serde(default, skip_serializing_if = "ImageSection::is_empty")]
     pub image: ImageSection,
+    #[serde(default, skip_serializing_if = "BudgetsSection::is_empty")]
+    pub budgets: BudgetsSection,
     /// Legacy provider allow-list (migrated into `provider.use` statements).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled_providers: Option<Vec<String>>,
@@ -131,6 +138,7 @@ impl Default for Config {
             policy: PolicySection::default(),
             workspace: WorkspaceSection::default(),
             image: ImageSection::default(),
+            budgets: BudgetsSection::default(),
             enabled_providers: None,
             disabled_providers: None,
         }

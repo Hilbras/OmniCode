@@ -184,6 +184,21 @@ pub(crate) fn turn_error(turn: &TurnResult, outcome: TurnOutcome) -> String {
         .unwrap_or_else(|| {
             if outcome == TurnOutcome::Cancelled {
                 "subagent cancelled".into()
+            } else if outcome == TurnOutcome::BudgetReached {
+                turn.events
+                    .iter()
+                    .rev()
+                    .find(|event| event.kind == "budget_reached")
+                    .map(|event| {
+                        format!(
+                            "subagent budget reached ({} {} {}/{})",
+                            event.payload["scope"].as_str().unwrap_or("agent"),
+                            event.payload["limit"].as_str().unwrap_or("tokens"),
+                            event.payload["used"].as_u64().unwrap_or(0),
+                            event.payload["limit_value"].as_u64().unwrap_or(0),
+                        )
+                    })
+                    .unwrap_or_else(|| "subagent budget reached".into())
             } else {
                 "subagent failed".into()
             }

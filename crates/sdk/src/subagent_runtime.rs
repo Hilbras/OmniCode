@@ -250,6 +250,11 @@ pub(crate) fn build_subagent_runner(
     settings.max_spawn_depth = config.subagent.resolve_max_spawn_depth();
     settings.orchestrator_enabled = config.subagent.resolve_orchestrator_enabled();
     settings.auto_resume = config.subagent.resolve_auto_resume();
+    settings.turn_budget = crate::usage::turn_budget(
+        &config.budgets.resolve(),
+        &handle.events().unwrap_or_default(),
+        omnicode_kernel::now_ms(),
+    );
     settings.hooks = crate::hooks_runtime::runner_for(handle, config, cwd);
     Ok(SubagentRunner::new(settings))
 }

@@ -145,6 +145,28 @@ consults `<home>/cache/models-dev-capabilities.json` when present, then the
 built-in model-family metadata. `ReadMediaFile` also honours `OMNICODE_FFMPEG`
 for optional video first-frame extraction.
 
+## `[budgets]`
+
+Hard usage limits and optional cost pricing (enforced by the SDK runtime and
+agent turn loop):
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `session.max_tokens` | unlimited | Cumulative token ceiling across the session (main + subagent completions, cached tokens included); `0` disables |
+| `session.max_turns` | unlimited | Maximum prompts started in the session; the next prompt is refused with `budget_reached` |
+| `session.max_wall_clock_seconds` | unlimited | Wall-clock ceiling from the session's first event |
+| `agent.max_tokens` | unlimited | Per-agent (main agent or subagent run) token ceiling |
+| `agent.max_turns` | unlimited | Per-agent turn ceiling |
+| `agent.max_wall_clock_seconds` | unlimited | Per-agent wall-clock ceiling |
+| `pricing.input_per_mtok`, `pricing.output_per_mtok`, `pricing.cache_read_per_mtok`, `pricing.cache_write_per_mtok` | `0` | Optional USD per million tokens for `usage_report().cost_usd` and `/usage` |
+
+Limits stop new work at the boundary with a durable `budget_reached` event
+(`{scope, limit, used, limit_value}`): before a prompt when session/agent
+totals are already exhausted, and mid-turn before further model/tool work when
+the current turn crosses a token or wall-clock bound. `GetContextRemaining`
+reports configured budget used/limit/remaining lines; `/usage` adds a `Budgets`
+section and an estimated cost when pricing is set.
+
 ## `[auxiliary.<task>]`
 
 Per-task routes for auxiliary model calls. Tasks: `compression`, `title`, `search_summary`,

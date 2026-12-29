@@ -33,7 +33,7 @@ Records are hash-chained with BLAKE3 over canonical fields and `prev`.
 | Inbox | `inbox_enqueued`, `inbox_delivered` |
 | Execution | `execution_claimed`, `execution_released` |
 | Model & tools | `assistant_delta`, `assistant_message`, `tool_call`, `tool_result`, `approval_requested`, `approval_decided` |
-| Context | `instructions_updated`, `reminder_injected`, `compaction_started`, `compaction_applied`, `compaction_completed`, `compaction_cancelled`, `retry_scheduled`, `note` |
+| Context | `instructions_updated`, `reminder_injected`, `compaction_started`, `compaction_applied` (`source`: `auto`/`manual`/`overflow`/`new_context_window`), `compaction_completed`, `compaction_cancelled`, `retry_scheduled`, `budget_reached`, `note` |
 | Planning | `todo_updated`, `goal_set`, `goal_updated` |
 | Subagents | `agent_spawned`, `agent_completed`, `agent_failed` |
 | Tasks | `task_created`, `task_updated`, `task_completed` |
@@ -88,7 +88,9 @@ interface SdkEvent {
 | `file_changed` | `{turn_seq, path, before_hash?, after_hash?, op (added/modified/deleted)}` |
 | `turn_diff` | `{turn_seq, files: [{path, before_hash?, after_hash?, op}]}` |
 | `file_restored` | `{turn_seq, files: [{path, outcome (restored/deleted)}]}` |
+| `budget_reached` | `{scope (session/agent), limit (tokens/turns/wall_clock), used, limit_value}` |
+| `new_context_window_requested` | `{instruction?}` durable request from the `NewContextWindow` tool; the SDK runs the fresh-window compaction at turn end |
 | `session_renamed` | `{title, source?: "auxiliary", aux_task?: "title"}` |
-| `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, summary_model?, ...}` |
+| `compaction_applied` | `{summary, context_summary, recent_context, source, instruction?, compacted_count, tokens_before, tokens_after, summary_model?, ...}` |
 | `pre_auxiliary_call` (ephemeral) | `{aux_task, request_id, provider, model, base_url, route (pinned/auto), streaming, started_at, message_count, tool_count, max_tokens}` |
 | `post_auxiliary_call` (ephemeral) | `{...pre fields, ended_at, duration_ms, error, error_type (provider_error/credential_pool_exhausted/stream_stalled), finish_reason, response_model, usage, assistant_content_chars, assistant_tool_call_count}` |

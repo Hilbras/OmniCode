@@ -49,7 +49,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `hooks` | Hook rules, matcher, process runner, decisions |
 | `history` | Content-addressed file snapshots, bounded diffs, restore, retention, store lock/orphan guard, optional git checkpoints |
 | `media` | Image decode/resize/region crop/budget compression, media type sniffing, video limits and first-frame extraction fallback |
-| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, archive/transfer/revert staging, schema |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, archive/transfer/revert staging, usage accounting/budget stops, fresh-window context control, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow

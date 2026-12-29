@@ -4,7 +4,7 @@
 use omnicode_sdk::events::SdkEvent;
 
 use crate::app::{App, TranscriptKind};
-use crate::usage_panel::{usage_box, usage_report_lines};
+use crate::usage_panel::{usage_box, usage_report_lines_with_budgets};
 
 impl App {
     /// Open the active session handle (same as modes::open_handle).
@@ -15,15 +15,28 @@ impl App {
     /// `/usage` — session token usage, context window and session stats in the
     /// old `UsagePanelComponent` box.
     pub(crate) fn handle_usage_command(&mut self) {
-        let events: Vec<SdkEvent> = match self.with_session_handle() {
-            Ok(handle) => handle.events().unwrap_or_default(),
-            Err(_) => Vec::new(),
+        let (events, budgets) = match self.with_session_handle() {
+            Ok(handle) => {
+                let events = handle.events().unwrap_or_default();
+                let budgets = omnicode_config::read_file(&handle.home().join("config.toml"))
+                    .ok()
+                    .flatten()
+                    .map(|config| config.budgets.resolve())
+                    .filter(|resolved| {
+                        !resolved.session.is_empty()
+                            || !resolved.agent.is_empty()
+                            || resolved.pricing.is_some()
+                    });
+                (events, budgets)
+            }
+            Err(_) => (Vec::new(), None),
         };
-        let lines = usage_report_lines(
+        let lines = usage_report_lines_with_budgets(
             &events,
             &self.state.model_alias,
             self.state.context_tokens,
             self.state.max_context_tokens,
+            budgets.as_ref(),
             &self.palette,
         );
         let width = 96usize;

@@ -108,6 +108,26 @@ pub struct AgentConfig {
     pub swarm_mode: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Host swarm state/event sink injected into the `AgentSwarm` tool context.
     pub swarm_port: Option<std::sync::Arc<dyn omnicode_tools::SwarmPort>>,
+    /// Per-turn hard budget handed down by the host (spec 0023e).
+    pub budget: Option<TurnBudget>,
+}
+
+/// One hard-limit dimension enforced inside an agent turn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BudgetLimit {
+    /// `"session"` or `"agent"`.
+    pub scope: String,
+    /// Configured ceiling (tokens, or wall-clock milliseconds).
+    pub limit_value: u64,
+    /// Already consumed before this turn started.
+    pub base: u64,
+}
+
+/// Per-turn hard budget handed down by the host (spec 0023e).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TurnBudget {
+    pub tokens: Option<BudgetLimit>,
+    pub wall_clock_ms: Option<BudgetLimit>,
 }
 
 /// A host-supplied projection run on the request history before each model
@@ -174,6 +194,7 @@ impl AgentConfig {
             subagent_port: None,
             swarm_mode: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             swarm_port: None,
+            budget: None,
         }
     }
 }

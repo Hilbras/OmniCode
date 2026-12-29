@@ -138,6 +138,8 @@ pub enum TurnOutcome {
     Cancelled,
     /// A terminal failure stopped the turn (auth/invalid request/model error).
     Failed,
+    /// A configured token or wall-clock budget stopped the turn.
+    BudgetReached,
 }
 
 impl TurnOutcome {
@@ -151,6 +153,7 @@ impl TurnOutcome {
             TurnOutcome::StoppedByTool => "stopped_by_tool",
             TurnOutcome::Cancelled => "cancelled",
             TurnOutcome::Failed => "failed",
+            TurnOutcome::BudgetReached => "budget_reached",
         }
     }
 }
@@ -209,7 +212,7 @@ pub trait TurnHooks: Send + Sync {
 
 mod config;
 pub(crate) use config::describe_call;
-pub use config::{AgentConfig, RequestProjector};
+pub use config::{AgentConfig, BudgetLimit, RequestProjector, TurnBudget};
 
 /// Result of one turn.
 #[derive(Debug, Clone)]

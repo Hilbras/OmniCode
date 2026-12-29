@@ -144,3 +144,56 @@ async fn context_tools_report_estimate_and_schedule_fresh_window() {
         not_string.content
     );
 }
+
+#[tokio::test]
+async fn context_remaining_reports_configured_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let sched = Scheduler::new();
+    let reg = registry();
+    let mut ctx = ToolContext::new(dir.path());
+    ctx.facts.insert(
+        "context_budget".into(),
+        json!({
+            "window": 1000,
+            "used": 250,
+            "measured": 200,
+            "estimated": 250,
+            "system": 50,
+            "messages": 150,
+            "tools": 50,
+            "measured_input": 160,
+            "measured_output": 40
+        }),
+    );
+    ctx.facts.insert(
+        "budget".into(),
+        json!({
+            "session": {
+                "tokens": {"used": 280, "limit": 1000, "remaining": 720},
+                "turns": {"used": 2, "limit": 5, "remaining": 3},
+                "wall_clock": {"used": 2000, "limit": 600000, "remaining": 598000}
+            },
+            "agent": {
+                "tokens": {"used": 280, "limit": 4000, "remaining": 3720}
+            }
+        }),
+    );
+    let report = run(&sched, &reg, &ctx, "GetContextRemaining", json!({})).await;
+    assert!(!report.is_error, "{}", report.content);
+    for needle in [
+        "session_budget_tokens: used 280 / 1000 (remaining 720)",
+        "session_budget_turns: used 2 / 5 (remaining 3)",
+        "session_budget_wall_clock_ms: used 2000 / 600000 (remaining 598000)",
+        "agent_budget_tokens: used 280 / 4000 (remaining 3720)",
+        "note: estimates, not guarantees; re-check after large tool outputs.",
+    ] {
+        assert!(
+            report.content.contains(needle),
+            "missing {needle}\n{}",
+            report.content
+        );
+    }
+    let metadata = report.metadata.unwrap();
+    assert_eq!(metadata["remaining"], 750);
+    assert_eq!(metadata["budget"]["session"]["tokens"]["remaining"], 720);
+}

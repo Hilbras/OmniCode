@@ -153,6 +153,63 @@ pub(crate) fn apply_ports(
     crate::history_runtime::begin_turn(agent_config, handle, config, cwd)
 }
 
+/// Configure per-session hint cache, file cache, spill/session dirs, notify
+/// flag and streaming tool-output sink on an agent config.
+pub(crate) fn configure_session_runtime(
+    agent_config: &mut omnicode_agent::AgentConfig,
+    handle: &SessionHandle,
+    cwd: &Path,
+) {
+    let hint_cache = handle.hint_cache.clone();
+    crate::prompt_runtime::seed_hint_cache(&hint_cache, cwd);
+    agent_config.hint_cache = Some(hint_cache);
+    agent_config.file_cache = handle.file_cache.clone();
+    agent_config.spill_dir = Some(omnicode_tools::spill::default_root(handle.home()));
+    agent_config.session_dir = Some(handle.home().join("sessions").join(handle.id()));
+    agent_config.notify_user = std::env::var("OMNICODE_NOTIFY_USER").ok().is_some_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "on" | "yes"
+        )
+    });
+    let update_handle = handle.clone();
+    agent_config.on_tool_output = Some(std::sync::Arc::new(move |call_id, update| {
+        update_handle.emit_ephemeral(
+            "tool_output",
+            json!({
+                "tool_call_id": call_id,
+                "kind": update.kind,
+                "text": update.text,
+            }),
+        );
+    }));
+}
+
+/// Apply plan-mode flags from a finished turn, recording plan-mode notes.
+pub(crate) fn apply_plan_mode_notes(
+    handle: &SessionHandle,
+    events: &[omnicode_agent::AgentEvent],
+    recorded: &mut Vec<SdkEvent>,
+) {
+    let (plan_exited, plan_entered) = crate::runtime::plan_tool_flags(events);
+    if plan_exited {
+        handle.set_plan_mode_silent(false);
+        if let Ok(note) =
+            handle.append_event("note", json!({ "plan_mode": false, "plan_exited": true }))
+        {
+            recorded.push(note);
+        }
+    }
+    if plan_entered {
+        handle.set_plan_mode_silent(true);
+        if let Ok(note) =
+            handle.append_event("note", json!({ "plan_mode": true, "plan_entered": true }))
+        {
+            recorded.push(note);
+        }
+    }
+}
+
 /// Record end-of-turn compaction and file-history state into `recorded`.
 pub(crate) fn finish_turn(
     history_turn: std::sync::Arc<omnicode_history::TurnRecorder>,

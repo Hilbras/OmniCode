@@ -52,6 +52,7 @@ and optional `web_search` / `fetch_url` host ports.
 | `search_sessions(&SearchQuery)`, `search_sessions_with(&SearchQuery, SearchLimits)`, `search_sessions_text(text, limit)` | Session-transcript search over the FTS projection with live-tail merge for unindexed open-session events |
 | `export_zip(&ExportOptions)`, `export_debug_zip(&ExportOptions)`, `export_transfer(sanitize)` | Session archive/transfer export (ZIP, debug ZIP, portable transfer document) |
 | `revert(RevertRequest)` | Staged revert to a plan/turn boundary: snapshot, composite file restore, files diff (`files:false` skips files), durable undo markers |
+| `usage_report()`, `usage_totals()`, `turn_usage(turn)` | Usage accounting from durable events (session, per-agent, per-turn totals with cached tokens) and optional pricing cost |
 
 ### Harness
 
@@ -75,6 +76,18 @@ codes `import_conflict`/`message_conflict`). `RevertRequest {turn, files, force}
 and `RevertReport` (`SessionHandle::revert` / `Harness::revert_session`) stage a
 revert: plan boundary detection, CAS snapshots, composite multi-turn restore,
 bounded files diff and `session_undone`/`session_reverted` markers.
+
+### Usage, budgets & fresh windows
+
+`omnicode_sdk::usage` exposes `UsageTotals`, `UsageReport`, `usage_totals`,
+`usage_for_agent`, `turn_usage`, `usage_report` and `SessionHandle::usage_report`
+(`[budgets.pricing]` cost included). `omnicode_sdk::usage_budget` (re-exported
+from `usage`) adds `check_budget`, `BudgetBreach`, `turn_budget`, `budget_facts`
+and `budget_lines` for the `[budgets.session]` / `[budgets.agent]` limits
+(tokens/turns/wall clock) and typed `budget_reached` events.
+`omnicode_sdk::context` handles `new_context_window_requested` at turn end with
+a full compaction (`source: "new_context_window"`) so the next request starts
+from the fresh summary and state.
 
 ### Search layer
 

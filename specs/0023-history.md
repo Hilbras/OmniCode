@@ -17,8 +17,10 @@ implemented 2026-12-29** — ZIP export/import with hash manifest, optional
 history blobs and global log, Argon2id + XChaCha20-Poly1305 encrypted exports,
 debug ZIP redaction, portable session transfer with sanitize and typed
 import/message conflicts, and staged revert (plan boundary → snapshot →
-composite restore → diff, `files:false`). Part **0023e (budgets)** remains
-planned and is tracked as W2-11.
+composite restore → diff, `files:false`). **0023e implemented 2026-12-30** —
+`[budgets]` session/agent limits and pricing, per-session/turn/agent usage
+accounting, typed `budget_reached` stops, `GetContextRemaining` budget lines
+and `NewContextWindow` end-of-turn fresh-window compaction.
 
 ## Requirements
 
@@ -310,4 +312,5 @@ planned and is tracked as W2-11.
 
 
 Part 0023d (export/import/apply, revert/transfer) requirements live in
-`specs/0023d-export-transfer.md`.
+`specs/0023d-export-transfer.md`; part 0023e (budgets, context tools, usage
+accounting) requirements live in `specs/0023e-budgets.md`.

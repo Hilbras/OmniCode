@@ -75,6 +75,7 @@ impl SubagentRunner {
         config.fetch_url_port = settings.fetch_url_port.clone();
         config.todos = settings.todos.clone();
         config.max_steps = settings.max_steps;
+        config.budget = settings.turn_budget.clone();
         config
             .extra_facts
             .insert("subagent_background_by_default".into(), json!(false));
@@ -236,7 +237,7 @@ impl SubagentRunner {
             return Err(err);
         }
         match turn.outcome {
-            TurnOutcome::Failed | TurnOutcome::Cancelled => {
+            TurnOutcome::Failed | TurnOutcome::Cancelled | TurnOutcome::BudgetReached => {
                 let err = turn_error(&turn, turn.outcome);
                 let _ = self.fail(&agent_id, &profile.name, &description, &err);
                 self.deliver_background(

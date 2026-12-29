@@ -103,6 +103,34 @@ repaired to the valid prefix rather than panicking.
   `session_undone` markers and a `note {kind: "session_reverted"}`. With
   `files: false` only the durable undo markers are written.
 
+## Usage, budgets and fresh context windows
+
+- **Usage accounting** — `session.usage_report()` aggregates durable
+  `assistant_message` and `agent_completed` usage (input, output, cache read
+  and cache write) into session totals, per-agent totals, per-turn totals
+  (`usage_totals()`, `turn_usage(turn)`) and an optional `cost_usd` when
+  `[budgets.pricing]` is configured. `/usage` displays the same totals plus a
+  `Budgets` section when limits/pricing exist.
+- **Hard budgets** — `[budgets.session]` and `[budgets.agent]` accept
+  `max_tokens`, `max_turns` and `max_wall_clock_seconds`; absent or `0` means
+  unlimited. Before a prompt the SDK checks prior session and main-agent
+  totals; if a limit is already reached it records a durable `budget_reached`
+  event (`{scope, limit, used, limit_value}`) and returns without calling the
+  model. Remaining allowances are passed into the turn loop, which stops before
+  further model/tool work when the turn crosses a token or wall-clock bound
+  (`turn_outcome: "budget_reached"`). Subagent runs inherit the bound.
+- **Context budget report** — `GetContextRemaining` reports
+  `context_tokens`, `context_window`, `remaining_tokens`, the system/messages/
+  tools/measured breakdown, and `session_budget_*` / `agent_budget_*` lines
+  from configured limits.
+- **Fresh context window** — `NewContextWindow` requests a fresh context
+  segment. It records a `new_context_window_requested` event (optional
+  `instruction`); when the turn ends the SDK runs a full compaction with
+  `source: "new_context_window"` (summary + live state reminder/todos/recovery
+  footer), so the next request starts from that summary instead of the
+  pre-switch messages. Compaction failures are recorded as a note and never
+  fail the turn.
+
 ## Transcript search
 
 Session transcript search is a rebuildable SQLite FTS5 projection over durable event text. Only

@@ -116,14 +116,44 @@ impl Tool for GetContextRemainingTool {
         if lines.is_empty() {
             lines.push("context_tokens: 0".to_string());
         }
+        let budget = ctx.facts.get("budget").cloned().unwrap_or(Value::Null);
+        lines.extend(budget_report_lines(&budget));
+        lines.push("note: estimates, not guarantees; re-check after large tool outputs.".into());
         let mut result = ToolResult::ok(lines.join("\n"));
         result.metadata = Some(json!({
             "window": window,
             "used": used,
             "remaining": if window > 0 { Some(window.saturating_sub(used)) } else { None },
+            "budget": budget,
         }));
         result
     }
+}
+
+/// Render configured session/agent budget facts (`[budgets]`, spec 0023e).
+fn budget_report_lines(budget: &Value) -> Vec<String> {
+    let mut lines = Vec::new();
+    for scope in ["session", "agent"] {
+        let Some(entry) = budget.get(scope) else {
+            continue;
+        };
+        for (kind, label) in [
+            ("tokens", "tokens"),
+            ("turns", "turns"),
+            ("wall_clock", "wall_clock_ms"),
+        ] {
+            let Some(value) = entry.get(kind) else {
+                continue;
+            };
+            let used = value.get("used").and_then(Value::as_u64).unwrap_or(0);
+            let limit = value.get("limit").and_then(Value::as_u64).unwrap_or(0);
+            let remaining = value.get("remaining").and_then(Value::as_u64).unwrap_or(0);
+            lines.push(format!(
+                "{scope}_budget_{label}: used {used} / {limit} (remaining {remaining})"
+            ));
+        }
+    }
+    lines
 }
 
 #[async_trait]

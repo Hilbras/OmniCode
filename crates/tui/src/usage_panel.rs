@@ -126,6 +126,25 @@ pub fn usage_report_lines(
     max_context_tokens: u64,
     palette: &Palette,
 ) -> Vec<Line<'static>> {
+    usage_report_lines_with_budgets(
+        events,
+        model,
+        context_tokens,
+        max_context_tokens,
+        None,
+        palette,
+    )
+}
+
+/// `/usage` report including configured `[budgets]` limits and optional cost.
+pub fn usage_report_lines_with_budgets(
+    events: &[SdkEvent],
+    model: &str,
+    context_tokens: u64,
+    max_context_tokens: u64,
+    budgets: Option<&omnicode_config::ResolvedBudgetsConfig>,
+    palette: &Palette,
+) -> Vec<Line<'static>> {
     let totals = UsageTotals::from_events(events);
     let accent = |s: String| Span::styled(s, palette.bold(palette.primary));
     let value = |s: String| Span::styled(s, palette.fg(palette.text));
@@ -194,6 +213,25 @@ pub fn usage_report_lines(
             )),
             muted("(no context window declared — set one with /context)".to_string()),
         ]));
+    }
+    // Budgets section (configured `[budgets]` limits and optional pricing).
+    if let Some(budgets) = budgets {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let budget_lines = omnicode_sdk::usage::budget_lines(budgets, events, now_ms);
+        if !budget_lines.is_empty() {
+            lines.push(Line::from(""));
+            lines.push(Line::from(accent("Budgets".to_string())));
+            for line in budget_lines {
+                lines.push(Line::from(line));
+            }
+        }
+        if let Some(pricing) = budgets.pricing.filter(|p| !p.is_empty()) {
+            let cost = omnicode_sdk::usage::usage_totals(events).cost_usd(&pricing);
+            lines.push(Line::from(format!("  estimated cost: ${:.4}", cost)));
+        }
     }
     lines
 }
