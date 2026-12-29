@@ -52,6 +52,7 @@ pub mod sandbox;
 pub mod secondary_model;
 pub mod subagent;
 pub mod swarm;
+pub mod workspace;
 pub use sandbox::{
     ResolvedSandboxConfig, SANDBOX_BACKEND_ENV, SANDBOX_MODE_ENV, SANDBOX_NETWORK_ENV,
     SANDBOX_WRITE_ROOTS_ENV, SandboxSection,
@@ -59,6 +60,9 @@ pub use sandbox::{
 pub use secondary_model::{SecondaryModelEntry, SecondaryModelSection};
 use subagent::SubagentSection;
 use swarm::SwarmSection;
+pub use workspace::{
+    WorkspaceSection, local_config_path, read_local_workspace, write_local_workspace,
+};
 
 /// Top-level configuration document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -85,6 +89,7 @@ pub struct Config {
     pub hooks: HooksSection,
     pub plugins: PluginsSection,
     pub policy: PolicySection,
+    pub workspace: WorkspaceSection,
     /// Legacy provider allow-list (migrated into `provider.use` statements).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled_providers: Option<Vec<String>>,
@@ -117,6 +122,7 @@ impl Default for Config {
             hooks: HooksSection::default(),
             plugins: PluginsSection::default(),
             policy: PolicySection::default(),
+            workspace: WorkspaceSection::default(),
             enabled_providers: None,
             disabled_providers: None,
         }

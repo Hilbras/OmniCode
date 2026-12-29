@@ -46,6 +46,7 @@ Every turn records durable events on `sessions/<id>/agents/<agent>/wire.jsonl`:
 - `cron_created`, `cron_fired`, `cron_deleted`
 - `automation_created`, `automation_updated`, `automation_deleted`, `automation_outcome`
 - `memory_updated`, `hook_decision`
+- `file_changed`, `turn_diff`, `file_restored`
 - `instructions_updated`, `session_moved`, `note`
 
 Each record is hash-chained with BLAKE3 over its canonical fields and the previous hash. The SQLite
@@ -83,11 +84,30 @@ Input can be admitted to a durable per-session inbox before execution:
   `session rebuild-index`. Steering through the SDK admits a durable `Steer` item and consumes it
   when the agent loop emits `steer_delivered`; a steer batch resets the agent step allowance once.
 
+## File history and restore
+
+Mutating file tools (`Write`, `Edit`, `ApplyPatch`) capture content-addressed pre-images in the
+shared blob CAS before changing a file. At the end of the turn, snapshots are recorded in
+`sessions/<id>/history/turns.jsonl` as `{turn_seq, files: [{path, before_hash?, after_hash?, op}]}`
+with identical hashes deduplicated (files over 4 MiB are skipped). Each recorded turn emits
+`file_changed` per file and one `turn_diff` summary; retention keeps the newest 50 turns by default
+and prunes oldest first.
+
+Restore requires `[experimental] file_restore = true` (or
+`OMNICODE_EXPERIMENTAL_FILE_RESTORE=1`). `RestoreFile` (`turn?`, `paths?`, `force?`) and
+`/restore [turn] [--force]` put files back to their pre-turn content and delete files created in the
+turn. Restore refuses files that drifted after the turn unless `--force` is set, validates all
+needed snapshots before writing, and returns typed errors for missing turns or snapshots.
+`SessionHandle::history_turns`, `history_status`, `history_diff` and
+`restore_files` expose the same store; `SessionHandle::export_with_history(true)` (or
+`Harness::export_session_with_history`) includes history records and referenced blobs.
+
 ## Export format
 
 `session export` produces a JSON document containing metadata and the event records. `session import`
 restores it into the store. Fork copies the session up to an optional sequence number and records
-`session_forked` on the new session.
+`session_forked` on the new session. SDK exports can optionally include file-history records and
+hex-encoded snapshot blobs under `history`.
 
 ## Execution coordinator, claims & recovery
 

@@ -66,6 +66,10 @@ Hard-denied paths are refused in every mode, including `yolo`, and a hook approv
 them. Sensitive paths and writes outside the workspace escalate to `ask` in `auto` mode. The path
 policy also checks Bash commands for tokens touching hard-denied or sensitive files.
 
+Additional workspace roots from `[workspace] additional_dirs` and `/add-dir <path>`
+(`.omnicode/local.toml`) count as inside the workspace for path policy and are listed in the prompt
+environment section; hard-deny and sensitive-file rules still apply inside them.
+
 ## Session approvals
 
 Choosing **Approve for this session** records the action fingerprint (tool + canonical args, or the

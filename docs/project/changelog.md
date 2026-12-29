@@ -36,6 +36,7 @@ description: Release history and notable changes.
 - **Credential pool & fallback ladder** — multi-key provider pools (`api_key_envs` env lists, credential-store arrays), per-endpoint/per-caller round-robin rotation, per-key cooldowns on 429/5xx/auth, bounded rate-limit backoff, redacted key handling and typed pool exhaustion, provider health probe, SSE stream watchdog with `stream_stalled`, and ordered per-task `fallback_chain` ladders with optional main-model fallback across title and compression calls.
 - **Permission policy algebra** — composable `Rules`/`Override`/`Fallback` policy layers with last-match-wins rules, ask-only session-approval fallback, explicit-only `artifact_publish`, `*`/`?` wildcards, and case-aware path matching for Windows paths, POSIX workspace sandboxes and machine case-sensitivity hooks; `decide_call` and `preview_call` compose through the algebra.
 - **Policy statements & managed/org delivery** — ordered `[policy]` `{effect, action, resource}` statements for provider, tool, integration connect/use, MCP, skill, plugin and web search gates; wildcard last-match evaluation; repo < user < org < managed precedence; legacy `enabled_providers`/`disabled_providers` migration; gate-only `tool.use` that refuses calls without ever turning ask into allow; provider resolution, tool admission, MCP connect, skill catalog, plugin contribution and web search port gates.
+- **File history & restore** — `crates/history` with content-addressed before/after file snapshots in the shared blob CAS, `history/turns.jsonl` turn records, dedupe and bounded diffs; drift-checked restore with `--force`, created-file deletion and typed missing-snapshot errors; oldest-first retention, store lock/maintenance, dev/ino-corroborated orphan pruning and optional shared-ref git checkpoints; SDK per-turn recording (`file_changed`/`turn_diff`/`file_restored`), history-backed `RestoreFile` behind `[experimental] file_restore`, `/restore` and `/add-dir` TUI commands, workspace `additional_dirs` path-policy/prompt inclusion, and optional history export.
 
 ### Interfaces
 
@@ -47,4 +48,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1125 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 22 workspace crates, 1139 tests, clippy/fmt/guards/schema/prompt-surface clean.

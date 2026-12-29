@@ -65,6 +65,7 @@ pub fn prompt_input_with_baseline(
 ) -> PromptInput {
     let identity = config.identity.resolve();
     let mut input = PromptInput::new(cwd, home);
+    input.additional_dirs = crate::workspace::additional_dir_strings(config, cwd);
     input.product_name = identity.name;
     input.product_slug = identity.slug;
     input.model = model.to_string();

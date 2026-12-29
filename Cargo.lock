@@ -1601,6 +1601,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "omnicode-history"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "omnicode-kernel",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "omnicode-hooks"
 version = "0.1.0"
 dependencies = [
@@ -1715,6 +1727,7 @@ dependencies = [
  "omnicode-config",
  "omnicode-cron",
  "omnicode-egress",
+ "omnicode-history",
  "omnicode-hooks",
  "omnicode-kernel",
  "omnicode-mcp",

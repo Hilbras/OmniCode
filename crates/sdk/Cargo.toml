@@ -19,6 +19,7 @@ omnicode-cron.workspace = true
 omnicode-memory.workspace = true
 omnicode-hooks.workspace = true
 omnicode-plugins.workspace = true
+omnicode-history.workspace = true
 omnicode-skills.workspace = true
 omnicode-mcp.workspace = true
 omnicode-config.workspace = true

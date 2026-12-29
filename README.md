@@ -11,7 +11,7 @@ Fast, secure, durable — one binary for terminal, SDK, and future desktop and w
   <a href="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Hilbras/OmniCode/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Hilbras/OmniCode?include_prereleases&sort=semver"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1125%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1139%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
   <a href="https://github.com/Hilbras/OmniCode/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Hilbras/OmniCode?style=social"></a>
@@ -24,16 +24,16 @@ event-sourced wire log, the agent loop, tool scheduling, policy, shell parsing, 
 the terminal UI — is native Rust. Durable state is append-only and hash-chained, derived indexes are
 rebuildable, and every security decision is explicit.
 
-> **Status:** active development. Wave 0 and Wave 1 (runtime services, 16/16) are complete; Wave 2 (platform services) is 6/21 done:
-> **1125 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
+> **Status:** active development. Wave 0 and Wave 1 (runtime services, 16/16) are complete; Wave 2 (platform services) is 7/21 done:
+> **1139 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
 > snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
 
 ## Why OmniCode
 
 | | |
 |---|---|
-| **Rust-native core** | 21 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, SDK, TUI. No Node runtime in the hot path. |
-| **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Write-ahead execution claims, bounded crash recovery, durable inbox, session log follow, provider usage anchors and fork/undo/export/import are first-class. |
+| **Rust-native core** | 22 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, SDK, TUI. No Node runtime in the hot path. |
+| **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Write-ahead execution claims, bounded crash recovery, durable inbox, session log follow, content-addressed file-history snapshots with bounded diffs/restore, provider usage anchors and fork/undo/export/import are first-class. |
 | **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards, composable policy algebra with case-aware path matching, hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap sandbox, rustls-only egress broker with SSRF and redirect checks. |
 | **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
 | **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), declarative plugins, a durable inbox with steer/queue delivery, auxiliary model routes with key-pool rotation/fallback ladders/stream watchdog, and a typed memory system with trust algebra. |
@@ -85,6 +85,7 @@ crates/cron         cron schedules, jitter, coalescing, durable jobs, automation
 crates/memory       memory model, scope isolation, trust algebra, retrieval, curated snapshot
 crates/hooks        external hook rules, matcher, process runner, decisions
 crates/plugins      declarative plugin manifests, validation, install sources, contributions
+crates/history      content-addressed file snapshots, bounded diffs, restore, retention, git checkpoints
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; session, tools, skills, sdk, prompt

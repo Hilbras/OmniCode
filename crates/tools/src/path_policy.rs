@@ -24,6 +24,7 @@ pub enum PathVerdict {
 pub struct PathPolicy {
     workspace_root: PathBuf,
     canonical_root: PathBuf,
+    additional_roots: Vec<PathBuf>,
     home: PathBuf,
     hard_deny: Vec<(String, GlobMatcher)>,
 }
@@ -49,9 +50,28 @@ impl PathPolicy {
         Self {
             workspace_root,
             canonical_root,
+            additional_roots: Vec::new(),
             home,
             hard_deny: compiled,
         }
+    }
+
+    /// Add extra workspace roots (from `/add-dir` / `[workspace]
+    /// additional_dirs`); files under these roots count as inside the
+    /// workspace.
+    pub fn with_additional_roots(mut self, roots: impl IntoIterator<Item = PathBuf>) -> Self {
+        for root in roots {
+            let canonical = canonicalize_lenient(&root);
+            if !self.additional_roots.contains(&canonical) {
+                self.additional_roots.push(canonical);
+            }
+        }
+        self
+    }
+
+    /// Additional workspace roots currently allowed.
+    pub fn additional_roots(&self) -> &[PathBuf] {
+        &self.additional_roots
     }
 
     /// Build from the `HOME` env var (falling back to `/`).
@@ -99,9 +119,14 @@ impl PathPolicy {
         }
     }
 
-    /// Whether a resolved path is inside the workspace.
+    /// Whether a resolved path is inside the workspace or an additional root.
     pub fn is_within(&self, path: &Path) -> bool {
-        path.starts_with(&self.canonical_root) || path.starts_with(&self.workspace_root)
+        path.starts_with(&self.canonical_root)
+            || path.starts_with(&self.workspace_root)
+            || self
+                .additional_roots
+                .iter()
+                .any(|root| path.starts_with(root))
     }
 
     /// Match hard-deny globs against a resolved path (absolute and home-relative).

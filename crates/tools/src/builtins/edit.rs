@@ -133,6 +133,9 @@ impl Tool for EditTool {
         } else {
             updated_view
         };
+        if let Err(error) = ctx.record_history_before(&path) {
+            return ToolResult::err(error);
+        }
         if let Err(e) = std::fs::write(&path, updated.as_bytes()) {
             return ToolResult::err(format!("cannot write {}: {e}", path.display()));
         }

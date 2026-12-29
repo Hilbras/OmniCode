@@ -90,6 +90,8 @@ arguments, and accepts with `Tab` or `Enter` (Enter also submits).
 | `/help` | Shortcuts and slash commands |
 | `/swarm` | Toggle swarm mode or start one task in swarm mode |
 | `/goal` | Start or manage an autonomous goal |
+| `/add-dir [path\|list]` | Add or list additional workspace directories (remembered in `.omnicode/local.toml`) |
+| `/restore [turn] [--force]` | Restore files from a file-history turn (requires `[experimental] file_restore`) |
 
 ### Task browser keys
 

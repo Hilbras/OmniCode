@@ -5,7 +5,7 @@ description: Crate map, layering, data flow and durability model.
 
 # Architecture overview
 
-OmniCode is a Cargo workspace with 20 crates and a thin CLI binary. Layering is enforced by
+OmniCode is a Cargo workspace with 22 crates and a thin CLI binary. Layering is enforced by
 `scripts/guard-layering.mjs`.
 
 ## Crate map
@@ -47,7 +47,8 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `cron` | Schedules, jitter, coalescing, durable jobs, automations |
 | `memory` | Records, scopes, trust algebra, retrieval, curated snapshot |
 | `hooks` | Hook rules, matcher, process runner, decisions |
-| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, schema |
+| `history` | Content-addressed file snapshots, bounded diffs, restore, retention, store lock/orphan guard, optional git checkpoints |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow

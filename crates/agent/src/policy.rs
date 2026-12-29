@@ -65,7 +65,10 @@ pub(crate) fn policy_for(config: &AgentConfig) -> std::sync::Arc<PathPolicy> {
         .clone()
         .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from))
         .unwrap_or_else(|| std::path::PathBuf::from("/"));
-    std::sync::Arc::new(PathPolicy::new(config.cwd.clone(), home, &config.hard_deny))
+    std::sync::Arc::new(
+        PathPolicy::new(config.cwd.clone(), home, &config.hard_deny)
+            .with_additional_roots(config.additional_dirs.clone()),
+    )
 }
 
 /// Stable approval key for one exact action: `Bash:<command>` or

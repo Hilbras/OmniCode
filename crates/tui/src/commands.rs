@@ -213,6 +213,18 @@ pub const COMMANDS: &[SlashCommand] = &[
         description: "Manage installed plugins: list, install, enable, disable, remove",
         argument_hint: "[list] | install <path> | info <id> | enable <id> | disable <id> | remove <id> | reload",
     },
+    SlashCommand {
+        name: "restore",
+        aliases: &[],
+        description: "Restore files from a previous turn (requires the file_restore flag)",
+        argument_hint: "[turn] [--force]",
+    },
+    SlashCommand {
+        name: "add-dir",
+        aliases: &[],
+        description: "Add an additional workspace directory allowed by path policy (remembered per project)",
+        argument_hint: "[path] | list",
+    },
 ];
 
 /// Resolve a command name or alias.

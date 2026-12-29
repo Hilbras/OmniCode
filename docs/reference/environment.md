@@ -19,11 +19,12 @@ ignored for typed overrides.
 | `OMNICODE_DANGEROUS_COMMAND_GUARD` | `false` disables the dangerous-command guard |
 | `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow plain HTTP provider endpoints |
 
-## Memory
+## Memory & feature flags
 
 | Variable | Purpose |
 | --- | --- |
-| `OMNICODE_EXPERIMENTAL_MEMORY` | Feature gate (default on) |
+| `OMNICODE_EXPERIMENTAL_MEMORY` | Memory feature gate (default on) |
+| `OMNICODE_EXPERIMENTAL_FILE_RESTORE` | Enable history-backed `RestoreFile` / `/restore` (default off) |
 | `OMNICODE_MEMORY_ENABLED` | `[memory].enabled` override |
 | `OMNICODE_MEMORY_DIR` | Store directory override |
 | `OMNICODE_MEMORY_MAX_CONTENT_CHARS` | Content cap override |

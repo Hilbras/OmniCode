@@ -49,6 +49,8 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
         <task-id>.log      task output log
       cron.json            per-session cron jobs
       cron-executions.json cron executions ledger
+      history/
+        turns.jsonl        file-history turn snapshots (JSON lines, newest kept)
   plugins/
     installed.json         installed plugin records
     managed/<id>/          installed plugin copies
@@ -71,10 +73,22 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
 moved with `[memory].dir` or `OMNICODE_MEMORY_DIR`. The `.memory.lock` file enforces single-writer
 access.
 
+## File history
+
+`<session>/history/turns.jsonl` stores one JSON line per turn that changed files:
+`{turn_seq, files:[{path, before_hash?, after_hash?, op}]}`. Snapshot bytes live in the shared
+`blobs/<hash>` CAS (BLAKE3), deduped across turns. Maintenance uses a `.lock` file beside the
+history directory; orphan project stores are pruned only when the worktree is absent and its parent
+directory still matches the recorded `dev`/`ino` identity (so unmounted volumes never lose history).
+The optional `GitCheckpointStore` keeps a separate bare repository with shared
+`refs/omnicode/checkpoints/<label>` refs and never touches the user's repository index or worktree.
+
 ## Session export
 
 `omnicode session export <id>` emits a JSON document containing metadata and events. Import with
-`omnicode session import <file>`. Export is a plain document (no binary blobs inlined).
+`omnicode session import <file>`. Export is a plain document (no binary blobs inlined); the SDK
+`export_with_history` / `export_session_with_history` variants optionally add file-history records
+and hex-encoded snapshot blobs.
 
 ## Spill files
 

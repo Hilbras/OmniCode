@@ -224,6 +224,16 @@ impl ToolContext {
         policy.is_hard_denied(path) || policy.is_sensitive(path)
     }
 
+    /// Capture a file's pre-image through the host history port (no-op when
+    /// no history port is attached).
+    pub fn record_history_before(&self, path: &std::path::Path) -> Result<(), String> {
+        if let Some(port) = &self.history_port {
+            port.before_write(&path.to_string_lossy())
+                .map_err(|error| format!("history snapshot failed: {error}"))?;
+        }
+        Ok(())
+    }
+
     pub fn with_call(mut self, call: &CallRequest) -> Self {
         self.tool_call_id = call.call_id.clone();
         self

@@ -40,6 +40,7 @@ Records are hash-chained with BLAKE3 over canonical fields and `prev`.
 | Swarm | `swarm_mode_enter`, `swarm_mode_exit`, `swarm_started`, `swarm_item`, `swarm_completed` |
 | Cron & automation | `cron_created`, `cron_fired`, `cron_deleted`, `automation_created`, `automation_updated`, `automation_deleted`, `automation_outcome` |
 | Memory & hooks | `memory_updated`, `hook_decision` |
+| File history | `file_changed`, `turn_diff`, `file_restored` |
 
 ## Ephemeral events
 
@@ -84,6 +85,9 @@ interface SdkEvent {
 | `note` (usage anchor) | `{usage_anchor: {prompt_tokens, completion_tokens, content_fingerprint, message_count, ts} \| null}` |
 | `note` (compaction cooldown) | `{compaction_cooldown: {until_ms, seconds, reason, provider_proven, error} \| null}` |
 | `memory_updated` | `{id, action, scope, trust, status}` |
+| `file_changed` | `{turn_seq, path, before_hash?, after_hash?, op (added/modified/deleted)}` |
+| `turn_diff` | `{turn_seq, files: [{path, before_hash?, after_hash?, op}]}` |
+| `file_restored` | `{turn_seq, files: [{path, outcome (restored/deleted)}]}` |
 | `session_renamed` | `{title, source?: "auxiliary", aux_task?: "title"}` |
 | `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, summary_model?, ...}` |
 | `pre_auxiliary_call` (ephemeral) | `{aux_task, request_id, provider, model, base_url, route (pinned/auto), streaming, started_at, message_count, tool_count, max_tokens}` |

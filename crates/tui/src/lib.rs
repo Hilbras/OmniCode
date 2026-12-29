@@ -28,6 +28,7 @@ pub mod goal_cmd;
 pub mod goal_loop;
 pub mod goal_ops;
 pub mod goal_ui;
+mod history_cmds;
 mod hooks_live;
 pub mod keys;
 pub mod labels;

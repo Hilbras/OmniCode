@@ -33,6 +33,7 @@ omnicode-cron = { path = "crates/cron" }
 omnicode-memory = { path = "crates/memory" }
 omnicode-hooks = { path = "crates/hooks" }
 omnicode-plugins = { path = "crates/plugins" }
+omnicode-history = { path = "crates/history" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 thiserror = "2"

@@ -1,0 +1,18 @@
+[package]
+name = "omnicode-history"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode history — content-addressed file snapshots, bounded diffs, restore, retention and git checkpoints"
+
+[dependencies]
+omnicode-kernel.workspace = true
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

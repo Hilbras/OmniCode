@@ -104,8 +104,25 @@ pub trait AutomationPort: Send + Sync {
 }
 
 pub trait HistoryPort: Send + Sync {
+    /// Legacy labeled snapshot hook.
     fn snapshot(&self, _label: &str) -> Result<String, String> {
         Err("history port unavailable".into())
+    }
+
+    /// Capture a file's pre-image before a mutating tool changes it.
+    fn before_write(&self, _path: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Restore files from history (`turn` defaults to the latest recorded
+    /// turn), returning a model-facing report.
+    fn restore(
+        &self,
+        _turn: Option<u64>,
+        _paths: Option<Vec<String>>,
+        _force: bool,
+    ) -> Result<String, String> {
+        Err("history is not available".into())
     }
 }
 

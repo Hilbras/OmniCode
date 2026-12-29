@@ -89,6 +89,12 @@ pub struct AgentConfig {
     pub automation_port: Option<std::sync::Arc<dyn omnicode_tools::AutomationPort>>,
     /// Host memory port injected into memory tools.
     pub memory_port: Option<std::sync::Arc<dyn omnicode_tools::MemoryPort>>,
+    /// File-history port: snapshots before mutating writes and backs the
+    /// `RestoreFile` tool.
+    pub history_port: Option<std::sync::Arc<dyn omnicode_tools::HistoryPort>>,
+    /// Additional workspace roots (`/add-dir` / `[workspace] additional_dirs`)
+    /// allowed by path policy.
+    pub additional_dirs: Vec<std::path::PathBuf>,
     /// External hook runner (None when no `[[hooks]]` are configured).
     pub hooks: Option<omnicode_hooks::HookRunner>,
     /// Host subagent runner injected into the `Agent` tool context.
@@ -156,6 +162,8 @@ impl AgentConfig {
             cron_port: None,
             automation_port: None,
             memory_port: None,
+            history_port: None,
+            additional_dirs: Vec::new(),
             hooks: None,
             subagent_port: None,
             swarm_mode: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),

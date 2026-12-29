@@ -262,7 +262,7 @@ pub(crate) fn execute_prompt_turn(
     agent_config.subagent_port = Some(Arc::new(subagent_runner));
     agent_config.task_port = Some(task_manager.clone());
     agent_config.hooks = hook_runner.clone();
-    crate::runtime_helpers::apply_ports(&mut agent_config, handle, config, cwd);
+    let hist = crate::runtime_helpers::apply_ports(&mut agent_config, handle, config, cwd);
     let appended: Arc<Mutex<Vec<SdkEvent>>> = Arc::new(Mutex::new(Vec::new()));
     let hooks = ProviderHooks {
         provider,
@@ -360,9 +360,7 @@ pub(crate) fn execute_prompt_turn(
     if let Some(exit) = crate::swarm_runtime::auto_exit_event(handle, &swarm_mode_active) {
         recorded.push(exit);
     }
-    recorded.extend(crate::compaction_runtime::record_turn_compaction_state(
-        handle, config, &result,
-    ));
+    crate::runtime_helpers::finish_turn(hist, handle, config, &result, &mut recorded);
     // Aux-model title generation for the first real prompt (fail-open; no main-loop hooks).
     recorded.extend(crate::auxiliary::title_event(handle, config));
     // Account the finished turn against an active goal.

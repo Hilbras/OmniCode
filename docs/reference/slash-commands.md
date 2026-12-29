@@ -5,7 +5,7 @@ description: Every slash command available in the terminal UI.
 
 # Slash commands
 
-Type `/` in the TUI editor to open live completion. The table lists all 31 commands.
+Type `/` in the TUI editor to open live completion. The table lists all 33 commands.
 
 | Command | Aliases | Description | Arguments |
 | --- | --- | --- | --- |
@@ -40,6 +40,8 @@ Type `/` in the TUI editor to open live completion. The table lists all 31 comma
 | `/btw` | | Ask a forked side agent a question | |
 | `/memory` | | Review, confirm and forget the memories saved for this project | `[list [scope] [status]] \| show <id> \| confirm <id> \| forget <id> [reason] \| export [path] \| pending \| approve [id]` |
 | `/plugins` | | Manage installed plugins: list, install, enable, disable, remove | `[list] \| install <path> \| info <id> \| enable <id> \| disable <id> \| remove <id> \| reload` |
+| `/restore` | | Restore files from a previous turn (requires `[experimental] file_restore`) | `[turn] [--force]` |
+| `/add-dir` | | Add or list additional workspace directories remembered per project | `[path] \| list` |
 
 ## Page keys
 

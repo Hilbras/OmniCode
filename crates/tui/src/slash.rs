@@ -157,6 +157,8 @@ impl App {
             "usage" => self.handle_usage_command(),
             "compact" => self.handle_compact_command(args),
             "undo" => self.handle_undo_command(args),
+            "restore" => self.handle_restore_command(args),
+            "add-dir" => self.handle_add_dir_command(args),
             "btw" => self.handle_btw_command(args),
             "status" => {
                 let report = crate::status_panel::StatusReport::from_state(&self.state, None);

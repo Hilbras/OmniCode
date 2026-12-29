@@ -89,6 +89,9 @@ impl Tool for WriteTool {
         {
             return ToolResult::err(format!("cannot create {}: {e}", parent.display()));
         }
+        if let Err(error) = ctx.record_history_before(&path) {
+            return ToolResult::err(error);
+        }
         let bytes = content.as_bytes();
         let written = if mode == "append" {
             use std::io::Write;

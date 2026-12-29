@@ -20,6 +20,7 @@ use omnicode_kernel::{
 use omnicode_protocol::{AgentId, EventRecord, SessionId, SessionMeta};
 
 pub mod claims;
+mod history_export;
 pub mod inbox;
 mod inbox_types;
 pub mod log;

@@ -310,13 +310,24 @@ Env: `OMNICODE_MEMORY_ENABLED`, `OMNICODE_MEMORY_DIR`, `OMNICODE_MEMORY_MAX_CONT
 
 See [Plugins](../guides/plugins.md) for manifests and management.
 
+## `[workspace]`
+
+| Field | Meaning |
+| --- | --- |
+| `additional_dirs` | Extra directories allowed by path policy and listed in prompt context |
+
+Project-local additions live in `<workspace>/.omnicode/local.toml` under the same
+`[workspace] additional_dirs` key and are remembered by `/add-dir <path>`; both sources combine and
+dedupe. Hard-deny and sensitive-file rules still apply inside additional roots.
+
 ## `[experimental]`
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `memory` | `true` | Memory feature gate |
+| `file_restore` | `false` | Enable history-backed `RestoreFile` and `/restore` |
 
-Env: `OMNICODE_EXPERIMENTAL_MEMORY`.
+Env: `OMNICODE_EXPERIMENTAL_MEMORY`, `OMNICODE_EXPERIMENTAL_FILE_RESTORE`.
 
 ## `[[hooks]]`
 

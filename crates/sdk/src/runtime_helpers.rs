@@ -105,6 +105,9 @@ pub(crate) fn build_session_registry(
     if crate::memory_runtime::settings_for(config, handle.home()).enabled {
         omnicode_tools::builtins::register_memory(&mut registry);
     }
+    if !config.experimental.resolve_file_restore() {
+        registry.remove("RestoreFile");
+    }
     (registry, listing)
 }
 
@@ -136,15 +139,32 @@ pub(crate) fn apply_loop_control(
     };
 }
 
-/// Attach cron, automation and memory ports to an agent config.
+/// Attach cron, automation, memory, workspace and file-history context to an
+/// agent config, returning the turn's snapshot recorder for finalization.
 pub(crate) fn apply_ports(
     agent_config: &mut omnicode_agent::AgentConfig,
     handle: &crate::session::SessionHandle,
     config: &omnicode_config::Config,
     cwd: &Path,
-) {
+) -> std::sync::Arc<omnicode_history::TurnRecorder> {
     crate::cron_runtime::apply_ports(agent_config, handle, config, cwd);
     crate::memory_runtime::apply_ports(agent_config, handle, config, cwd);
+    agent_config.additional_dirs = crate::workspace::additional_dirs(config, cwd);
+    crate::history_runtime::begin_turn(agent_config, handle, config, cwd)
+}
+
+/// Record end-of-turn compaction and file-history state into `recorded`.
+pub(crate) fn finish_turn(
+    history_turn: std::sync::Arc<omnicode_history::TurnRecorder>,
+    handle: &SessionHandle,
+    config: &omnicode_config::Config,
+    result: &omnicode_agent::TurnResult,
+    recorded: &mut Vec<SdkEvent>,
+) {
+    recorded.extend(crate::history_runtime::finish_turn(handle, history_turn));
+    recorded.extend(crate::compaction_runtime::record_turn_compaction_state(
+        handle, config, result,
+    ));
 }
 
 /// Persist a reminder as a durable injected user row before delivery.

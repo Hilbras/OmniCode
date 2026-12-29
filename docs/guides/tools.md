@@ -37,7 +37,7 @@ deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` ac
 | `ApplyPatch` | no | Apply a unified diff/patch |
 | `Glob` | yes | Find files by glob pattern |
 | `Grep` | yes | Search file contents with regex |
-| `RestoreFile` | no | Restore a file from the session's original snapshot |
+| `RestoreFile` | no | Restore files to pre-turn state from session history (requires `[experimental] file_restore`) |
 | `NotebookEdit` | no | Edit notebook cells |
 
 ### Shell

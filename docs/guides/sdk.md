@@ -46,12 +46,16 @@ and optional `web_search` / `fetch_url` host ports.
 | `log_after(after, follow)` | Durable session log replay with one sync marker at the watermark and live follow |
 | `inbox_admit`, `inbox_pending`, `deliver_inbox` | Durable inbox admission, pending view and instruction-synced delivery |
 | `wake`, `interrupt`, `is_executing`, `active_claim` | Execution doorbell, local interrupt, active state and write-ahead claim |
+| `history_store`, `history_turns`, `history_status`, `history_diff` | File-history store, recorded turns, stats and bounded diff |
+| `restore_files(turn?, paths?, force)` | Restore pre-turn contents (gated by `[experimental] file_restore`) |
+| `export_with_history(include)` | Export with optional history records and snapshot blobs |
 
 ### Harness
 
 `create_session`, `create_session_in`, `get_session`, `list_sessions`, `fork_session`,
-`export_session`, `import_session`, `delete_session`, `tools_catalog`, `skills_catalog`,
-`recover_claimed` (bounded startup recovery for active execution claims).
+`export_session`, `export_session_with_history`, `import_session`, `delete_session`,
+`tools_catalog`, `skills_catalog`, `recover_claimed` (bounded startup recovery for active execution
+claims).
 
 ### Memory control
 
@@ -72,8 +76,10 @@ fallback chains (`resolve_aux_ladder`, re-exported from `runtime_config`); `exec
 `runtime::run_prompt`, which runs a turn with explicit interactions; `runtime::history_from_events`
 rebuilds the model history; `prompt_runtime` builds system prompts; `compaction_runtime` wires
 auto-compaction and request projection; `hooks_runtime` and `hooks_runtime_turn` fire lifecycle
-hooks; `task_runtime`, `cron_runtime`, `subagent_runtime`, `memory_runtime`, `swarm_runtime`
-connect the runtime services.
+hooks; `task_runtime`, `cron_runtime`, `subagent_runtime`, `memory_runtime`, `swarm_runtime`,
+`history_runtime` and `workspace` connect the runtime services. `workspace::add_dir` /
+`local_dirs` / `additional_dirs` manage `/add-dir` and `[workspace] additional_dirs` entries;
+`history_runtime` wires per-turn snapshots and the `HistoryPort` seam.
 
 ## JSON-RPC over stdio
 

@@ -42,6 +42,7 @@ pub mod execution;
 pub mod goal;
 pub mod goal_queue;
 pub mod harness;
+pub mod history_runtime;
 pub mod hooks_runtime;
 pub mod hooks_runtime_turn;
 mod inbox_delivery;
@@ -70,6 +71,7 @@ pub mod session;
 pub mod session_agent;
 pub mod session_context;
 mod session_goal;
+mod session_history;
 mod session_inbox;
 mod session_log;
 mod session_permissions;
@@ -82,6 +84,7 @@ pub mod todo;
 pub mod usage_anchor;
 pub mod web_host;
 pub mod wire;
+pub mod workspace;
 
 pub use approvals::{
     ApprovalDecision, ApprovalHandler, ApprovalRequest, ApprovalResponse, QuestionAnswer,
@@ -104,6 +107,7 @@ pub use wire::{Capabilities, Method, RpcRequest, RpcResponse};
 
 /// Facade re-exports: hosts talk to the SDK, not the leaf crates directly.
 pub use omnicode_cron as cron;
+pub use omnicode_history as history;
 pub use omnicode_mcp as mcp;
 pub use omnicode_memory as memory;
 pub use omnicode_plugins as plugins;

@@ -238,6 +238,15 @@ impl Harness {
             .map_err(SdkError::from)
     }
 
+    /// Export a session, optionally including file-history records and blobs.
+    pub fn export_session_with_history(&self, id: &str, include_history: bool) -> SdkResult<Value> {
+        self.store
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .export_with_history(id, include_history)
+            .map_err(SdkError::from)
+    }
+
     /// Names of builtin tools (static catalog; M1 adds a live registry).
     pub fn tools_catalog(&self) -> Vec<Value> {
         let registry = omnicode_tools::builtins::registry();

@@ -68,7 +68,7 @@ pub(crate) fn context_facts(
         memory_port: config.memory_port.clone(),
         cron_port: config.cron_port.clone(),
         automation_port: config.automation_port.clone(),
-        history_port: None,
+        history_port: config.history_port.clone(),
         search_port: None,
         lsp_port: None,
         media_port: None,

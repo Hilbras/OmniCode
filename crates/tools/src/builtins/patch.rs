@@ -174,6 +174,11 @@ impl Tool for PatchTool {
                 Err(e) => return ToolResult::err(e),
             }
         }
+        for path in resolved.values() {
+            if let Err(error) = ctx.record_history_before(path) {
+                return ToolResult::err(error);
+            }
+        }
         let guard = |raw: &str| -> std::path::PathBuf {
             resolved
                 .get(raw)
