@@ -195,6 +195,7 @@ pub(crate) fn execute_prompt_turn(
         config,
         handle.home(),
     )?);
+    agent_config.statement_policy = crate::policy_gate::policy(config);
 
     // Per-session AGENTS.md hints: skip files already in the startup prompt.
     let hint_cache = handle.hint_cache.clone();
@@ -221,7 +222,8 @@ pub(crate) fn execute_prompt_turn(
         );
     }));
 
-    agent_config.web_search_port = handle.options.web_search.clone();
+    agent_config.web_search_port =
+        crate::policy_gate::web_search_port(config, handle.options.web_search.clone());
     agent_config.fetch_url_port = handle.options.fetch_url.clone();
     agent_config.context_facts = crate::runtime_helpers::context_budget_facts(
         &current_events,

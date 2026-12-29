@@ -60,6 +60,7 @@ impl SubagentRunner {
         config.home = settings.home.clone();
         config.session_approved = settings.session_approved.clone();
         config.shell_policy = settings.shell_policy.clone();
+        config.statement_policy = settings.statement_policy.clone();
         config.file_cache = settings.file_cache.clone();
         config.spill_dir = settings.spill_dir.clone();
         config.session_dir = settings

@@ -9,9 +9,25 @@ use omnicode_mcp::config::ServerConfig;
 use omnicode_plugins::{PluginCommand, PluginContributions, contributions_for, host_version};
 use omnicode_skills::{SkillRoot, SkillSource};
 
-/// Load enabled plugin contributions for a home/config.
+/// Load enabled plugin contributions for a home/config, filtering plugins
+/// denied by `plugin.use` policy statements.
 pub fn contributions(home: &Path, config: &Config) -> PluginContributions {
-    contributions_for(home, config)
+    let raw = contributions_for(home, config);
+    let gate = crate::policy_gate::PolicyGate::from_config(config);
+    if raw
+        .manifests
+        .iter()
+        .all(|manifest| gate.plugin_use(&manifest.manifest.name))
+    {
+        return raw;
+    }
+    let diagnostics = raw.diagnostics;
+    let manifests = raw
+        .manifests
+        .into_iter()
+        .filter(|manifest| gate.plugin_use(&manifest.manifest.name))
+        .collect();
+    omnicode_plugins::build_contributions(home, manifests, diagnostics)
 }
 
 /// Skill roots contributed by enabled plugins (lowest priority).
@@ -88,7 +104,7 @@ pub fn instruction_text(home: &Path, config: &Config) -> Option<String> {
 
 /// Build a hook runner combining config `[[hooks]]` and enabled plugin hooks.
 pub fn runner_for(home: &Path, config: &Config, ctx: HookContext) -> Option<HookRunner> {
-    let mut defs = omnicode_plugins::contributions_for(home, config).hooks;
+    let mut defs = contributions(home, config).hooks;
     if let Ok(config_defs) = omnicode_hooks::defs_from_section(&config.hooks) {
         defs.extend(config_defs);
     }

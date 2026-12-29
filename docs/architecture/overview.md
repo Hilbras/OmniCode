@@ -32,7 +32,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `protocol` | Wire contract: event records, ids, versions, JSON Schema |
 | `kernel` | Append-only wire log (BLAKE3 chain), blob CAS, SQLite/FTS5 index, replay |
 | `session` | Session lifecycle: create/open/fork/undo/export/import |
-| `config` | Layered TOML config (global → project → managed) |
+| `config` | Layered TOML config (global → project → org → managed) + ordered `[policy]` statements |
 | `prompt` | Layered system prompt assembly, AGENTS.md/SYSTEM.md/SOUL.md, reminders |
 | `tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
 | `skills` | SKILL.md parser, discovery, trust, catalog, activation, scan, lock |
@@ -41,7 +41,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `providers` | 4 wire adapters + 17 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog |
 | `sandbox` | Bubblewrap execution plans, availability probe, policy selection |
 | `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
-| `agent` | Turn state machine: prompt → model → tools → settle; policy algebra + path case matching |
+| `agent` | Turn state machine: prompt → model → tools → settle; policy algebra, statement gates + path case matching |
 | `subagent` | Profiles, agent files, discovery, model pool, runner |
 | `tasks` | Background task supervision, records, notifications, WaitFor |
 | `cron` | Schedules, jitter, coalescing, durable jobs, automations |
@@ -67,7 +67,7 @@ agent loop: model call (egress → provider) ──► streamed events
    │              ┌────────────────────┴───────────────────┐
    │              ▼                                        ▼
    │        tool batch                                  compaction
-   │   policy → hooks → approval → scheduler      summary + recovery footer
+   │   policy statements → policy → hooks → approval → scheduler  summary + recovery footer
    │              │
    │              ▼
    │        tool results + post-tool hooks

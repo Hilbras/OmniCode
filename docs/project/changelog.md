@@ -35,6 +35,7 @@ description: Release history and notable changes.
 - **Auxiliary model routes** — six side-task slots (`compression`, `title`, `search_summary`, `vision`, `curator`, `memory_consolidation`) with `[auxiliary.<task>]` provider/model/base_url/effort pins or auto main-model routes, fail-open `pre_auxiliary_call`/`post_auxiliary_call` observer events isolated from main-loop hooks, aux-model title generation for the first prompt, and compression summary routing.
 - **Credential pool & fallback ladder** — multi-key provider pools (`api_key_envs` env lists, credential-store arrays), per-endpoint/per-caller round-robin rotation, per-key cooldowns on 429/5xx/auth, bounded rate-limit backoff, redacted key handling and typed pool exhaustion, provider health probe, SSE stream watchdog with `stream_stalled`, and ordered per-task `fallback_chain` ladders with optional main-model fallback across title and compression calls.
 - **Permission policy algebra** — composable `Rules`/`Override`/`Fallback` policy layers with last-match-wins rules, ask-only session-approval fallback, explicit-only `artifact_publish`, `*`/`?` wildcards, and case-aware path matching for Windows paths, POSIX workspace sandboxes and machine case-sensitivity hooks; `decide_call` and `preview_call` compose through the algebra.
+- **Policy statements & managed/org delivery** — ordered `[policy]` `{effect, action, resource}` statements for provider, tool, integration connect/use, MCP, skill, plugin and web search gates; wildcard last-match evaluation; repo < user < org < managed precedence; legacy `enabled_providers`/`disabled_providers` migration; gate-only `tool.use` that refuses calls without ever turning ask into allow; provider resolution, tool admission, MCP connect, skill catalog, plugin contribution and web search port gates.
 
 ### Interfaces
 
@@ -46,4 +47,4 @@ description: Release history and notable changes.
 
 ### Stats
 
-- 21 workspace crates, 1107 tests, clippy/fmt/guards/schema/prompt-surface clean.
+- 21 workspace crates, 1125 tests, clippy/fmt/guards/schema/prompt-surface clean.

@@ -104,6 +104,8 @@ pub fn load_all_server_configs(
     for (name, server) in crate::plugins_runtime::mcp_servers(home, config) {
         configs.entry(name).or_insert(server);
     }
+    let gate = crate::policy_gate::PolicyGate::from_config(config);
+    configs.retain(|name, _| gate.mcp_use(name));
     configs
 }
 

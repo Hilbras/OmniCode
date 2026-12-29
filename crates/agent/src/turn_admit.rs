@@ -35,6 +35,16 @@ impl<H: crate::TurnHooks> Batch<'_, H> {
             .resolve(&meta.name)
             .map(|e| e.tool.accesses(&call.args))
             .unwrap_or_default();
+        // `tool.use` policy statements are gate-only: a deny stops the call
+        // before permission/approval; allow statements never grant permission.
+        if let Some(content) = self
+            .config
+            .statement_policy
+            .tool_use_denied(meta, &call.args, &accesses)
+        {
+            self.refuse_with_hook(call, &content).await;
+            return Ok(Admit::Refused);
+        }
         let mut decision = decide_call(
             &self.config.permission_mode,
             meta,

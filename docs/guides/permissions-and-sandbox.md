@@ -9,12 +9,14 @@ OmniCode evaluates every tool call through layered checks before anything execut
 
 1. **Static admission** — unknown tool, deferred-tool gating, active-skill grant, plan-mode write
    guard.
-2. **Permission policy** — mode table, hard-deny paths, sensitive files, out-of-workspace writes,
+2. **Policy statements** — ordered `[policy]` `allow`/`deny` statements; a `tool.use` deny refuses
+   the call, while an allow never grants permission.
+3. **Permission policy** — mode table, hard-deny paths, sensitive files, out-of-workspace writes,
    session approvals.
-3. **Shell policy** — tree-sitter-bash dangerous-command guard and data-only exec-policy rules.
-4. **External hooks** — `PreToolUse` hooks run after static/policy denies and before interactive
+4. **Shell policy** — tree-sitter-bash dangerous-command guard and data-only exec-policy rules.
+5. **External hooks** — `PreToolUse` hooks run after static/policy denies and before interactive
    approval; an approve can never override a static or hard deny.
-5. **Interactive approval** — only when the decision is `ask`.
+6. **Interactive approval** — only when the decision is `ask`.
 
 ## Permission modes
 
@@ -27,6 +29,30 @@ OmniCode evaluates every tool call through layered checks before anything execut
 Set the default in config (`[permissions] mode = "auto"`) or switch with `/permission`, `/yolo`,
 `/auto`, or `Shift+Tab` for plan mode. Plan mode blocks workspace writes except the session plan
 file.
+
+## Policy statements
+
+`[policy]` statements gate providers, tools, integrations, MCP servers, skills, plugins and web
+search providers independently of provider config and credentials:
+
+```toml
+[policy]
+statements = [
+  { effect = "deny", action = "provider.use", resource = "*" },
+  { effect = "allow", action = "provider.use", resource = "anthropic" },
+  { effect = "deny", action = "tool.use", resource = "shell:git push *" },
+  { effect = "deny", action = "tool.use", resource = "edit:*secret*" },
+  { effect = "deny", action = "mcp.use", resource = "untrusted" },
+  { effect = "deny", action = "plugin.use", resource = "legacy-*" },
+]
+```
+
+Statements use `*`/`?` wildcards, last match wins, and layers rank repo < user < org < managed. A
+`tool.use` resource is `<perm-action>:<resource>` (`shell:<command>`, `read:<path>`, `edit:<path>`,
+`grep:<pattern>`, `glob:<pattern>`, `skill:<name>`, `websearch:<query>`, or lowercase tool name with
+`*`). `tool.use` is gate-only: `deny` refuses the call before approval, while `allow` never clears
+an `ask` from the permission mode. See [Configuration](../reference/configuration.md#policy) for
+all actions and legacy `enabled_providers`/`disabled_providers` migration.
 
 ## Hard-deny and sensitive paths
 

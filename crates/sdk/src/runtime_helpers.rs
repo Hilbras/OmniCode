@@ -79,19 +79,27 @@ pub(crate) fn build_session_registry(
     let roots =
         crate::plugins_runtime::skill_roots(handle.home(), cwd, &[], handle.trusted(), config);
     let (mut registry, listing) = match omnicode_skills::discover(&roots) {
-        Ok(found) if !found.skills.is_empty() => {
-            let catalog = std::sync::Arc::new(omnicode_skills::Catalog::new(found.skills));
-            let listing = catalog.model_listing(omnicode_skills::catalog::DEFAULT_PROMPT_BUDGET);
-            (
-                omnicode_tools::builtins::registry_with_skills(catalog),
-                Some(listing).filter(|l| !l.trim().is_empty()),
-            )
+        Ok(found) => {
+            let skills = crate::policy_gate::filter_skills(config, found.skills);
+            if skills.is_empty() {
+                (omnicode_tools::builtins::registry(), None)
+            } else {
+                let catalog = std::sync::Arc::new(omnicode_skills::Catalog::new(skills));
+                let listing =
+                    catalog.model_listing(omnicode_skills::catalog::DEFAULT_PROMPT_BUDGET);
+                (
+                    omnicode_tools::builtins::registry_with_skills(catalog),
+                    Some(listing).filter(|l| !l.trim().is_empty()),
+                )
+            }
         }
         _ => (omnicode_tools::builtins::registry(), None),
     };
+    let web_search =
+        crate::policy_gate::web_search_available(config, handle.options.web_search.as_ref());
     omnicode_tools::builtins::register_host_tools(
         &mut registry,
-        handle.options.web_search.is_some(),
+        web_search,
         handle.options.fetch_url.is_some(),
     );
     if crate::memory_runtime::settings_for(config, handle.home()).enabled {

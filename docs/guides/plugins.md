@@ -158,4 +158,6 @@ Pull the latest financials for $ARGUMENTS and summarize revenue and risks.
   policy/path checks; plugin MCP tools still require approval per policy.
 - Plugin agents cannot override builtins without `override: true`, and plugin
   skills are untrusted.
+- A `[policy]` `plugin.use` deny removes every contribution of that plugin
+  (skills, agents, MCP servers, hooks, commands and instructions).
 - Plugin commands are explicit user-invoked prompts only.

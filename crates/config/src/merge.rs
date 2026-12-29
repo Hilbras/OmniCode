@@ -2,10 +2,29 @@
 
 use crate::{Config, Layer};
 
-/// Merge layers in precedence order: managed > project > global.
-/// Managed fields always win; empty strings/lists fall through.
+/// Merge layers in precedence order for ordinary settings (as ordered by the
+/// caller; managed > org > project > global). Policy statements always
+/// assemble lowest to highest precedence: repo/project → user/global → org →
+/// managed, preserving statement order within each layer and document.
 pub fn merge(layers: &[(Layer, Config)]) -> Config {
     let mut out = Config::default();
+    let mut project_policy = Vec::new();
+    let mut global_policy = Vec::new();
+    let mut org_policy = Vec::new();
+    let mut managed_policy = Vec::new();
+    for (layer, cfg) in layers {
+        let statements = cfg.policy_statements();
+        match layer {
+            Layer::Project => project_policy.extend(statements),
+            Layer::Global => global_policy.extend(statements),
+            Layer::Org => org_policy.extend(statements),
+            Layer::Managed => managed_policy.extend(statements),
+        }
+    }
+    out.policy.statements = project_policy;
+    out.policy.statements.extend(global_policy);
+    out.policy.statements.extend(org_policy);
+    out.policy.statements.extend(managed_policy);
     for (layer, cfg) in layers {
         match layer {
             Layer::Global | Layer::Project => {
@@ -102,6 +121,8 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                     out.swarm.max_concurrency = swarm.max_concurrency;
                 }
             }
+            // Organization documents contribute policy statements only.
+            Layer::Org => {}
             Layer::Managed => {
                 // Managed policy is unoverridable: take it wholesale.
                 out.model = cfg.model.clone();

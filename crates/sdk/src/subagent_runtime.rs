@@ -232,6 +232,7 @@ pub(crate) fn build_subagent_runner(
     settings.permission_mode = runtime.permission_mode.clone();
     settings.hard_deny = config.permissions.hard_deny.clone();
     settings.shell_policy = shell_policy;
+    settings.statement_policy = crate::policy_gate::policy(config);
     settings.max_steps = config.loop_control.resolve().max_steps;
     settings.vars = vars;
     settings.file_cache = handle.file_cache.clone();
@@ -239,7 +240,8 @@ pub(crate) fn build_subagent_runner(
     settings.session_dir = Some(handle.home().join("sessions").join(handle.id()));
     settings.hint_cache = Some(handle.hint_cache.clone());
     settings.notify_user = notify_user;
-    settings.web_search_port = handle.options.web_search.clone();
+    settings.web_search_port =
+        crate::policy_gate::web_search_port(config, handle.options.web_search.clone());
     settings.fetch_url_port = handle.options.fetch_url.clone();
     settings.registry = Arc::new(omnicode_subagent::AgentRegistry::new());
     settings.max_concurrent_children = config.subagent.resolve_max_concurrent_children();

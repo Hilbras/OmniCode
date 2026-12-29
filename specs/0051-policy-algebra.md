@@ -1,11 +1,11 @@
 # 0051 — Permission policy algebra & policy statements
 
-Status: **0051a implemented 2026-12-29** — composable policy algebra,
-explicit-only actions, wildcard resources and case-aware path matching are in
-place; `decide_call`/`preview_call` compose through the algebra with unchanged
-visible behavior. **0051b planned** — policy statements (`[policy]`/managed
-delivery), layer precedence across config documents and provider/tool/MCP/
-skill/plugin/websearch gates.
+Status: **0051a and 0051b implemented 2026-12-29** — composable policy
+algebra, explicit-only actions, wildcard resources and case-aware path matching
+are in place; `decide_call`/`preview_call` compose through the algebra with
+unchanged visible behavior. `[policy]` statements, legacy provider-list
+migration, repo < user < org < managed delivery and provider/tool/MCP/skill/
+plugin/websearch gates are implemented.
 
 Behavior reference: opencode `packages/core/src/permission/policy.ts` and
 `packages/core/src/util/wildcard.ts` (rewritten in Rust, not ported).
@@ -100,16 +100,70 @@ Behavior reference: opencode `packages/core/src/permission/policy.ts` and
   `crates/agent/tests/path_policy.rs` and `crates/agent/src/policy.rs` unit
   tests unchanged and green.
 
-### 0051b — Policy statements + managed/org delivery (planned)
+### 0051b — Policy statements + managed/org delivery
 
-- Statements `{effect: allow|deny, action, resource}` for `provider.use`,
-  `tool.use <perm-action>:<resource>`, `integration.connect`,
-  `integration.use <id>#<account>`, `mcp.use`, `skill.use`, `plugin.use`,
-  `websearch.use`; wildcard match; last match wins; user overrides repo,
-  managed/org overrides both; `tool.use` never grants permission (only gates);
-  policy separate from config/credentials; legacy `enabled_providers`/
-  `disabled_providers` migrated to statements; delivery via config tier +
-  managed/org; evaluation hooked into provider/tool/MCP/skill/plugin/websearch
-  gates.
-- Tests: order within/across layers including managed; `tool.use` never turns
-  ask→allow; legacy migration; gate tests for each action.
+- R6. Config policy schema (`crates/config/src/policy.rs`, re-exported from
+  `omnicode_config`): `PolicyEffect {Allow, Deny}`, `PolicyAction` for
+  `provider.use`, `tool.use`, `integration.connect`, `integration.use`,
+  `mcp.use`, `skill.use`, `plugin.use`, `websearch.use`, `PolicyStatement
+  {effect, action, resource}` and `PolicySection {statements}` under `[policy]`;
+  unknown actions/effects/fields are rejected. Policy is separate from provider
+  config and credentials. Legacy top-level `enabled_providers` and
+  `disabled_providers` migrate in `parse_toml` into `provider.use` statements
+  ahead of native `[policy]` statements (`enabled` present → deny `*` then
+  per-id allows; `disabled` → per-id denies); empty `enabled_providers`
+  denies all; legacy fields are skipped on rewrite.
+  `Config::policy_statements()` returns the effective document order even for
+  unmigrated literals.
+- R7. Layer delivery (`crates/config/src/merge.rs`): `Layer` adds `Org`
+  (policy-only). Policy statements assemble lowest to highest precedence
+  regardless of caller array order: repository/`Project` → user/`Global` →
+  `Org` → `Managed`, preserving statement order within each layer/document;
+  user overrides repo, managed/org override both. Ordinary settings keep their
+  existing merge behavior.
+- R8. Agent statement evaluator (`crates/agent/src/policy_statements.rs`,
+  re-exported from `omnicode_agent`): `StatementEffect`, `PolicyStatement`,
+  `StatementPolicy` (`decision`, `decision_with`, `denies`, `allows`,
+  `tool_decision`, `tool_use_denied`, `tool_use_denied_with`) with default
+  `Allow` (gate semantics), last-match-wins, `*`/`?` wildcard resources and
+  case handling via `ignores_case` for the requested action/resource.
+  `tool_use_request` maps tool calls to `<perm-action>:<resource>`:
+  - `Bash` → `shell:<command>`
+  - `Read` → `read:<path>`; `Grep`/`Glob` → `grep:<pattern>`/`glob:<pattern>`
+  - `Write`/`Edit`/`ApplyPatch` → `edit:<path>` (all patch targets);
+    `NotebookEdit` → `read:` for action `read`, else `edit:`
+  - `Skill` → `skill:<name>`; `WebSearch` → `websearch:<query>`
+  - other tools → lowercase tool name with resource `*`.
+  `integration_resource(id, account)` yields `id#account` when an account is
+  present, otherwise the bare id. `tool.use` is gate-only: a deny refuses the
+  call; an allow never grants permission or changes ask→allow.
+- R9. SDK gates (`crates/sdk/src/policy_gate.rs` plus wiring):
+  `PolicyGate::from_config` exposes provider/tool/integration.connect/
+  integration.use/mcp/skill/plugin/websearch decisions.
+  - provider: `resolve_provider_runtime` rejects denied providers for main,
+    auxiliary and child resolution;
+  - tool: `AgentConfig.statement_policy` is set from config and enforced in
+    `turn_admit` before permission/approval, refusing with `tool '<name>' is
+    denied by configuration policy`; subagents inherit the policy;
+  - MCP: `mcp_bridge::load_all_server_configs` filters `mcp.use` before
+    connecting;
+  - skills: `skill.use` filters discovery in the runtime registry, harness
+    `skills_catalog` and TUI `/skills`;
+  - plugins: `plugins_runtime::contributions` rebuilds contributions from
+    manifests allowed by `plugin.use` (skills, agents, MCP, hooks, commands,
+    instructions);
+  - web search: `websearch.use` hides `WebSearch` and a wrapper checks the
+    port's `provider_id()` before and the reported provider after the call;
+  - integration.connect/use are exposed as host-facing gates.
+- R10. Tests: `crates/config/tests/policy.rs` (action parsing/validation,
+  legacy migration order + empty allow-list + round-trip, exact merge order
+  repo < user < org < managed independent of input order, org policy-only,
+  legacy merge ordering), `crates/agent/tests/policy_statements.rs` (last
+  match/wildcards/default allow, tool request mapping, deny-only gate +
+  allow-never-grants, case handling, integration resource),
+  `crates/sdk/tests/policy_gates.rs` (all eight action gates, merged-layer
+  last match, provider gate native + legacy config error, MCP filter, plugin
+  contribution removal, skill catalog filter) and
+  `crates/sdk/tests/policy_runtime.rs` (`tool.use` deny refuses without
+  approval while allow still triggers approval; skill/websearch prompt surface;
+  web-search response provider rejection). Full workspace: 1125 tests green.

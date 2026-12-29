@@ -9,9 +9,14 @@ OmniCode reads TOML configuration from `~/.omnicode/config.toml` (or `<home>/con
 Sections reject unknown fields (`deny_unknown_fields`). Environment variables override config
 values where noted.
 
-The config model supports layered merging — **managed > project > global** — for policy and
-deployment scenarios. The TUI and CLI load the home `config.toml`; managed policy tiers are applied
-by hosts using `omnicode_config::merge`.
+Ordinary settings merge across config layers (by layer order, managed winning wholesale). The
+config model supports layered merging — **managed > project > global** — for policy and
+deployment scenarios. The TUI and CLI load the home `config.toml`; managed/org policy tiers are
+applied by hosts using `omnicode_config::merge`.
+
+Policy statements always assemble lowest to highest precedence: **repository/project → user/global
+→ organization → managed**, regardless of layer array order. Later matching statements win; user
+overrides repo, and org/managed override both. `Layer::Org` carries policy statements only.
 
 ## `[model]`
 
@@ -54,6 +59,53 @@ Env: `OMNICODE_IDENTITY_NAME`, `OMNICODE_IDENTITY_SLUG`.
 
 Env: `OMNICODE_SANDBOX_MODE`, `OMNICODE_SANDBOX_BACKEND`, `OMNICODE_SANDBOX_NETWORK`,
 `OMNICODE_SANDBOX_WRITE_ROOTS`.
+
+## `[policy]`
+
+Ordered `{ effect, action, resource }` statements gating access to providers, tools, integrations,
+MCP servers, skills, plugins and web search providers. Policy is separate from provider config and
+credentials. Statements use `*`/`?` wildcard resources; later matching statements win and no match
+allows the gate. Statements are concatenated from repo/project config, user/global config, org
+delivery (`Layer::Org`) and managed config in that precedence order.
+
+| Field | Meaning |
+| --- | --- |
+| `effect` | `allow` or `deny` |
+| `action` | One of the actions below |
+| `resource` | Wildcard pattern matched against the action's resource |
+
+| Action | Resource |
+| --- | --- |
+| `provider.use` | Provider id (gates main, auxiliary and child provider resolution) |
+| `tool.use` | `<perm-action>:<resource>`; `tool.use` denies refuse calls, allow never grants permission |
+| `integration.connect` | Integration id |
+| `integration.use` | `<id>#<account>`, or bare `<id>` when no account backs the use |
+| `mcp.use` | MCP server name (denied servers are not connected) |
+| `skill.use` | Skill name (filtered from catalogs/prompt listings) |
+| `plugin.use` | Installed plugin id (all plugin contributions removed when denied) |
+| `websearch.use` | Web search provider id (`provider_id()` on the host port, or reported provider) |
+
+`tool.use` permission actions are `shell:<command>` for `Bash`, `read:<path>` for `Read` (and
+`NotebookEdit` read), `edit:<path>` for `Write`/`Edit`/`ApplyPatch`/`NotebookEdit` writes,
+`grep:<pattern>` / `glob:<pattern>` for search tools, `skill:<name>`, `websearch:<query>`, and the
+lowercased tool name with resource `*` for other tools.
+
+```toml
+[policy]
+statements = [
+  { effect = "deny", action = "provider.use", resource = "*" },
+  { effect = "allow", action = "provider.use", resource = "anthropic" },
+  { effect = "deny", action = "tool.use", resource = "shell:git push *" },
+  { effect = "deny", action = "mcp.use", resource = "legacy-server" },
+  { effect = "deny", action = "plugin.use", resource = "untrusted-*" },
+  { effect = "allow", action = "websearch.use", resource = "exa" },
+]
+```
+
+Legacy top-level `enabled_providers = ["anthropic"]` and `disabled_providers = ["openai"]` migrate
+into `provider.use` statements ahead of `[policy]` statements (enabled list implies a preceding
+`provider.use = "*"` deny; an empty enabled list denies all providers). Rewriting config emits the
+native `[policy]` form.
 
 ## `[compaction]`
 

@@ -46,6 +46,8 @@ pub mod loop_control;
 pub mod merge;
 pub use loop_control::{LoopControlSection, ResolvedLoopControl};
 pub use merge::merge;
+pub mod policy;
+pub use policy::{PolicyAction, PolicyEffect, PolicySection, PolicyStatement};
 pub mod sandbox;
 pub mod secondary_model;
 pub mod subagent;
@@ -82,6 +84,13 @@ pub struct Config {
     pub swarm: SwarmSection,
     pub hooks: HooksSection,
     pub plugins: PluginsSection,
+    pub policy: PolicySection,
+    /// Legacy provider allow-list (migrated into `provider.use` statements).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled_providers: Option<Vec<String>>,
+    /// Legacy provider deny-list (migrated into `provider.use` statements).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disabled_providers: Option<Vec<String>>,
 }
 
 impl Default for Config {
@@ -107,6 +116,9 @@ impl Default for Config {
             swarm: SwarmSection::default(),
             hooks: HooksSection::default(),
             plugins: PluginsSection::default(),
+            policy: PolicySection::default(),
+            enabled_providers: None,
+            disabled_providers: None,
         }
     }
 }
@@ -256,17 +268,24 @@ impl Default for PermissionsSection {
     }
 }
 
-/// Source layer of a config document.
+/// Source layer of a config document. Policy statements rank
+/// repository/project < user/global < organization < managed; `Org` carries
+/// policy statements only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Layer {
     Global,
     Project,
+    Org,
     Managed,
 }
 
-/// Parse one TOML string into a Config.
+/// Parse one TOML string into a Config (migrating legacy provider lists into
+/// `[policy]` statements).
 pub fn parse_toml(input: &str) -> Result<Config, ConfigError> {
-    toml::from_str(input).map_err(|e| ConfigError::Parse(e.to_string()))
+    let mut config: Config =
+        toml::from_str(input).map_err(|e| ConfigError::Parse(e.to_string()))?;
+    config.migrate_legacy_policy();
+    Ok(config)
 }
 
 /// Read a config file; missing file yields `None`.

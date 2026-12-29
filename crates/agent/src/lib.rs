@@ -16,6 +16,7 @@ pub mod message_shape;
 pub mod plan;
 pub mod policy;
 pub mod policy_algebra;
+pub mod policy_statements;
 pub mod repeat;
 pub mod retry;
 pub mod runaway;
@@ -32,6 +33,12 @@ pub use policy::{
 pub use policy_algebra::{
     EXPLICIT_ACTIONS, EvaluateOptions, Policy, PolicyEffect, PolicyRule, evaluate, evaluate_all,
     ignores_case, wildcard_match,
+};
+pub use policy_statements::{
+    ACTION_INTEGRATION_CONNECT, ACTION_INTEGRATION_USE, ACTION_MCP_USE, ACTION_PLUGIN_USE,
+    ACTION_PROVIDER_USE, ACTION_SKILL_USE, ACTION_TOOL_USE, ACTION_WEBSEARCH_USE, BLOCKED_MESSAGE,
+    POLICY_ACTIONS, PolicyStatement, StatementEffect, StatementPolicy, ToolUseRequest,
+    integration_resource, tool_use_request,
 };
 pub use retry::RetryPolicy;
 pub use shell::{ShellPolicy, ShellVerdict};

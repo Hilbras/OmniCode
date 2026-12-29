@@ -188,6 +188,11 @@ pub struct WebSearchResponse {
 /// Host-injected web search provider (absent host => WebSearch is not listed).
 #[async_trait::async_trait]
 pub trait WebSearchPort: Send + Sync {
+    /// Optional stable provider id used by `websearch.use` policy gates.
+    fn provider_id(&self) -> Option<&str> {
+        None
+    }
+
     async fn search(&self, _request: WebSearchRequest) -> Result<WebSearchResponse, String> {
         Err("web search unavailable".into())
     }

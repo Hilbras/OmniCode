@@ -75,6 +75,11 @@ Provider entry fields:
 | `allow_private_network` | Allow loopback/private targets and plain `http` (local servers) |
 | `source_url` | Registry URL this provider was imported from |
 
+A `[policy]` `provider.use` statement can deny a provider for main, auxiliary and child resolution
+(denied providers fail with `provider '<id>' is denied by configuration policy`). Legacy
+`enabled_providers`/`disabled_providers` lists migrate into `provider.use` statements; see
+[Configuration](../reference/configuration.md#policy).
+
 ## API keys
 
 Keys are resolved in order from the provider's `api_key_env`, any `api_key_envs` list entries

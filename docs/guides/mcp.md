@@ -58,9 +58,10 @@ The server name and tool name are preserved for routing and diagnostics.
 
 ## Policy and grants
 
-Each server passes through command policy and naming rules. Tool grants can restrict which MCP
-tools an agent or subagent may call. The pool tracks per-server status (connected, error, tool
-count) and closes connections when a turn ends.
+Each server passes through command policy and naming rules. A `[policy]` `mcp.use` statement can
+deny a server name so it is filtered before connecting. Tool grants can restrict which MCP tools an
+agent or subagent may call. The pool tracks per-server status (connected, error, tool count) and
+closes connections when a turn ends.
 
 ## Managing servers
 

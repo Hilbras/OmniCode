@@ -60,6 +60,9 @@ pub struct AgentConfig {
     pub project_request: Option<RequestProjector>,
     /// Shell policy: dangerous-command guard, exec-policy rules, sandbox.
     pub shell_policy: Option<ShellPolicy>,
+    /// Config policy statements: `tool.use` denies refuse calls before
+    /// permission/approval; allow statements never grant permission.
+    pub statement_policy: crate::StatementPolicy,
     /// Per-session AGENTS.md hint cache shared with tools (None → disabled).
     pub hint_cache: Option<std::sync::Arc<omnicode_tools::hints::HintCache>>,
     pub file_cache: std::sync::Arc<omnicode_tools::FileReadCache>,
@@ -136,6 +139,7 @@ impl AgentConfig {
             denied_tools: Vec::new(),
             project_request: None,
             shell_policy: None,
+            statement_policy: crate::StatementPolicy::empty(),
             hint_cache: None,
             file_cache: std::sync::Arc::new(omnicode_tools::FileReadCache::new()),
             retry: RetryPolicy::default(),

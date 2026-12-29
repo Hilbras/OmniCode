@@ -306,7 +306,8 @@ impl AppState {
         );
         match omnicode_sdk::skills::discover(&roots) {
             Ok(found) => {
-                let cat = omnicode_sdk::skills::Catalog::new(found.skills);
+                let skills = omnicode_sdk::policy_gate::filter_skills(&self.config, found.skills);
+                let cat = omnicode_sdk::skills::Catalog::new(skills);
                 cat.list()
                     .iter()
                     .map(|s| SkillRow {

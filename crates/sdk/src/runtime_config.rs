@@ -114,6 +114,11 @@ pub(crate) fn resolve_provider_runtime(
     effort: &str,
     permission_mode: &str,
 ) -> SdkResult<ResolvedRuntime> {
+    if !crate::policy_gate::PolicyGate::from_config(config).provider_use(provider_id) {
+        return Err(SdkError::config(format!(
+            "provider '{provider_id}' is denied by configuration policy"
+        )));
+    }
     let entry: Option<&ProviderEntry> = config.providers.get(provider_id);
     let preset = preset(provider_id);
     let base_url = base_url_override

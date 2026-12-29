@@ -270,6 +270,7 @@ impl Harness {
         );
         let found =
             omnicode_skills::discover(&roots).map_err(|e| SdkError::runtime(e.to_string()))?;
-        Ok(omnicode_skills::Catalog::new(found.skills))
+        let skills = crate::policy_gate::filter_skills(&config, found.skills);
+        Ok(omnicode_skills::Catalog::new(skills))
     }
 }

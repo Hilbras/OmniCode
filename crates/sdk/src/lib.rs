@@ -55,6 +55,7 @@ pub mod memory_runtime;
 pub mod orphan;
 pub mod plan;
 pub mod plugins_runtime;
+pub mod policy_gate;
 pub mod prompt_runtime;
 pub mod prompt_surface;
 pub mod recovery;
