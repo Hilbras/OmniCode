@@ -61,6 +61,7 @@ pub mod policy_gate;
 pub mod prompt_runtime;
 pub mod prompt_surface;
 pub mod recovery;
+pub mod revert;
 pub mod runtime;
 pub mod runtime_config;
 pub mod runtime_helpers;
@@ -72,6 +73,7 @@ pub mod search;
 mod search_summary;
 pub mod session;
 pub mod session_agent;
+pub mod session_archive;
 pub mod session_context;
 mod session_goal;
 mod session_history;
@@ -102,9 +104,11 @@ pub use errors::{ErrorCategory, SdkError, SdkResult};
 pub use events::{EventFilter, EventStream, SdkEvent};
 pub use harness::{Harness, HarnessOptions};
 pub use inbox_delivery::BoundaryDelivery;
+pub use revert::{PreRevertSnapshot, RevertReport, RevertRequest};
 pub use search::{SearchHit, SearchKind, SearchLimits, SearchPage, SearchQuery, search_store};
 pub use session::{SessionHandle, Turn};
 pub use session_agent::BoundAgentProfile;
+pub use session_archive::{ImportConflictError, MessageConflictError, RevertBoundary, RevertPlan};
 pub use session_log::SessionLog;
 pub use web_host::EgressFetchUrlPort;
 pub use wire::{Capabilities, Method, RpcRequest, RpcResponse};
@@ -115,6 +119,10 @@ pub use omnicode_history as history;
 pub use omnicode_mcp as mcp;
 pub use omnicode_memory as memory;
 pub use omnicode_plugins as plugins;
+pub use omnicode_session::{
+    ApplyTransferReport, ExportOptions, ExportResult, ImportOptions, ImportResult, SessionTransfer,
+    SessionTransferError, export_debug_zip, read_transfer,
+};
 pub use omnicode_session::{MAIN_AGENT, SessionStore};
 pub use omnicode_skills as skills;
 pub use omnicode_subagent as subagent;

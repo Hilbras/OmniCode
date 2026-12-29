@@ -50,14 +50,31 @@ and optional `web_search` / `fetch_url` host ports.
 | `restore_files(turn?, paths?, force)` | Restore pre-turn contents (gated by `[experimental] file_restore`) |
 | `export_with_history(include)` | Export with optional history records and snapshot blobs |
 | `search_sessions(&SearchQuery)`, `search_sessions_with(&SearchQuery, SearchLimits)`, `search_sessions_text(text, limit)` | Session-transcript search over the FTS projection with live-tail merge for unindexed open-session events |
+| `export_zip(&ExportOptions)`, `export_debug_zip(&ExportOptions)`, `export_transfer(sanitize)` | Session archive/transfer export (ZIP, debug ZIP, portable transfer document) |
+| `revert(RevertRequest)` | Staged revert to a plan/turn boundary: snapshot, composite file restore, files diff (`files:false` skips files), durable undo markers |
 
 ### Harness
 
 `create_session`, `create_session_in`, `get_session`, `list_sessions`, `fork_session`,
 `export_session`, `export_session_with_history`, `import_session`, `delete_session`,
+`export_session_zip`, `export_debug_zip`, `import_session_zip`/`import_session_zip_bytes`,
+`export_session_transfer`, `import_session_transfer`, `apply_session_transfer`, `revert_session`,
 `tools_catalog`, `skills_catalog`, `recover_claimed` (bounded startup recovery for active execution
 claims), `search_sessions(&SearchQuery)` / `search_sessions_with(&SearchQuery, SearchLimits)`
 (global search over the index).
+
+### Archive, transfer & revert
+
+`ExportOptions {output, include_blobs, include_global_log, password}` controls
+ZIP/debug export; `ImportOptions {force, password}` controls ZIP import.
+`SessionTransfer` transfer documents carry `session`, `messages`, `tools`,
+`skills` and `project` metadata; `export_session_transfer(id, sanitize)` and
+`import_session_transfer`/`apply_session_transfer` cover portable transfer and
+merge-with-conflicts (`ImportConflictError`, `MessageConflictError` typed error
+codes `import_conflict`/`message_conflict`). `RevertRequest {turn, files, force}`
+and `RevertReport` (`SessionHandle::revert` / `Harness::revert_session`) stage a
+revert: plan boundary detection, CAS snapshots, composite multi-turn restore,
+bounded files diff and `session_undone`/`session_reverted` markers.
 
 ### Search layer
 

@@ -81,6 +81,19 @@ search schema (`SEARCH_SCHEMA_VERSION = 2`); opening an older database drops `ev
 reindexes the documents from the projected `events` table. When FTS5 is unavailable, queries fall
 back to `LIKE` over `search_docs`.
 
+## Session archives & revert
+
+`session export-zip` writes a ZIP with `manifest.json` (entry sizes + BLAKE3
+digests), `meta.json`, `state.json`, per-agent `wire.jsonl` files, plan files,
+history records and optional history blobs/global log; encrypted exports are
+wrapped in an `OMNICODE-ENC1` envelope (Argon2id + XChaCha20-Poly1305).
+`session import-zip` verifies hashes/chains, stages into
+`<home>/sessions/.import-*` and swaps atomically, restoring the archived
+metadata, wires, plans and blobs. Debug ZIPs are diagnostics only and are not
+importable. Revert staging snapshots affected files into the shared CAS before
+restoring pre-images across the undone turns and records `session_undone`
+markers plus a `note {kind: "session_reverted"}` summary.
+
 ## Media payloads
 
 `ReadMediaFile` stores the processed image/frame payload in the shared

@@ -19,22 +19,47 @@ use omnicode_kernel::{
 };
 use omnicode_protocol::{AgentId, EventRecord, SessionId, SessionMeta};
 
+mod archive;
+mod archive_format;
+mod archive_import;
 pub mod claims;
+mod crypto;
+mod debug_zip;
 mod history_export;
 pub mod inbox;
 mod inbox_types;
+mod legacy_io;
 pub mod log;
 mod meta;
 mod meta_ops;
 mod meta_sanitize;
 mod named;
+mod revert;
+mod transfer;
+mod transfer_error;
+mod transfer_util;
+pub use archive::{ExportOptions, ExportResult, ImportOptions, ImportResult};
+pub use archive_format::{
+    ARCHIVE_FORMAT, ARCHIVE_KIND_DEBUG, ARCHIVE_KIND_SESSION, ArchiveEntry, ArchiveManifest,
+};
 pub use claims::{ExecutionClaim, MAX_RECOVERY_ATTEMPTS, RecoveryClaimOutcome, new_claim_id};
+pub use crypto::{ENCRYPTED_MAGIC, decrypt, encrypt, is_encrypted};
+pub use debug_zip::{environment_summary, export_debug_zip, redact_config_toml};
 pub use inbox::new_inbox_item_id;
 pub use inbox::{
     DeliveryBoundary, InboxAdmission, InboxDelivery, InboxDraft, InboxItem, InboxStatus,
 };
 pub use log::{LIVE_ONLY_KINDS, is_live_only};
 use meta::{MAX_TITLE_CHARS, read_meta, uuid_v7_like, write_meta};
+pub use revert::{RevertBoundary, RevertError, RevertPlan, plan_revert_stage};
+pub use transfer::{
+    ApplyTransferReport, SessionTransfer, TRANSFER_FORMAT, TransferMessage, TransferProject,
+    TransferSession, TransferSkillMeta, TransferToolMeta, parse_transfer, read_transfer,
+};
+pub use transfer_error::{
+    CONFLICT_ARCHIVE, CONFLICT_SESSION_ID, ImportConflictError, MessageConflictError,
+    SessionTransferError, TransferResult,
+};
 
 /// Default primary agent id.
 pub const MAIN_AGENT: &str = "main";
@@ -301,98 +326,5 @@ impl SessionStore {
             serde_json::json!({ "work_dir": work_dir }),
         )?;
         Ok(meta)
-    }
-
-    /// Export a session as one JSON document (deterministic key order).
-    pub fn export(&self, session_id: &str) -> Result<serde_json::Value> {
-        let meta = self.open_session(session_id)?;
-        let records = self.records(session_id, MAIN_AGENT)?;
-        Ok(serde_json::json!({
-            "format": "omnicode.session/1",
-            "meta": meta,
-            "records": records,
-        }))
-    }
-
-    /// Import a session from an exported document. Returns the new meta.
-    pub fn import(&self, doc: &serde_json::Value) -> Result<SessionMeta> {
-        let meta_val = doc
-            .get("meta")
-            .cloned()
-            .ok_or_else(|| KernelError::InvalidState("missing meta".into()))?;
-        let parent: SessionMeta = serde_json::from_value(meta_val)?;
-        let records_val = doc
-            .get("records")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| KernelError::InvalidState("missing records".into()))?;
-        let id = SessionId::parse(format!("s-{}", uuid_v7_like()))?;
-        let dir = self.session_dir(&id);
-        fs::create_dir_all(dir.join("agents").join(MAIN_AGENT))?;
-        let now = utc_rfc3339(now_ms());
-        let meta = SessionMeta {
-            id: id.0.clone(),
-            title: parent.title,
-            created_at: parent.created_at,
-            updated_at: now,
-            main_agent: MAIN_AGENT.to_string(),
-            forked_from: Some(parent.id),
-            fork_at_seq: None,
-            work_dir: parent.work_dir,
-            last_prompt: parent.last_prompt,
-            custom_title: parent.custom_title,
-        };
-        let log = WireLog::new(self.wire_path(&id, &AgentId::parse(MAIN_AGENT)?));
-        for val in records_val {
-            let rec: EventRecord = serde_json::from_value(val.clone())?;
-            if matches!(
-                rec.kind.as_str(),
-                "execution_claimed" | "execution_released"
-            ) {
-                continue;
-            }
-            let copy = EventRecord::new(id.as_str(), MAIN_AGENT, rec.kind, rec.ts, rec.payload);
-            let appended = log.append(copy)?;
-            self.index.insert_event(&appended)?;
-        }
-        write_meta(&self.meta_path(&id), &meta)?;
-        self.index.upsert_session(&meta)?;
-        Ok(meta)
-    }
-
-    /// Rebuild the SQLite index from every wire log on disk.
-    pub fn rebuild_index(&self) -> Result<u64> {
-        self.index.clear_projection()?;
-        let sessions_dir = self.home.join("sessions");
-        let mut count = 0u64;
-        let entries = fs::read_dir(&sessions_dir)?;
-        for entry in entries {
-            let entry = entry?;
-            if !entry.file_type()?.is_dir() {
-                continue;
-            }
-            let meta_file = entry.path().join("session.json");
-            if !meta_file.exists() {
-                continue;
-            }
-            let meta = read_meta(&meta_file)?;
-            self.index.upsert_session(&meta)?;
-            let agents_dir = entry.path().join("agents");
-            if !agents_dir.is_dir() {
-                continue;
-            }
-            for agent_entry in fs::read_dir(&agents_dir)? {
-                let agent_entry = agent_entry?;
-                let wire = agent_entry.path().join("wire.jsonl");
-                if !wire.exists() {
-                    continue;
-                }
-                let records = read_records(&wire)?;
-                for record in &records {
-                    self.index.insert_event(record)?;
-                    count += 1;
-                }
-            }
-        }
-        Ok(count)
     }
 }

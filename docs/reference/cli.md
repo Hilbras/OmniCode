@@ -49,6 +49,12 @@ indexed event count and the resolved config summary.
 | `undo <ID>` | Undo the last turn |
 | `export <ID>` | Export a session as JSON |
 | `import <FILE>` | Import a session from JSON |
+| `export-zip <ID> [-o PATH] [--include-blobs] [--no-include-global-log] [--encrypt]` | Export a ZIP archive with hash manifest (optional history blobs/global log; `--encrypt` uses `OMNICODE_EXPORT_PASSWORD`) |
+| `export-debug <ID> [-o PATH] [--no-include-global-log]` | Export a redacted debug ZIP (config, logs, environment summary) |
+| `import-zip <FILE> [--force]` | Import a session ZIP archive (encrypted archives read `OMNICODE_EXPORT_PASSWORD`; existing session ids conflict unless `--force`) |
+| `transfer-export <ID> [-o PATH] [--sanitize]` | Export a portable transfer document (JSON; `--sanitize` redacts secrets) |
+| `transfer-import <FILE> [--target ID] [--apply] [--force]` | Import a transfer as a new session, or `--apply`/merge into an existing session (typed conflicts on differing message seqs) |
+| `revert <ID> [--turn N] [--no-files] [--force]` | Revert to the last plan boundary (or explicit turn): snapshot, restore files (unless `--no-files`), emit files diff, append undo markers |
 | `rebuild-index` | Rebuild the SQLite index from wire logs |
 | `compact <id> [here N] [--preview] [--aggressive] [focus]` | Manual context compaction using the shared `/compact` parser |
 

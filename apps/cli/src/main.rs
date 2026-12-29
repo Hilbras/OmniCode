@@ -5,13 +5,15 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use omnicode_sdk::{MAIN_AGENT, SessionStore};
+use omnicode_sdk::SessionStore;
 use serde::Serialize;
 
 mod agent_select;
 mod cli_args;
 mod prompt;
 mod sdk_cmd;
+mod session_archive;
+mod session_cmd;
 mod session_compact;
 mod session_search;
 mod tui_launch;
@@ -189,88 +191,7 @@ fn run(cli: Cli) -> Result<(), String> {
         }
         Commands::Session { cmd } => {
             let store = store()?;
-            match cmd {
-                SessionCmd::Create { title } => {
-                    let meta = store.create(title).map_err(|e| e.to_string())?;
-                    print_json(&meta)
-                }
-                SessionCmd::List => {
-                    for m in store.list().map_err(|e| e.to_string())? {
-                        println!("{}\t{}\t{}", m.id, m.updated_at, m.title);
-                    }
-                    Ok(())
-                }
-                SessionCmd::Show { id } => {
-                    let meta = store.open_session(id).map_err(|e| e.to_string())?;
-                    let state = store
-                        .replay(id, MAIN_AGENT, None)
-                        .map_err(|e| e.to_string())?;
-                    print_json(&meta)?;
-                    println!(
-                        "events={} turn={} pending_approvals={}",
-                        state.events,
-                        state.turn,
-                        state.pending_approvals.len()
-                    );
-                    Ok(())
-                }
-                SessionCmd::Replay { id, upto } => {
-                    let state = store
-                        .replay(id, MAIN_AGENT, *upto)
-                        .map_err(|e| e.to_string())?;
-                    print_json(&state)
-                }
-                SessionCmd::Search {
-                    query,
-                    limit,
-                    offset,
-                    session,
-                    project,
-                    kind,
-                    since,
-                    until,
-                } => session_search::run(
-                    &store,
-                    session_search::SearchArgs {
-                        query: query.clone(),
-                        limit: *limit,
-                        offset: *offset,
-                        session: session.clone(),
-                        project: project.clone(),
-                        kind: kind.clone(),
-                        since: since.clone(),
-                        until: until.clone(),
-                    },
-                ),
-                SessionCmd::Rename { id, title } => {
-                    print_json(&store.rename(id, title).map_err(|e| e.to_string())?)
-                }
-                SessionCmd::Fork { id, at } => {
-                    print_json(&store.fork(id, *at).map_err(|e| e.to_string())?)
-                }
-                SessionCmd::Undo { id } => {
-                    let seq = store.undo(id).map_err(|e| e.to_string())?;
-                    println!("undo marker at seq {seq}");
-                    Ok(())
-                }
-                SessionCmd::Export { id } => {
-                    print_json(&store.export(id).map_err(|e| e.to_string())?)
-                }
-                SessionCmd::Import { file } => {
-                    let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
-                    let doc: serde_json::Value =
-                        serde_json::from_str(&text).map_err(|e| e.to_string())?;
-                    print_json(&store.import(&doc).map_err(|e| e.to_string())?)
-                }
-                SessionCmd::RebuildIndex => {
-                    let n = store.rebuild_index().map_err(|e| e.to_string())?;
-                    println!("indexed {n} events");
-                    Ok(())
-                }
-                SessionCmd::Compact { id, args } => {
-                    session_compact::run(&home, cwd_hint.clone(), id, args)
-                }
-            }
+            session_cmd::run(&home, &cwd_hint, &store, cmd)
         }
         Commands::Tools { cmd } => match cmd {
             ToolsCmd::List => {

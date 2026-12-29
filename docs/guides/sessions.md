@@ -21,8 +21,8 @@ for tasks, cron jobs, plans and approvals.
 | Rename | `omnicode session rename <id> <title>` | `/title <title>` | `session.rename(title)` |
 | Fork | `omnicode session fork <id> [--at N]` | `/fork` | `harness.fork_session(id, at)` |
 | Undo | `omnicode session undo <id>` | `/undo` | `session.undo()` |
-| Export | `omnicode session export <id>` | — | `harness.export_session(id)` |
-| Import | `omnicode session import <file>` | — | `harness.import_session(doc)` |
+| Export | `omnicode session export <id>` (JSON) / `session export-zip <id>` (ZIP) / `session export-debug <id>` (redacted debug ZIP) | — | `harness.export_session(id)` / `session.export_zip(&options)` / `harness.export_debug_zip(id, &options)` |
+| Import | `omnicode session import <file>` (JSON) / `session import-zip <file>` | — | `harness.import_session(doc)` / `harness.import_session_zip(path, &options)` |
 | Delete | — | `/sessions` → delete | `harness.delete_session(id)` / `session.delete()` |
 | Rebuild index | `omnicode session rebuild-index` | — | `store.rebuild_index()` |
 
@@ -52,6 +52,56 @@ Every turn records durable events on `sessions/<id>/agents/<agent>/wire.jsonl`:
 Each record is hash-chained with BLAKE3 over its canonical fields and the previous hash. The SQLite
 projection (with FTS5 when available) is derived and rebuildable from the logs; corruption is
 repaired to the valid prefix rather than panicking.
+
+## Export, transfer, apply and revert
+
+- **ZIP export** — `export_archive` writes `manifest.json` (format
+  `omnicode.session.archive/1`, kind, session metadata, entries with size and
+  BLAKE3 digest, blob list), `meta.json`, `state.json`, each agent's raw
+  `agents/<agent>/wire.jsonl`, plan files under `plans/` and
+  `agents/<agent>/plans/`, `history/turns.jsonl` and session/global logs.
+  `include_blobs` bundles the history snapshot blobs referenced by
+  `history/turns.jsonl`; `include_global_log` adds `<home>/logs/omnicode.log`.
+  Output is written to a temp file and renamed atomically.
+- **Encrypted export** — pass a password (`ExportOptions.password`; CLI
+  `--encrypt` reads `OMNICODE_EXPORT_PASSWORD`) to wrap the ZIP in an
+  `OMNICODE-ENC1` envelope: Argon2id key derivation plus random salt/nonce and
+  XChaCha20-Poly1305 ciphertext. Import requires the password (`PasswordRequired`
+  / `WrongPassword` typed errors).
+- **ZIP import** — `import_archive` verifies path safety, the manifest's exact
+  entry set, sizes and BLAKE3 hashes, required `meta.json`/`state.json`/
+  `agents/main/wire.jsonl`, and every agent wire log's session/agent ids,
+  sequence and hash chain. Validated blobs are re-added to the CAS; session
+  files are staged in a temp directory and swapped atomically (backup/restore on
+  failure), preserving the archived metadata, event bytes and hashes. An
+  existing session id is a typed `ImportConflictError` (`kind:
+  "session_id"`) unless `force` replaces it. Debug archives are rejected on
+  import.
+- **Debug ZIP** — `export_debug_zip` adds `debug/config.toml` (sensitive keys
+  and hook `env` values replaced with `<redacted>`, token-shaped secrets
+  redacted in all string values), `debug/environment.json` (version/OS/arch and
+  filtered `OMNICODE_*`/shell env summary with secret-like values redacted) and
+  redacted `debug/logs/{session,global}.log`; raw logs are omitted.
+- **Portable transfer** — `export_transfer(id, sanitize)` produces
+  `omnicode.session.transfer/1` JSON carrying session metadata, main-agent
+  messages, tool call/error counts and skill activation counts (plus project
+  `work_dir`). `sanitize: true` recursively redacts sensitive JSON keys and
+  token-shaped secrets. `import_transfer` creates a new session (or an explicit
+  target id; id conflicts are typed unless `force` replaces).
+  `apply_transfer`/`import-apply` merges into an existing session: identical
+  same-seq events are skipped, differing same-seq content raises
+  `MessageConflictError` (`<session>:<seq>`), other messages append, and an
+  empty target `work_dir` is filled from the transfer project. CLI:
+  `session transfer-export` and `session transfer-import [--apply]`.
+- **Revert staging** — `session.revert(RevertRequest {turn?, files, force})`
+  (CLI `session revert <id> [--turn N] [--no-files] [--force]`) computes a
+  boundary from the last successful `ExitPlanMode`/plan-exit note (or the
+  explicit turn), captures CAS snapshots of affected files, restores
+  pre-images across all undone turns atomically after missing-snapshot/drift
+  preflight (force overrides drift), deletes files created in the undone range,
+  emits bounded `files_diff` from the recorded turn diffs, then appends
+  `session_undone` markers and a `note {kind: "session_reverted"}`. With
+  `files: false` only the durable undo markers are written.
 
 ## Transcript search
 

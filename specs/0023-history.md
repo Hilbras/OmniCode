@@ -12,9 +12,13 @@ browse-around and optional auxiliary-model summary, and CLI search on the same
 layer. **0023c implemented 2026-12-29** — `crates/media` image decode/resize/
 crop/budget compression, video limits and typed frame-extraction fallback,
 `[image]` config + env overrides, model capability metadata, the
-`ReadMediaFile` tool with CAS blob storage and capability gating. Parts
-**0023d (export/import/apply), 0023e (budgets)** remain planned and are tracked
-as W2-10..W2-11.
+`ReadMediaFile` tool with CAS blob storage and capability gating. **0023d
+implemented 2026-12-29** — ZIP export/import with hash manifest, optional
+history blobs and global log, Argon2id + XChaCha20-Poly1305 encrypted exports,
+debug ZIP redaction, portable session transfer with sanitize and typed
+import/message conflicts, and staged revert (plan boundary → snapshot →
+composite restore → diff, `files:false`). Part **0023e (budgets)** remains
+planned and is tracked as W2-11.
 
 ## Requirements
 
@@ -303,3 +307,7 @@ as W2-10..W2-11.
   capability metadata/cache/registry gating/port checks). Prompt-surface
   fixtures regenerated for `ReadMediaFile`; existing workspace tests remain
   green.
+
+
+Part 0023d (export/import/apply, revert/transfer) requirements live in
+`specs/0023d-export-transfer.md`.

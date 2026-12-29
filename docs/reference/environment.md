@@ -37,6 +37,12 @@ ignored for typed overrides.
 | `OMNICODE_IMAGE_READ_BYTE_BUDGET` | `[image].read_byte_budget` override (positive bytes; default 262144) |
 | `OMNICODE_FFMPEG` | `ffmpeg` command used for video first-frame extraction (default `ffmpeg`) |
 
+## Export & transfer
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_EXPORT_PASSWORD` | Password for `session export-zip --encrypt` and encrypted `session import-zip` (Argon2id + XChaCha20-Poly1305) |
+
 ## Loop control
 
 `OMNICODE_MAX_STEPS`, `OMNICODE_RETRY_MAX_RETRIES`, `OMNICODE_RETRY_BASE_DELAY_MS`,
