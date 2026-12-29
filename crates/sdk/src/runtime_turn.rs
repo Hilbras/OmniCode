@@ -76,7 +76,8 @@ pub(crate) fn execute_prompt_turn(
         }
     };
     let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
-        .map_err(|e| SdkError::config(e.to_string()))?;
+        .map_err(|e| SdkError::config(e.to_string()))?
+        .scoped("main");
     let swarm_settings =
         match crate::swarm_runtime::resolve_settings(config, handle.options.print_mode) {
             Ok(settings) => settings,
@@ -360,11 +361,8 @@ pub(crate) fn execute_prompt_turn(
     recorded.extend(crate::compaction_runtime::record_turn_compaction_state(
         handle, config, &result,
     ));
-    // Aux-model title generation for the first real prompt (configured
-    // `[auxiliary.title]` route only, fail-open; never fires main-loop hooks).
-    if let Some(title_event) = crate::auxiliary::generate_title_if_configured(handle, config) {
-        recorded.push(title_event);
-    }
+    // Aux-model title generation for the first real prompt (fail-open; no main-loop hooks).
+    recorded.extend(crate::auxiliary::title_event(handle, config));
     // Account the finished turn against an active goal.
     if let Some(ev) = crate::runtime_helpers::account_goal_turn(handle, &goal_before, &result) {
         recorded.push(ev);

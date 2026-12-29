@@ -7,10 +7,9 @@ use std::time::Duration;
 use futures_util::StreamExt;
 use reqwest::Url;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, LOCATION};
-use tokio::time::timeout;
 
 use crate::policy::{EgressError, EgressPolicy, set_header};
-use crate::sse::{SseDecoder, SseEvent};
+pub use crate::sse_stream::SseStream;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -41,6 +40,7 @@ impl HttpResponse {
 pub struct EgressClient {
     policy: EgressPolicy,
     client: reqwest::Client,
+    stream_timeout: Duration,
 }
 
 impl EgressClient {
@@ -52,7 +52,21 @@ impl EgressClient {
             .user_agent(format!("omnicode/{}", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| EgressError::Request(e.to_string()))?;
-        Ok(Self { policy, client })
+        Ok(Self {
+            policy,
+            client,
+            stream_timeout: DEFAULT_TIMEOUT,
+        })
+    }
+
+    /// Override the idle watchdog timeout used between SSE chunks.
+    pub fn with_stream_timeout(mut self, timeout: Duration) -> Self {
+        self.stream_timeout = timeout;
+        self
+    }
+
+    pub fn stream_timeout(&self) -> Duration {
+        self.stream_timeout
     }
 
     pub fn policy(&self) -> &EgressPolicy {
@@ -108,7 +122,7 @@ impl EgressClient {
             let text = read_capped(response, self.policy.max_response_bytes).await?;
             return Err(http_status_error(status, &text, url, retry_after_seconds));
         }
-        Ok(SseStream::new(response))
+        Ok(SseStream::new(response, self.stream_timeout))
     }
 
     async fn send(
@@ -262,59 +276,6 @@ fn http_status_error(
         .to_string()
             + &retry,
     )
-}
-
-/// Streaming Server-Sent Events response.
-pub struct SseStream {
-    response: reqwest::Response,
-    decoder: SseDecoder,
-    finished: bool,
-    pending: Vec<SseEvent>,
-}
-
-impl SseStream {
-    fn new(response: reqwest::Response) -> Self {
-        Self {
-            response,
-            decoder: SseDecoder::new(),
-            finished: false,
-            pending: Vec::new(),
-        }
-    }
-
-    /// Next SSE event, or `None` at end of stream.
-    pub async fn next_event(&mut self) -> Result<Option<SseEvent>, EgressError> {
-        if let Some(ev) = self.pending.first().cloned() {
-            self.pending.remove(0);
-            return Ok(Some(ev));
-        }
-        loop {
-            if self.finished {
-                let rest = self.decoder.finish();
-                self.pending = rest;
-                self.finished = true;
-                if self.pending.is_empty() {
-                    return Ok(None);
-                }
-                return Ok(Some(self.pending.remove(0)));
-            }
-            let next = timeout(DEFAULT_TIMEOUT, self.response.chunk()).await;
-            match next {
-                Ok(Ok(Some(chunk))) => {
-                    let events = self.decoder.feed(&chunk);
-                    if !events.is_empty() {
-                        self.pending = events;
-                        return Ok(Some(self.pending.remove(0)));
-                    }
-                }
-                Ok(Ok(None)) => {
-                    self.finished = true;
-                }
-                Ok(Err(e)) => return Err(EgressError::Request(e.to_string())),
-                Err(_) => return Err(EgressError::Request("stream read timed out".into())),
-            }
-        }
-    }
 }
 
 /// Header map builder for convenience.

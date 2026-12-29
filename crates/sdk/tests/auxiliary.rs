@@ -297,6 +297,6 @@ fn compression_falls_back_to_main_model_when_pinned_aux_fails() {
     assert_eq!(pres[1].payload["route"], "auto");
     assert_eq!(posts.len(), 2);
     assert!(!posts[0].payload["error"].is_null());
-    assert_eq!(posts[0].payload["error_type"], "provider_error");
+    assert_eq!(posts[0].payload["error_type"], "credential_pool_exhausted");
     assert!(posts[1].payload["error"].is_null());
 }

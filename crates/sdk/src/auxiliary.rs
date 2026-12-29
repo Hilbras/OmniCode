@@ -6,12 +6,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use omnicode_config::Config;
-use omnicode_providers::{AuxRouteKind, AuxTask, Message, ModelRequest, ModelResponse, Provider};
+use omnicode_providers::{
+    AuxRouteKind, AuxTask, Message, ModelRequest, ModelResponse, Provider, ProviderError,
+};
 use serde_json::{Value, json};
 
 use crate::errors::{SdkError, SdkResult};
 use crate::events::SdkEvent;
-use crate::runtime_config::ResolvedRuntime;
+use crate::runtime_config::{ResolvedRuntime, auxiliary_task_configured, resolve_aux_ladder};
 use crate::session::SessionHandle;
 
 pub use crate::runtime_config::{ResolvedAuxRuntime, auxiliary_overrides, resolve_aux_runtime};
@@ -59,12 +61,9 @@ pub fn call_aux(
         "max_tokens": request.max_tokens,
     });
     emit_observer(handle, PRE_AUXILIARY_CALL, base.clone());
-    let result = crate::runtime::block_on(async {
-        provider
-            .complete(request)
-            .await
-            .map_err(|error| error.to_string())
-    });
+    let scoped = provider.clone().scoped(format!("aux:{}", task.as_str()));
+    let result: Result<ModelResponse, ProviderError> =
+        crate::runtime::block_on(async { scoped.complete(request).await });
     let duration_ms = started.elapsed().as_millis() as u64;
     let ended_at = omnicode_kernel::now_ms();
     let mut post = base;
@@ -87,9 +86,9 @@ pub fn call_aux(
             post["assistant_content_chars"] = json!(response.text.chars().count());
             post["assistant_tool_call_count"] = json!(response.tool_calls.len());
         }
-        Err(message) => {
-            post["error"] = json!(message);
-            post["error_type"] = json!("provider_error");
+        Err(error) => {
+            post["error"] = json!(error.to_string());
+            post["error_type"] = json!(aux_error_type(error));
             post["finish_reason"] = Value::Null;
             post["response_model"] = Value::Null;
             post["usage"] = Value::Null;
@@ -98,7 +97,15 @@ pub fn call_aux(
         }
     }
     emit_observer(handle, POST_AUXILIARY_CALL, post);
-    result
+    result.map_err(|error| error.to_string())
+}
+
+fn aux_error_type(error: &ProviderError) -> &'static str {
+    match error {
+        ProviderError::CredentialPoolExhausted { .. } => "credential_pool_exhausted",
+        ProviderError::StreamStalled { .. } => "stream_stalled",
+        _ => "provider_error",
+    }
 }
 
 /// Emit an ephemeral observer event without letting a subscriber break the
@@ -123,14 +130,14 @@ pub fn generate_title_if_configured(handle: &SessionHandle, config: &Config) -> 
     try_generate_title(handle, config).ok().flatten()
 }
 
+/// Runtime turn hook wrapper (kept short for the turn executor call site).
+pub(crate) fn title_event(handle: &SessionHandle, config: &Config) -> Option<SdkEvent> {
+    generate_title_if_configured(handle, config)
+}
+
 fn try_generate_title(handle: &SessionHandle, config: &Config) -> SdkResult<Option<SdkEvent>> {
     let task = AuxTask::Title;
-    let overrides = auxiliary_overrides(config, task);
-    let configured = overrides.provider.is_some()
-        || overrides.model.is_some()
-        || overrides.base_url.is_some()
-        || overrides.effort.is_some();
-    if !configured {
+    if !auxiliary_task_configured(config, task) {
         return Ok(None);
     }
     let id = handle.id();
@@ -166,51 +173,54 @@ fn try_generate_title(handle: &SessionHandle, config: &Config) -> SdkResult<Opti
         return Ok(None);
     }
     let prompt: String = raw_prompt.chars().take(TITLE_PROMPT_MAX_CHARS).collect();
-    let Ok(resolved) = resolve_aux_runtime(config, handle.home(), task) else {
+    let Ok(candidates) = resolve_aux_ladder(config, handle.home(), task) else {
         return Ok(None);
     };
-    let Ok(provider) = Provider::new(
-        resolved.runtime.provider.clone(),
-        resolved.runtime.policy.clone(),
-    ) else {
-        return Ok(None);
-    };
-    let request = ModelRequest {
-        model: resolved.runtime.model.clone(),
-        messages: vec![Message::user(format!(
-            "Generate a concise title for a conversation that starts with this user request:\n\n{prompt}"
-        ))],
-        tools: Vec::new(),
-        system: Some(TITLE_SYSTEM_PROMPT.to_string()),
-        max_tokens: Some(64),
-        effort: (!resolved.runtime.effort.trim().is_empty())
-            .then(|| resolved.runtime.effort.clone()),
-        tool_choice: None,
-    };
-    let Ok(response) = call_aux(
-        handle,
-        task,
-        resolved.kind,
-        &resolved.runtime,
-        &provider,
-        &request,
-    ) else {
-        return Ok(None);
-    };
-    let Some(title) = clean_title(&response.text) else {
-        return Ok(None);
-    };
-    let applied =
-        handle.with_store(|s| s.apply_generated_title(&id, &title).map_err(SdkError::from))?;
-    let Some((meta, record)) = applied else {
-        return Ok(None);
-    };
-    if let Ok(mut slot) = handle.meta.lock() {
-        *slot = meta;
+    for resolved in candidates {
+        let Ok(provider) = Provider::new(
+            resolved.runtime.provider.clone(),
+            resolved.runtime.policy.clone(),
+        ) else {
+            continue;
+        };
+        let request = ModelRequest {
+            model: resolved.runtime.model.clone(),
+            messages: vec![Message::user(format!(
+                "Generate a concise title for a conversation that starts with this user request:\n\n{prompt}"
+            ))],
+            tools: Vec::new(),
+            system: Some(TITLE_SYSTEM_PROMPT.to_string()),
+            max_tokens: Some(64),
+            effort: (!resolved.runtime.effort.trim().is_empty())
+                .then(|| resolved.runtime.effort.clone()),
+            tool_choice: None,
+        };
+        let Ok(response) = call_aux(
+            handle,
+            task,
+            resolved.kind,
+            &resolved.runtime,
+            &provider,
+            &request,
+        ) else {
+            continue;
+        };
+        let Some(title) = clean_title(&response.text) else {
+            continue;
+        };
+        let applied =
+            handle.with_store(|s| s.apply_generated_title(&id, &title).map_err(SdkError::from))?;
+        let Some((meta, record)) = applied else {
+            return Ok(None);
+        };
+        if let Ok(mut slot) = handle.meta.lock() {
+            *slot = meta;
+        }
+        let event = SdkEvent::from(&record);
+        handle.emit_record(&record);
+        return Ok(Some(event));
     }
-    let event = SdkEvent::from(&record);
-    handle.emit_record(&record);
-    Ok(Some(event))
+    Ok(None)
 }
 
 /// Normalize one model title line: strip quotes/backticks/markdown and a

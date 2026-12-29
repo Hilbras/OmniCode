@@ -79,6 +79,7 @@ fn state_with_local_provider(dir: &std::path::Path, base_url: &str, id: &str) ->
             auth: "bearer".into(),
             header: None,
             api_key_env: None,
+            api_key_envs: Vec::new(),
             models: vec!["seed-model".into()],
             wire: Some("openai-chat".into()),
             allow_private_network: true,

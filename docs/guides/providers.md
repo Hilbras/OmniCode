@@ -69,6 +69,7 @@ Provider entry fields:
 | `auth` | `api_key`, `bearer`, `custom_header`, `none` |
 | `header` | Header name for `custom_header` auth |
 | `api_key_env` | Environment variable holding the key |
+| `api_key_envs` | Additional env vars for an ordered key pool (values may be comma/newline lists) |
 | `models` | Model ids known for this provider |
 | `wire` | Optional explicit wire protocol |
 | `allow_private_network` | Allow loopback/private targets and plain `http` (local servers) |
@@ -76,9 +77,22 @@ Provider entry fields:
 
 ## API keys
 
-Keys are resolved in order from the provider's `api_key_env`, the preset's key variable, or the
-local credential store at `~/.omnicode/credentials.json` (mode 0600). The TUI `/provider` flow
-writes the key there.
+Keys are resolved in order from the provider's `api_key_env`, any `api_key_envs` list entries
+(each variable may hold a comma/newline separated list), the preset's key variable, or the local
+credential store at `~/.omnicode/credentials.json` (mode 0600; a provider can store one string or
+an ordered string array). The TUI `/provider` flow writes the key there.
+
+Multiple keys form a per-endpoint credential pool with round-robin selection per caller scope
+(`aux:<task>`, `child:<id>`, `main`). On 429/5xx/auth failures keys rotate before any streamed
+output; failed keys receive a per-key cooldown (provider `Retry-After` honored up to the in-call
+cap), 429s get one bounded exponential backoff retry when no other key is healthy, and exhausted
+pools return a typed `credential_pool_exhausted` error. Keys and key arrays are redacted from
+config debug output, snapshots, observer errors and provider errors.
+
+Streams run under an idle watchdog (`OMNICODE_STREAM_IDLE_TIMEOUT_MS`, default 120s): comment-only
+keepalives do not extend it, and a stalled stream aborts with `stream_stalled` so fallback can
+proceed. `Provider::probe_health(timeout_ms)` probes the models endpoint with a bounded timeout
+and redacted errors.
 
 Keys are injected only by the egress broker; tool children never receive provider keys from the
 environment. `allow_private_network` is required for local model servers (loopback or private
@@ -127,9 +141,27 @@ auth/key settings, and loopback/private override URLs get the local egress polic
 pins for a new provider id without a configured entry/preset use no-auth mode.
 
 `[auxiliary.compression]` is preferred for compaction summaries, then `[compaction].model`, then
-the session model; a failed pinned compression attempt falls back to the session/main model when
-it resolves. An explicit `[auxiliary.title]` block lets the first real prompt generate a short
-title with that route (fail-open; absent block keeps the instant deterministic title).
+the session model. Each task supports an ordered fallback ladder:
+
+```toml
+[auxiliary.compression]
+provider = "local"
+model = "small-summarizer"
+
+[[auxiliary.compression.fallback_chain]]
+provider = "openai"
+model = "gpt-4.1-mini"
+
+[auxiliary.title]
+provider = "auto"
+fallback_to_main = true   # default; set false to stop after configured fallbacks
+```
+
+Candidates run primary → `fallback_chain` entries in order → main model when `fallback_to_main` is
+true; identical provider/model/base-url pairs are skipped. Pinned failures fall through to the next
+candidate, and each attempt emits its own observer `pre/post_auxiliary_call` pair. An explicit
+`[auxiliary.title]` block lets the first real prompt generate a short title with that route
+(fail-open; absent block keeps the instant deterministic title).
 
 Auxiliary calls never fire main-loop hooks; SDK subscribers observe ephemeral
 `pre_auxiliary_call` / `post_auxiliary_call` events instead.

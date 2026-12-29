@@ -14,7 +14,7 @@ pub use agents::{AgentsSection, EXTRA_AGENT_DIRS_ENV};
 pub mod automation;
 pub use automation::{AutomationSection, DEFAULT_MAX_PARALLEL_JOBS, ResolvedAutomationConfig};
 pub mod auxiliary;
-pub use auxiliary::{AuxiliarySection, AuxiliaryTaskConfig};
+pub use auxiliary::{AuxFallbackEntry, AuxiliarySection, AuxiliaryTaskConfig};
 pub mod background;
 pub use background::{BackgroundSection, PrintBackgroundMode, ResolvedBackgroundConfig};
 pub mod cron;
@@ -123,6 +123,10 @@ pub struct ProviderEntry {
     pub header: Option<String>,
     /// Identifier of an environment variable holding the API key.
     pub api_key_env: Option<String>,
+    /// Additional environment variables for an ordered key pool (each value
+    /// may also be a comma/newline separated list). Tried after `api_key_env`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub api_key_envs: Vec<String>,
     /// Models known for this provider (alias → model id is the key).
     pub models: Vec<String>,
     /// Optional explicit wire protocol (`openai-chat`, `openai-responses`,
@@ -142,6 +146,7 @@ impl Default for ProviderEntry {
             auth: "api_key".into(),
             header: None,
             api_key_env: None,
+            api_key_envs: Vec::new(),
             models: Vec::new(),
             wire: None,
             allow_private_network: false,

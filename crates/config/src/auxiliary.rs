@@ -6,6 +6,22 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// One entry of an auxiliary task's ordered fallback model chain.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct AuxFallbackEntry {
+    /// Provider id for this fallback candidate.
+    pub provider: String,
+    /// Model id for this fallback candidate.
+    pub model: String,
+    /// Optional endpoint override for this candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    /// Optional effort override for this candidate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
+}
+
 /// One `[auxiliary.<task>]` block.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -22,6 +38,12 @@ pub struct AuxiliaryTaskConfig {
     /// Optional reasoning effort override.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Ordered fallback routes tried after the primary route.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback_chain: Vec<AuxFallbackEntry>,
+    /// Fall back to the main model after the chain (default true).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_to_main: Option<bool>,
 }
 
 impl AuxiliaryTaskConfig {
@@ -31,6 +53,8 @@ impl AuxiliaryTaskConfig {
             && self.model.is_none()
             && self.base_url.is_none()
             && self.effort.is_none()
+            && self.fallback_chain.is_empty()
+            && self.fallback_to_main.is_none()
     }
 
     /// Overlay a higher-precedence layer: set fields win (including blank or
@@ -47,6 +71,12 @@ impl AuxiliaryTaskConfig {
         }
         if other.effort.is_some() {
             self.effort = other.effort.clone();
+        }
+        if !other.fallback_chain.is_empty() {
+            self.fallback_chain = other.fallback_chain.clone();
+        }
+        if other.fallback_to_main.is_some() {
+            self.fallback_to_main = other.fallback_to_main;
         }
     }
 }
@@ -102,6 +132,14 @@ model = ""
 
 [search_summary]
 model = "fast"
+
+[vision]
+fallback_to_main = false
+
+[[curator.fallback_chain]]
+provider = "backup"
+model = "curator-backup"
+effort = "low"
 "#,
         )
         .unwrap();
@@ -115,12 +153,26 @@ model = "fast"
         assert_eq!(section.compression.provider.as_deref(), Some("auto"));
         assert_eq!(section.compression.model.as_deref(), Some(""));
         assert_eq!(section.search_summary.model.as_deref(), Some("fast"));
-        assert!(section.vision.is_empty());
-        assert!(section.curator.is_empty());
+        assert!(!section.vision.is_empty());
+        assert_eq!(section.vision.fallback_to_main, Some(false));
+        assert_eq!(section.curator.fallback_chain.len(), 1);
+        assert_eq!(section.curator.fallback_chain[0].provider, "backup");
+        assert_eq!(section.curator.fallback_chain[0].model, "curator-backup");
+        assert_eq!(
+            section.curator.fallback_chain[0].effort.as_deref(),
+            Some("low")
+        );
+        assert!(section.compression.fallback_chain.is_empty());
         assert!(section.memory_consolidation.is_empty());
 
         assert!(toml::from_str::<AuxiliarySection>("[title]\napi_key = \"x\"\n").is_err());
         assert!(toml::from_str::<AuxiliarySection>("[bogus]\nmodel = \"x\"\n").is_err());
+        assert!(
+            toml::from_str::<AuxiliarySection>(
+                "[[title.fallback_chain]]\nprovider = \"p\"\nmodel = \"m\"\nbogus = 1\n"
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -131,6 +183,7 @@ model = "fast"
                 model: Some("small".into()),
                 base_url: Some("http://local/v1".into()),
                 effort: None,
+                ..Default::default()
             },
             ..Default::default()
         };
@@ -140,6 +193,12 @@ model = "fast"
                 model: Some(String::new()),
                 base_url: None,
                 effort: Some("low".into()),
+                fallback_chain: vec![AuxFallbackEntry {
+                    provider: "backup".into(),
+                    model: "small-backup".into(),
+                    ..Default::default()
+                }],
+                fallback_to_main: Some(false),
             },
             vision: AuxiliaryTaskConfig {
                 model: Some("vision-model".into()),
@@ -153,6 +212,8 @@ model = "fast"
         // Unset overlay fields keep the lower layer.
         assert_eq!(base.title.base_url.as_deref(), Some("http://local/v1"));
         assert_eq!(base.title.effort.as_deref(), Some("low"));
+        assert_eq!(base.title.fallback_chain.len(), 1);
+        assert_eq!(base.title.fallback_to_main, Some(false));
         assert_eq!(base.vision.model.as_deref(), Some("vision-model"));
     }
 }

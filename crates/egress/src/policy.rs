@@ -30,6 +30,8 @@ pub enum EgressError {
     TooManyRedirects(usize),
     #[error("response body exceeds limit of {limit} bytes")]
     BodyTooLarge { limit: usize },
+    #[error("stream stalled: no progress for {timeout_ms} ms")]
+    StreamStalled { timeout_ms: u64 },
     #[error("http error: {0}")]
     Http(String),
     #[error("request failed: {0}")]

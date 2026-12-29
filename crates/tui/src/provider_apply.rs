@@ -72,6 +72,7 @@ pub fn apply_provider(state: &mut AppState, input: AppliedProvider<'_>) -> Resul
         auth,
         header,
         api_key_env: api_key_env.map(|s| s.to_string()),
+        api_key_envs: Vec::new(),
         models: models.to_vec(),
         wire: Some(wire_to_config(wire).to_string()),
         allow_private_network: allow_private,

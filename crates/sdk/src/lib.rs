@@ -11,6 +11,7 @@
 
 pub mod approvals;
 pub mod auxiliary;
+pub mod auxiliary_ladder;
 pub mod btw;
 pub mod channel;
 pub mod compaction;

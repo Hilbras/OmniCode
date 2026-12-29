@@ -1,16 +1,19 @@
 //! Provider client: auth headers, endpoint config, and wire-protocol dispatch.
 
-use omnicode_egress::EgressClient;
-use omnicode_egress::policy::EgressPolicy;
-use omnicode_egress::{HeaderMap, set_header, with_bearer};
+use std::fmt;
+use std::time::Duration;
 
+use omnicode_egress::policy::EgressPolicy;
+use omnicode_egress::{EgressClient, EgressError, HeaderMap, redact_keys, set_header, with_bearer};
+
+use crate::credential_pool;
 use crate::error::ProviderError;
 use crate::types::{
     AuthStyle, ModelRequest, ModelResponse, StopReason, StreamEvent, ToolCallOut, Usage, Wire,
 };
 
 /// Auth + endpoint configuration for one model provider.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ProviderConfig {
     pub id: String,
     pub base_url: String,
@@ -18,12 +21,28 @@ pub struct ProviderConfig {
     pub auth: AuthStyle,
     /// Custom auth header name when `auth == CustomHeader`.
     pub header: Option<String>,
-    /// API key (already resolved from env/store).
+    /// API key (already resolved from env/store); first key of the pool.
     pub api_key: Option<String>,
+    /// Ordered credential pool keys (empty for single anonymous/no-key configs).
+    pub api_keys: Vec<String>,
+}
+
+impl fmt::Debug for ProviderConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProviderConfig")
+            .field("id", &self.id)
+            .field("base_url", &self.base_url)
+            .field("wire", &self.wire)
+            .field("auth", &self.auth)
+            .field("header", &self.header)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<redacted>"))
+            .field("api_keys", &format!("<{} keys>", self.api_keys.len()))
+            .finish()
+    }
 }
 
 impl ProviderConfig {
-    /// Build the request headers for this provider.
+    /// Build the request headers for this provider using the active key.
     pub fn request_headers(&self) -> Result<HeaderMap, ProviderError> {
         let mut map = HeaderMap::new();
         set_header(&mut map, "accept", "application/json")?;
@@ -38,11 +57,7 @@ impl ProviderConfig {
                     .api_key
                     .as_deref()
                     .ok_or_else(|| ProviderError::MissingApiKey(self.id.clone()))?;
-                let name = match self.wire {
-                    Wire::Anthropic => "x-api-key",
-                    _ => "x-api-key",
-                };
-                set_header(&mut map, name, key)?;
+                set_header(&mut map, "x-api-key", key)?;
             }
             AuthStyle::CustomHeader => {
                 if let Some(key) = &self.api_key {
@@ -54,19 +69,84 @@ impl ProviderConfig {
         }
         Ok(map)
     }
+
+    /// Effective ordered key pool: `api_keys` when present, else `api_key`.
+    pub fn effective_api_keys(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let source: Vec<&String> = if !self.api_keys.is_empty() {
+            self.api_keys.iter().collect()
+        } else {
+            self.api_key.iter().collect()
+        };
+        for key in source {
+            let trimmed = key.trim();
+            if !trimmed.is_empty() && !out.iter().any(|existing| existing == trimmed) {
+                out.push(trimmed.to_string());
+            }
+        }
+        out
+    }
+
+    /// Scrub every known key value from an error/message.
+    pub fn redact(&self, text: &str) -> String {
+        redact_keys(text, &self.effective_api_keys())
+    }
 }
 
-/// A provider bound to an egress client.
+/// A provider bound to an egress client and the shared credential pool.
+#[derive(Clone)]
 pub struct Provider {
     pub config: ProviderConfig,
     pub client: EgressClient,
+    pool_scope: String,
+    call_scope: String,
 }
 
 impl Provider {
-    /// Build a provider client with the given egress policy.
-    pub fn new(config: ProviderConfig, policy: EgressPolicy) -> Result<Self, ProviderError> {
-        let client = EgressClient::new(policy)?;
-        Ok(Self { config, client })
+    /// Build a provider client with the given egress policy. Syncs the ordered
+    /// key pool and applies the configured stream watchdog timeout.
+    pub fn new(mut config: ProviderConfig, policy: EgressPolicy) -> Result<Self, ProviderError> {
+        if config.api_keys.is_empty()
+            && let Some(key) = config.api_key.clone().filter(|k| !k.trim().is_empty())
+        {
+            config.api_keys.push(key);
+        }
+        if config.api_key.is_none() {
+            config.api_key = config.api_keys.first().cloned();
+        }
+        let timeout = crate::watchdog::stream_idle_timeout();
+        let client = EgressClient::new(policy)?.with_stream_timeout(timeout);
+        let pool_scope = credential_pool::scope_key(&config.id, &config.base_url);
+        let keys = config.effective_api_keys();
+        if !keys.is_empty() {
+            credential_pool::global_pool().sync_keys(&pool_scope, &keys);
+        }
+        Ok(Self {
+            config,
+            client,
+            pool_scope,
+            call_scope: "default".into(),
+        })
+    }
+
+    /// Name the calling context (aux task or child id) for pool selection.
+    pub fn scoped(mut self, scope: impl Into<String>) -> Self {
+        self.call_scope = scope.into();
+        self
+    }
+
+    /// Override the idle watchdog timeout for this provider instance.
+    pub fn with_stream_timeout(mut self, timeout: Duration) -> Self {
+        self.client = self.client.with_stream_timeout(timeout);
+        self
+    }
+
+    pub fn pool_scope(&self) -> &str {
+        &self.pool_scope
+    }
+
+    pub fn call_scope(&self) -> &str {
+        &self.call_scope
     }
 
     /// Stream a model request, returning every event once the response ends.
@@ -77,21 +157,55 @@ impl Provider {
     }
 
     /// Stream a model request, invoking `on_event` as each event arrives.
+    ///
+    /// Multi-key pools rotate keys on retryable failures before any output,
+    /// apply per-key cooldowns and one bounded rate-limit backoff retry.
     pub async fn stream_with<F>(
         &self,
         request: &ModelRequest,
-        mut on_event: F,
+        on_event: F,
     ) -> Result<Usage, ProviderError>
     where
         F: FnMut(StreamEvent),
     {
-        match self.config.wire {
+        crate::stream_pool::stream_with_pool(self, request, on_event).await
+    }
+
+    pub(crate) async fn stream_once<F>(
+        &self,
+        request: &ModelRequest,
+        key: Option<&str>,
+        emitted: &mut bool,
+        on_event: &mut F,
+    ) -> Result<Usage, ProviderError>
+    where
+        F: FnMut(StreamEvent),
+    {
+        let mut config = self.config.clone();
+        config.api_key = key.map(str::to_string);
+        let attempt = Provider {
+            config,
+            client: self.client.clone(),
+            pool_scope: self.pool_scope.clone(),
+            call_scope: self.call_scope.clone(),
+        };
+        let mut observed = |event: StreamEvent| {
+            *emitted = true;
+            on_event(event);
+        };
+        let result = match attempt.config.wire {
             Wire::OpenAiChat | Wire::OpenAiResponses => {
-                crate::openai::stream(self, request, &mut on_event).await
+                crate::openai::stream(&attempt, request, &mut observed).await
             }
-            Wire::Anthropic => crate::anthropic::stream(self, request, &mut on_event).await,
-            Wire::GoogleGenAi => crate::google::stream(self, request, &mut on_event).await,
-        }
+            Wire::Anthropic => crate::anthropic::stream(&attempt, request, &mut observed).await,
+            Wire::GoogleGenAi => crate::google::stream(&attempt, request, &mut observed).await,
+        };
+        result.map_err(|error| match error {
+            ProviderError::Egress(EgressError::StreamStalled { timeout_ms }) => {
+                ProviderError::StreamStalled { timeout_ms }
+            }
+            other => other,
+        })
     }
 
     /// Run a request and assemble the full response.
@@ -102,7 +216,13 @@ impl Provider {
 
     /// List available model ids from the provider's `/models` route.
     pub async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
-        crate::models::list_models(self).await
+        let result = crate::models::list_models(self).await;
+        result.map_err(|error| error.redact(&self.config.effective_api_keys()))
+    }
+
+    /// Active health probe against the models endpoint.
+    pub async fn probe_health(&self, timeout_ms: u64) -> crate::health::HealthProbe {
+        crate::health::probe(self, timeout_ms).await
     }
 }
 

@@ -29,6 +29,7 @@ pub(crate) fn finish_builtin_add(
             auth: auth.to_string(),
             header,
             api_key_env: Some(p.api_key_env.to_string()),
+            api_key_envs: Vec::new(),
             models: p.models.iter().map(|m| m.to_string()).collect(),
             wire: Some(provider_runtime::wire_to_config(p.wire).to_string()),
             allow_private_network: omnicode_providers::urls::is_local_host(

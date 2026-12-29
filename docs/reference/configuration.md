@@ -88,19 +88,27 @@ fields and unknown task tables fail config load):
 | `model` | Model id; blank follows the main model |
 | `base_url` | Optional endpoint override (reuses the provider's auth/key settings and egress rules; loopback/private URLs get local egress) |
 | `effort` | Optional reasoning effort override |
+| `fallback_chain` | Ordered fallback routes (`[[auxiliary.<task>.fallback_chain]]` with `provider`, `model`, optional `base_url`/`effort`) |
+| `fallback_to_main` | Fall back to the main model after the chain (default `true`; set `false` to stop after configured fallbacks) |
 
 A non-`auto` provider, a model or a `base_url` pins the route; pinned fields travel as a unit and
 omitted fields fill from `[model]`. With no pin (or `provider = "auto"` and blank placeholders) the
 task follows the main model; an effort-only block stays on the auto route with its effort override.
-`[compaction].model` remains a summary-specific fallback behind a pinned `[auxiliary.compression]`
-route and ahead of the session/auto route. Layers merge per task and per set field; managed wins
-wholesale.
+`[compaction].model` remains a summary-specific primary behind a pinned `[auxiliary.compression]`
+route and ahead of the auto route; `[[auxiliary.compression.fallback_chain]]` entries are tried
+next, then the main/session model when `fallback_to_main` is true. Layers merge per task and per set
+field (fallback chains replace as a list); managed wins wholesale.
 
 ```toml
 [auxiliary.compression]
 provider = "local"
 model = "small-summarizer"
 effort = "low"
+fallback_to_main = true
+
+[[auxiliary.compression.fallback_chain]]
+provider = "aux2"
+model = "backup-summarizer"
 
 [auxiliary.title]
 provider = "auto"   # use the main model for the title call
@@ -110,9 +118,10 @@ base_url = "http://127.0.0.1:8080/v1"
 ```
 
 An explicit `[auxiliary.title]` block enables one model-generated title for the first real prompt
-(fail-open; to normalize title output the existing auto-title is replaced only when the call
-succeeds). Auxiliary calls are observer-only: they never fire main-loop `[[hooks]]`; SDK
-subscribers receive ephemeral `pre_auxiliary_call` / `post_auxiliary_call` events.
+(fail-open; title candidates follow the route → `fallback_chain` → optional main model ladder).
+Auxiliary calls are observer-only: they never fire main-loop `[[hooks]]`; SDK subscribers receive
+ephemeral `pre_auxiliary_call` / `post_auxiliary_call` events (`error_type` is `provider_error`,
+`credential_pool_exhausted`, or `stream_stalled`).
 See [Providers](../guides/providers.md) and [Events](events.md).
 
 ## `[loop_control]`
@@ -146,6 +155,7 @@ Env: `OMNICODE_MAX_STEPS`, `OMNICODE_RETRY_*`, `OMNICODE_STALL_*`, `OMNICODE_REP
 | `auth` | `api_key` | `api_key`, `bearer`, `custom_header`, `none` |
 | `header` | none | Header name for `custom_header` |
 | `api_key_env` | preset | Environment variable for the key |
+| `api_key_envs` | `[]` | Additional env variables for an ordered key pool (values may be comma/newline lists; tried after `api_key_env`) |
 | `models` | `[]` | Known model ids |
 | `wire` | inferred | `openai-chat`, `openai-responses`, `anthropic`, `google-genai` |
 | `allow_private_network` | `false` | Allow loopback/private targets and plain HTTP |

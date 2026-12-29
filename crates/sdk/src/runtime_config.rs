@@ -4,11 +4,10 @@
 use std::path::Path;
 
 use omnicode_config::{Config, ProviderEntry};
-use omnicode_egress::{CredentialStore, EgressPolicy, Url, resolve_api_key};
+use omnicode_egress::{CredentialStore, EgressPolicy, Url, resolve_api_keys};
 use omnicode_providers::urls::is_local_host;
 use omnicode_providers::{
-    AuthStyle, AuxRouteKind, AuxRouteOverride, AuxTask, ProviderConfig, Wire, infer_wire, preset,
-    resolve_aux_route,
+    AuthStyle, AuxRouteKind, AuxTask, ProviderConfig, Wire, infer_wire, preset,
 };
 
 use crate::errors::{SdkError, SdkResult};
@@ -30,6 +29,12 @@ pub struct ResolvedAuxRuntime {
     pub kind: AuxRouteKind,
     pub runtime: ResolvedRuntime,
 }
+
+pub use crate::auxiliary_ladder::{
+    auxiliary_fallback_entries, auxiliary_fallback_plan, auxiliary_fallback_to_main,
+    auxiliary_overrides, auxiliary_task_configured, resolve_aux_explicit_route, resolve_aux_ladder,
+    resolve_aux_runtime,
+};
 
 /// Parse a model alias `provider/model` (or plain `model`).
 pub fn split_model_alias(alias: &str, config: &Config) -> (String, String) {
@@ -100,64 +105,7 @@ pub fn resolve_runtime(
     )
 }
 
-/// The `[auxiliary.<task>]` override block for one task.
-pub fn auxiliary_overrides(config: &Config, task: AuxTask) -> AuxRouteOverride {
-    let block = match task {
-        AuxTask::Compression => &config.auxiliary.compression,
-        AuxTask::Title => &config.auxiliary.title,
-        AuxTask::SearchSummary => &config.auxiliary.search_summary,
-        AuxTask::Vision => &config.auxiliary.vision,
-        AuxTask::Curator => &config.auxiliary.curator,
-        AuxTask::MemoryConsolidation => &config.auxiliary.memory_consolidation,
-    };
-    AuxRouteOverride {
-        provider: block.provider.clone(),
-        model: block.model.clone(),
-        base_url: block.base_url.clone(),
-        effort: block.effort.clone(),
-    }
-}
-
-/// Resolve one auxiliary task route: pinned `[auxiliary.<task>]` fields or the
-/// main provider/model auto route. The main model facts come from `[model]`.
-pub fn resolve_aux_runtime(
-    config: &Config,
-    home: &Path,
-    task: AuxTask,
-) -> SdkResult<ResolvedAuxRuntime> {
-    let (main_provider, main_model) = split_model_alias(&config.model.model, config);
-    let overrides = auxiliary_overrides(config, task);
-    let main_effort = config.model.effort.trim();
-    let route = resolve_aux_route(
-        task,
-        &overrides,
-        &main_provider,
-        &main_model,
-        (!main_effort.is_empty()).then_some(main_effort),
-    );
-    if route.provider.is_empty() {
-        return Err(SdkError::config(format!(
-            "auxiliary task '{task}' has no provider configured"
-        )));
-    }
-    let permission_mode = config.permissions.mode.to_string();
-    let runtime = resolve_provider_runtime(
-        config,
-        home,
-        &route.provider,
-        &route.model,
-        route.base_url.as_deref(),
-        route.effort.as_deref().unwrap_or(""),
-        &permission_mode,
-    )?;
-    Ok(ResolvedAuxRuntime {
-        task,
-        kind: route.kind,
-        runtime,
-    })
-}
-
-fn resolve_provider_runtime(
+pub(crate) fn resolve_provider_runtime(
     config: &Config,
     home: &Path,
     provider_id: &str,
@@ -192,15 +140,35 @@ fn resolve_provider_runtime(
     if header.is_none() && wire == Wire::GoogleGenAi {
         header = Some("x-goog-api-key".to_string());
     }
-    let api_key_env = entry
-        .and_then(|e| e.api_key_env.clone())
-        .or_else(|| preset.map(|p| p.api_key_env.to_string()));
-    let api_key = resolve_api_key(provider_id, api_key_env.as_deref(), Some(home));
+    let mut env_names: Vec<String> = Vec::new();
+    if let Some(entry) = entry {
+        if let Some(env) = entry.api_key_env.as_deref().map(str::trim)
+            && !env.is_empty()
+        {
+            env_names.push(env.to_string());
+        }
+        for env in &entry.api_key_envs {
+            let env = env.trim();
+            if !env.is_empty() && !env_names.iter().any(|existing| existing == env) {
+                env_names.push(env.to_string());
+            }
+        }
+    }
+    if env_names.is_empty()
+        && let Some(p) = preset
+    {
+        env_names.push(p.api_key_env.to_string());
+    }
+    let api_keys = resolve_api_keys(provider_id, &env_names, Some(home));
+    let api_key = api_keys.first().cloned();
     if api_key.is_none() && auth != AuthStyle::None && known_provider {
         return Err(SdkError::config(format!(
             "missing API key for provider '{provider_id}'; run /provider and set the key \
              or export {}",
-            api_key_env.unwrap_or_else(|| "the provider API key".into())
+            env_names
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "the provider API key".into())
         )));
     }
     let allow_private = entry.map(|e| e.allow_private_network).unwrap_or(false)
@@ -218,6 +186,7 @@ fn resolve_provider_runtime(
             auth,
             header,
             api_key,
+            api_keys,
         },
         policy,
         model: model.to_string(),

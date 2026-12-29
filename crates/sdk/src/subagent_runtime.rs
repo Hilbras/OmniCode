@@ -48,8 +48,9 @@ impl ChildModel for ProviderChildModel {
             let alias = format!("{}/{}", binding.provider, binding.model);
             let runtime = crate::runtime_config::resolve_runtime(&config, &home, &alias)
                 .map_err(|e| e.message)?;
-            let provider =
-                Provider::new(runtime.provider, runtime.policy).map_err(|e| e.to_string())?;
+            let provider = Provider::new(runtime.provider, runtime.policy)
+                .map_err(|e| e.to_string())?
+                .scoped(format!("child:{child_id}"));
             request.effort = binding.effort.clone();
             let mut collected: Vec<StreamEvent> = Vec::new();
             tokio::select! {

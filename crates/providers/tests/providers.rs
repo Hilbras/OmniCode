@@ -75,6 +75,7 @@ fn local_provider(base_url: String, wire: Wire, auth: AuthStyle) -> Provider {
             auth,
             header: Some("x-goog-api-key".into()),
             api_key: Some("test-key".into()),
+            api_keys: Vec::new(),
         },
         EgressPolicy::local(),
     )

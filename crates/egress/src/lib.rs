@@ -9,12 +9,12 @@ pub mod client;
 pub mod creds;
 pub mod policy;
 pub mod sse;
+pub mod sse_stream;
 
-pub use client::{
-    EgressClient, HttpResponse, SseStream, header_name, header_value, headers, with_bearer,
-};
-pub use creds::{CredentialStore, resolve_api_key};
+pub use client::{EgressClient, HttpResponse, header_name, header_value, headers, with_bearer};
+pub use creds::{CredentialStore, redact_keys, resolve_api_key, resolve_api_keys};
 pub use policy::{EgressError, EgressPolicy, is_private_ip, set_header};
 pub use reqwest::Url;
 pub use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 pub use sse::{SseDecoder, SseEvent};
+pub use sse_stream::SseStream;

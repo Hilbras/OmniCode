@@ -109,13 +109,15 @@ pub fn api_key_for(state: &AppState, id: &str, entry: &ProviderEntry) -> Option<
 
 /// Build a `ProviderConfig` for an entry (used for discovery and tests).
 pub fn provider_config(state: &AppState, id: &str, entry: &ProviderEntry) -> ProviderConfig {
+    let api_key = api_key_for(state, id, entry);
     ProviderConfig {
         id: id.to_string(),
         base_url: entry.base_url.clone(),
         wire: entry_wire(id, entry),
         auth: auth_for(id, entry),
         header: auth_header(id, entry),
-        api_key: api_key_for(state, id, entry),
+        api_keys: api_key.iter().cloned().collect(),
+        api_key,
     }
 }
 

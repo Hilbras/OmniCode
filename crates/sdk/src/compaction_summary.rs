@@ -16,7 +16,9 @@ use crate::compaction_prune::PreparedCompaction;
 use crate::compaction_recent::flatten_and_drop_oldest;
 use crate::errors::{SdkError, SdkResult};
 use crate::runtime_config::{
-    ResolvedRuntime, auxiliary_overrides, resolve_aux_runtime, resolve_runtime, runtime_alias,
+    ResolvedAuxRuntime, ResolvedRuntime, auxiliary_fallback_entries, auxiliary_fallback_to_main,
+    auxiliary_overrides, resolve_aux_explicit_route, resolve_aux_runtime, resolve_runtime,
+    runtime_alias,
 };
 use crate::session::SessionHandle;
 
@@ -83,46 +85,78 @@ pub(crate) fn resolve_summary_targets(
         }
     }
 
+    // Configured `[[auxiliary.compression.fallback_chain]]` entries come next
+    // in declared order (deduplicated against earlier candidates).
+    for entry in auxiliary_fallback_entries(config, AuxTask::Compression) {
+        match resolve_aux_explicit_route(config, home, AuxTask::Compression, &entry)
+            .and_then(target_from_resolved)
+        {
+            Ok(target) => push_unique_target(&mut targets, target),
+            Err(err) => last_error = Some(err),
+        }
+    }
+
+    let include_main = auxiliary_fallback_to_main(config, AuxTask::Compression);
     let primary_alias = targets.first().map(|target| target.alias.clone());
-    if let Some(primary_alias) = primary_alias {
-        // Fallback to the session model when different; otherwise retry the
-        // same route once. If the fallback cannot resolve, still rebuild the
-        // primary so the single in-place retry works.
-        let use_session_fallback =
-            !session_alias.trim().is_empty() && session_alias != primary_alias;
-        if use_session_fallback {
-            match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
-                Ok(target) => targets.push(target),
-                Err(err) => {
-                    last_error = Some(err);
-                    if let Ok(retry) = rebuild_primary(
-                        config,
-                        home,
-                        pinned,
-                        legacy_model.as_deref(),
-                        &retry_kind,
-                        &primary_alias,
-                    ) {
-                        targets.push(retry);
+    if include_main {
+        if let Some(primary_alias) = primary_alias {
+            // Main/session fallback when different; when it is the only target
+            // (no configured fallback entries and same route), rebuild the
+            // primary so the existing in-place retry works.
+            let use_session_fallback =
+                !session_alias.trim().is_empty() && session_alias != primary_alias;
+            if use_session_fallback {
+                match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
+                    Ok(target) => push_unique_target(&mut targets, target),
+                    Err(err) => {
+                        last_error = Some(err);
+                        if targets.len() == 1
+                            && let Ok(retry) = rebuild_primary(
+                                config,
+                                home,
+                                pinned,
+                                legacy_model.as_deref(),
+                                &retry_kind,
+                                &primary_alias,
+                            )
+                        {
+                            targets.push(retry);
+                        }
                     }
                 }
+            } else if targets.len() == 1
+                && let Ok(retry) = rebuild_primary(
+                    config,
+                    home,
+                    pinned,
+                    legacy_model.as_deref(),
+                    &retry_kind,
+                    &primary_alias,
+                )
+            {
+                targets.push(retry);
             }
-        } else if let Ok(retry) = rebuild_primary(
-            config,
-            home,
-            pinned,
-            legacy_model.as_deref(),
-            &retry_kind,
-            &primary_alias,
-        ) {
-            targets.push(retry);
+        } else if !session_alias.trim().is_empty() {
+            // Primary route failed to resolve (for example missing provider
+            // key): fall back to the main/session model route before giving up.
+            match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
+                Ok(target) => push_unique_target(&mut targets, target),
+                Err(err) => last_error = Some(err),
+            }
         }
-    } else if !session_alias.trim().is_empty() {
-        // Primary route failed to resolve (for example missing provider key):
-        // fall back to the main/session model route before giving up.
-        match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
-            Ok(target) => targets.push(target),
-            Err(err) => last_error = Some(err),
+    } else if targets.len() == 1 {
+        // Disabled main fallback still keeps the single-target in-place retry.
+        if let Some(alias) = targets.first().map(|target| target.alias.clone())
+            && let Ok(retry) = rebuild_primary(
+                config,
+                home,
+                pinned,
+                legacy_model.as_deref(),
+                &retry_kind,
+                &alias,
+            )
+        {
+            targets.push(retry);
         }
     }
     if targets.is_empty() {
@@ -130,6 +164,31 @@ pub(crate) fn resolve_summary_targets(
             .unwrap_or_else(|| SdkError::config("no compaction summary model is configured")));
     }
     Ok(targets)
+}
+
+fn push_unique_target(targets: &mut Vec<SummaryTarget>, target: SummaryTarget) {
+    let duplicate = targets.iter().any(|existing| {
+        existing.runtime.provider.id == target.runtime.provider.id
+            && existing.runtime.provider.base_url == target.runtime.provider.base_url
+            && existing.runtime.model == target.runtime.model
+    });
+    if !duplicate {
+        targets.push(target);
+    }
+}
+
+fn target_from_resolved(resolved: ResolvedAuxRuntime) -> SdkResult<SummaryTarget> {
+    let provider = Provider::new(
+        resolved.runtime.provider.clone(),
+        resolved.runtime.policy.clone(),
+    )
+    .map_err(|err| SdkError::config(err.to_string()))?;
+    Ok(SummaryTarget {
+        alias: runtime_alias(&resolved.runtime),
+        runtime: resolved.runtime,
+        provider,
+        route_kind: resolved.kind,
+    })
 }
 
 fn rebuild_primary(
@@ -174,20 +233,10 @@ fn build_target(
 fn build_aux_target(
     config: &Config,
     home: &std::path::Path,
-    route_kind: AuxRouteKind,
+    _route_kind: AuxRouteKind,
 ) -> SdkResult<SummaryTarget> {
     let resolved = resolve_aux_runtime(config, home, AuxTask::Compression)?;
-    let provider = Provider::new(
-        resolved.runtime.provider.clone(),
-        resolved.runtime.policy.clone(),
-    )
-    .map_err(|err| SdkError::config(err.to_string()))?;
-    Ok(SummaryTarget {
-        alias: runtime_alias(&resolved.runtime),
-        runtime: resolved.runtime,
-        provider,
-        route_kind,
-    })
+    target_from_resolved(resolved)
 }
 
 /// Generate the summary with one fallback-chain retry, then a deterministic
@@ -212,7 +261,7 @@ pub(crate) fn generate_summary(
         dropped_count += history_for_model.len() - pre_shrunk.len();
         history_for_model = pre_shrunk;
     }
-    let max_attempts = targets.len().min(2);
+    let max_attempts = targets.len().min(8);
     let mut last_error: Option<String> = None;
     let mut attempts = 0usize;
     for (index, target) in targets.iter().enumerate().take(max_attempts) {

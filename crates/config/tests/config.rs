@@ -129,6 +129,44 @@ fn auxiliary_section_parses_merges_and_managed_resets() {
 }
 
 #[test]
+fn provider_entry_parses_key_env_list_and_auxiliary_fallback_chain() {
+    let cfg = parse_toml(
+        r#"
+[providers.local]
+base_url = "https://example.invalid/v1"
+auth = "bearer"
+api_key_env = "KEY_1"
+api_key_envs = ["KEY_2", "KEY_3"]
+models = ["m"]
+
+[auxiliary.title]
+provider = "local"
+model = "m"
+fallback_to_main = false
+
+[[auxiliary.title.fallback_chain]]
+provider = "local"
+model = "backup"
+effort = "low"
+"#,
+    )
+    .unwrap();
+    let entry = &cfg.providers["local"];
+    assert_eq!(entry.api_key_env.as_deref(), Some("KEY_1"));
+    assert_eq!(entry.api_key_envs, vec!["KEY_2", "KEY_3"]);
+    assert_eq!(cfg.auxiliary.title.fallback_to_main, Some(false));
+    assert_eq!(cfg.auxiliary.title.fallback_chain.len(), 1);
+    assert_eq!(cfg.auxiliary.title.fallback_chain[0].model, "backup");
+    assert!(parse_toml("[providers.local]\napi_key_envs = \"not-a-list\"\n").is_err());
+    assert!(
+        parse_toml(
+            "[[auxiliary.title.fallback_chain]]\nprovider = \"p\"\nmodel = \"m\"\nunknown = 1\n"
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn subagent_timeout_parses_and_merges() {
     let global = parse_toml("[subagent]\ntimeout_ms = 1500\n").unwrap();
     let project = parse_toml("[model]\nmodel = \"x\"\n").unwrap();

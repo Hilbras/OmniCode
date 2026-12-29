@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use auxiliary_support::{MockResponse, harness_in, read_config, serve, sse_text, write_config};
 use omnicode_providers::{AuxRouteKind, AuxTask};
+use omnicode_sdk::runtime_config::resolve_aux_ladder;
 use omnicode_sdk::{PRE_AUXILIARY_CALL, resolve_aux_runtime};
 
 #[test]
@@ -141,4 +142,106 @@ fn title_generation_auto_route_uses_main_provider_when_configured() {
     assert_eq!(pre.payload["model"], "main-model");
     assert_eq!(pre.payload["route"], "auto");
     assert_eq!(pre.payload["aux_task"], "title");
+}
+
+#[test]
+fn provider_key_lists_resolve_env_then_store_in_order_without_debug_leaks() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let config_text = r#"
+[model]
+provider = "local"
+model = "local/main-model"
+effort = "medium"
+
+[providers.local]
+base_url = "https://main.example.invalid/v1"
+auth = "bearer"
+api_key_env = "OMNICODE_SDK_W4_KEY1"
+api_key_envs = ["OMNICODE_SDK_W4_KEY2"]
+allow_private_network = false
+"#;
+    std::fs::write(home.join("config.toml"), config_text).unwrap();
+    unsafe {
+        std::env::set_var("OMNICODE_SDK_W4_KEY1", "sk-env-1");
+        std::env::set_var("OMNICODE_SDK_W4_KEY2", "sk-env-2, sk-env-3");
+    }
+    omnicode_egress::CredentialStore::new(&home)
+        .set_keys("local", &["sk-store-4".into()])
+        .unwrap();
+    let config = read_config(&home);
+    let runtime =
+        omnicode_sdk::runtime_config::resolve_runtime(&config, &home, "local/main-model").unwrap();
+    assert_eq!(
+        runtime.provider.api_keys,
+        vec!["sk-env-1", "sk-env-2", "sk-env-3", "sk-store-4"]
+    );
+    assert_eq!(runtime.provider.api_key.as_deref(), Some("sk-env-1"));
+    let debug = format!("{:?}", runtime.provider);
+    assert!(!debug.contains("sk-env-1"), "{debug}");
+    assert!(!debug.contains("sk-store-4"), "{debug}");
+    assert!(debug.contains("<redacted>"));
+    let aux = resolve_aux_runtime(&config, &home, AuxTask::Title).unwrap();
+    assert_eq!(aux.runtime.provider.api_keys.len(), 4);
+}
+
+#[test]
+fn ladder_orders_primary_fallback_entries_and_main_dedupe() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let extra = r#"
+[providers.aux2]
+base_url = "https://aux2.example.invalid/v1"
+auth = "bearer"
+api_key_env = "OMNICODE_SDK_W3_AUX_KEY"
+allow_private_network = false
+
+[auxiliary.title]
+provider = "aux"
+model = "primary-title"
+
+[[auxiliary.title.fallback_chain]]
+provider = "aux2"
+model = "backup-1"
+effort = "low"
+
+[[auxiliary.title.fallback_chain]]
+provider = "aux"
+model = "primary-title"
+
+[[auxiliary.title.fallback_chain]]
+provider = "aux2"
+model = "backup-2"
+"#;
+    write_config(
+        &home,
+        "https://main.example.invalid",
+        "https://aux.example.invalid",
+        extra,
+    );
+    unsafe {
+        std::env::set_var("OMNICODE_SDK_W3_MAIN_KEY", "sk-main");
+        std::env::set_var("OMNICODE_SDK_W3_AUX_KEY", "sk-aux");
+    }
+    let config = read_config(&home);
+    let ladder = resolve_aux_ladder(&config, &home, AuxTask::Title).unwrap();
+    let labels: Vec<String> = ladder
+        .iter()
+        .map(|entry| format!("{}/{}", entry.runtime.provider.id, entry.runtime.model))
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            "aux/primary-title",
+            "aux2/backup-1",
+            "aux2/backup-2",
+            "local/main-model"
+        ]
+    );
+    assert_eq!(ladder[0].kind, AuxRouteKind::Pinned);
+    assert_eq!(ladder[1].kind, AuxRouteKind::Pinned);
+    assert_eq!(ladder[1].runtime.effort, "low");
+    assert_eq!(ladder[3].kind, AuxRouteKind::Auto);
 }

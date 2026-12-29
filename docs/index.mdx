@@ -22,7 +22,7 @@ the terminal UI. There is no Node runtime in the hot path.
 | Feature | What it gives you |
 | --- | --- |
 | **Durable sessions** | BLAKE3 hash-chained `wire.jsonl` per agent; SQLite/FTS5 projection is rebuildable. Durable inbox, write-ahead execution claims, bounded crash recovery, session log follow, fork/undo/export/import. |
-| **Agent loop** | Streaming model calls, parallel tool batches, retries with taxonomy, loop guards, steering, cancellation, usage-anchored dual-layer compaction. |
+| **Agent loop** | Streaming model calls, parallel tool batches, retries with taxonomy, loop guards, steering, cancellation, usage-anchored dual-layer compaction, multi-key credential pools with cooldowns/rotation, fallback ladders and a stream watchdog. |
 | **Tools** | 41 builtin tools: file read/write/edit/patch, glob, grep, bash, todo, goals, plan mode, tasks, cron, automations, subagents, swarm, memory, notebooks, worktrees. |
 | **Skills** | `SKILL.md` discovery with trust labels, progressive catalog, activation, lock files. |
 | **MCP** | Stdio and in-process MCP servers with policy, naming, grants and a connection pool. |

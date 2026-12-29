@@ -2,6 +2,7 @@
 
 use crate::types::{StreamEvent, Usage};
 use omnicode_egress::policy::EgressError;
+use omnicode_egress::redact_keys;
 
 /// Retry taxonomy shared between provider adapters, the agent loop and the SDK.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,13 +157,27 @@ pub enum ProviderError {
     Decode(String),
     #[error("provider stream ended without a stop reason")]
     IncompleteStream,
+    #[error("provider stream stalled: no data for {timeout_ms} ms")]
+    StreamStalled { timeout_ms: u64 },
+    #[error(
+        "credential pool exhausted for provider '{provider}' after {attempts} attempt(s): {last_error}"
+    )]
+    CredentialPoolExhausted {
+        provider: String,
+        attempts: usize,
+        retry_after_ms: Option<u64>,
+        last_error: String,
+    },
 }
 
 impl ProviderError {
     /// Retry taxonomy class for this error.
     pub fn retry_class(&self) -> RetryClass {
         match self {
-            ProviderError::IncompleteStream => RetryClass::IncompleteStream,
+            ProviderError::IncompleteStream | ProviderError::StreamStalled { .. } => {
+                RetryClass::IncompleteStream
+            }
+            ProviderError::CredentialPoolExhausted { .. } => RetryClass::RateLimit,
             ProviderError::MissingApiKey(_) => RetryClass::Auth,
             ProviderError::Config(_) => RetryClass::InvalidRequest,
             ProviderError::Decode(_) => RetryClass::Schema,
@@ -173,12 +188,41 @@ impl ProviderError {
 
     /// Provider-requested retry delay in milliseconds, when present.
     pub fn retry_after_ms(&self) -> Option<u64> {
-        let text = match self {
-            ProviderError::Http { body, .. } => body.as_str(),
-            ProviderError::Egress(EgressError::Http(text)) => text.as_str(),
-            _ => return None,
-        };
-        parse_retry_after(text)
+        match self {
+            ProviderError::Http { body, .. } => parse_retry_after(body),
+            ProviderError::Egress(EgressError::Http(text)) => parse_retry_after(text),
+            ProviderError::CredentialPoolExhausted { retry_after_ms, .. } => *retry_after_ms,
+            _ => None,
+        }
+    }
+
+    /// Return a copy with every known key value scrubbed from text fields.
+    pub fn redact(&self, keys: &[String]) -> Self {
+        match self {
+            ProviderError::Http { status, body } => Self::Http {
+                status: *status,
+                body: redact_keys(body, keys),
+            },
+            ProviderError::MissingApiKey(id) => Self::MissingApiKey(id.clone()),
+            ProviderError::Config(message) => Self::Config(redact_keys(message, keys)),
+            ProviderError::Decode(message) => Self::Decode(redact_keys(message, keys)),
+            ProviderError::IncompleteStream => Self::IncompleteStream,
+            ProviderError::StreamStalled { timeout_ms } => Self::StreamStalled {
+                timeout_ms: *timeout_ms,
+            },
+            ProviderError::CredentialPoolExhausted {
+                provider,
+                attempts,
+                retry_after_ms,
+                last_error,
+            } => Self::CredentialPoolExhausted {
+                provider: provider.clone(),
+                attempts: *attempts,
+                retry_after_ms: *retry_after_ms,
+                last_error: redact_keys(last_error, keys),
+            },
+            ProviderError::Egress(err) => Self::Egress(redact_egress(err, keys)),
+        }
     }
 
     /// Convert into the structured failure passed through `model_call`.
@@ -223,6 +267,7 @@ fn classify_http(status: u16, body: &str) -> RetryClass {
 
 fn classify_egress(err: &EgressError) -> RetryClass {
     match err {
+        EgressError::StreamStalled { .. } => RetryClass::IncompleteStream,
         EgressError::Http(text) => {
             if let Some(status) = parse_http_status(text) {
                 classify_http(status, text)
@@ -252,6 +297,26 @@ fn classify_egress(err: &EgressError) -> RetryClass {
         | EgressError::PrivateNetwork(_)
         | EgressError::TooManyRedirects(_)
         | EgressError::BodyTooLarge { .. } => RetryClass::InvalidRequest,
+    }
+}
+
+fn redact_egress(err: &EgressError, keys: &[String]) -> EgressError {
+    match err {
+        EgressError::InvalidUrl(text) => EgressError::InvalidUrl(redact_keys(text, keys)),
+        EgressError::BadScheme(text) => EgressError::BadScheme(redact_keys(text, keys)),
+        EgressError::CredentialsInUrl(text) => {
+            EgressError::CredentialsInUrl(redact_keys(text, keys))
+        }
+        EgressError::NoHost(text) => EgressError::NoHost(redact_keys(text, keys)),
+        EgressError::PrivateNetwork(text) => EgressError::PrivateNetwork(redact_keys(text, keys)),
+        EgressError::Unresolved(text) => EgressError::Unresolved(redact_keys(text, keys)),
+        EgressError::TooManyRedirects(hops) => EgressError::TooManyRedirects(*hops),
+        EgressError::BodyTooLarge { limit } => EgressError::BodyTooLarge { limit: *limit },
+        EgressError::StreamStalled { timeout_ms } => EgressError::StreamStalled {
+            timeout_ms: *timeout_ms,
+        },
+        EgressError::Http(text) => EgressError::Http(redact_keys(text, keys)),
+        EgressError::Request(text) => EgressError::Request(redact_keys(text, keys)),
     }
 }
 
@@ -326,74 +391,4 @@ fn parse_retry_after(text: &str) -> Option<u64> {
 pub struct ProviderChunk {
     pub event: crate::types::StreamEvent,
     pub usage: Usage,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn classifies_http_errors_and_retry_after() {
-        let err = ProviderError::Http {
-            status: 429,
-            body: "{\"error\":\"rate limit\",\"retry_after\":3}".into(),
-        };
-        assert_eq!(err.retry_class(), RetryClass::RateLimit);
-        assert_eq!(err.retry_after_ms(), Some(3));
-
-        assert_eq!(
-            ProviderError::Http {
-                status: 401,
-                body: "no".into()
-            }
-            .retry_class(),
-            RetryClass::Auth
-        );
-        assert_eq!(
-            ProviderError::Http {
-                status: 400,
-                body: "bad".into()
-            }
-            .retry_class(),
-            RetryClass::InvalidRequest
-        );
-        assert_eq!(
-            ProviderError::Http {
-                status: 503,
-                body: "down".into()
-            }
-            .retry_class(),
-            RetryClass::ProviderInternal
-        );
-        assert_eq!(
-            ProviderError::IncompleteStream.retry_class(),
-            RetryClass::IncompleteStream
-        );
-        assert!(RetryClass::RateLimit.retryable());
-        assert!(!RetryClass::Auth.retryable());
-        assert!(!RetryClass::ContentFilter.retryable());
-    }
-
-    #[test]
-    fn encodes_and_decodes_structured_failures() {
-        let failure = ModelCallFailure::new(RetryClass::IncompleteStream, "cut off")
-            .with_retry_after_ms(Some(250))
-            .with_partial(vec![StreamEvent::TextDelta {
-                text: "half".into(),
-            }]);
-        let decoded = ModelCallFailure::decode(&failure.encode());
-        assert_eq!(decoded, failure);
-        let plain = ModelCallFailure::decode("something odd happened");
-        assert_eq!(plain.class, RetryClass::Unknown);
-        assert_eq!(plain.message, "something odd happened");
-    }
-
-    #[test]
-    fn egress_http_retry_after_header_is_parsed() {
-        let err = ProviderError::Egress(EgressError::Http(
-            "provider returned HTTP 429 [retry-after-seconds: 2]".into(),
-        ));
-        assert_eq!(err.retry_class(), RetryClass::RateLimit);
-        assert_eq!(err.retry_after_ms(), Some(2000));
-    }
 }

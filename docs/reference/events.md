@@ -87,4 +87,4 @@ interface SdkEvent {
 | `session_renamed` | `{title, source?: "auxiliary", aux_task?: "title"}` |
 | `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, summary_model?, ...}` |
 | `pre_auxiliary_call` (ephemeral) | `{aux_task, request_id, provider, model, base_url, route (pinned/auto), streaming, started_at, message_count, tool_count, max_tokens}` |
-| `post_auxiliary_call` (ephemeral) | `{...pre fields, ended_at, duration_ms, error, error_type, finish_reason, response_model, usage, assistant_content_chars, assistant_tool_call_count}` |
+| `post_auxiliary_call` (ephemeral) | `{...pre fields, ended_at, duration_ms, error, error_type (provider_error/credential_pool_exhausted/stream_stalled), finish_reason, response_model, usage, assistant_content_chars, assistant_tool_call_count}` |

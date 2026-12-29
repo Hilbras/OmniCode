@@ -66,7 +66,8 @@ expose dual-layer trigger math and overflow cooldown; `compaction_modes` parses 
 requests + preview; `context_lengths` resolves cached context windows; `auxiliary` resolves
 `[auxiliary.<task>]` routes (`resolve_aux_runtime`, `ResolvedAuxRuntime`), runs auxiliary calls
 through the observer-only `pre_auxiliary_call` / `post_auxiliary_call` funnel (`call_aux`), and
-generates aux-model titles (`generate_title_if_configured`); `execution::ExecutionCoordinator` (process-local per-session join/wake/interrupt) and
+generates aux-model titles (`generate_title_if_configured`); `auxiliary_ladder` resolves ordered
+fallback chains (`resolve_aux_ladder`, re-exported from `runtime_config`); `execution::ExecutionCoordinator` (process-local per-session join/wake/interrupt) and
 `recovery::RecoveryReport` (crash recovery outcome) live alongside
 `runtime::run_prompt`, which runs a turn with explicit interactions; `runtime::history_from_events`
 rebuilds the model history; `prompt_runtime` builds system prompts; `compaction_runtime` wires

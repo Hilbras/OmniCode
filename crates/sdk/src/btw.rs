@@ -74,7 +74,8 @@ where
         .unwrap_or_else(|| config.model.model.clone());
     let runtime = resolve_runtime(config, handle.home(), &model_alias)?;
     let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
-        .map_err(|e| crate::errors::SdkError::config(e.to_string()))?;
+        .map_err(|e| crate::errors::SdkError::config(e.to_string()))?
+        .scoped("aux:btw");
     let registry = omnicode_tools::builtins::registry();
     let tools: Vec<omnicode_providers::ToolSpec> = BTW_READONLY_TOOLS
         .iter()

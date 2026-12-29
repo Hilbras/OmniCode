@@ -39,7 +39,19 @@ ignored for typed overrides.
 ## Compaction
 
 `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTION_KEEP_TOKENS`,
-`OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`.
+`OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`,
+`OMNICODE_COMPACTION_TRIGGER_RATIO`, `OMNICODE_COMPACTION_HYGIENE_RATIO`.
+
+## Credential pool & stream watchdog
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_RATE_LIMIT_COOLDOWN_MS` | Default per-key cooldown after 429 (default 30000) |
+| `OMNICODE_SERVER_COOLDOWN_MS` | Per-key cooldown after 5xx failures (default 10000) |
+| `OMNICODE_RETRY_AFTER_CAP_MS` | Maximum provider retry-after waited inside one call (default 5000) |
+| `OMNICODE_RATE_LIMIT_BACKOFF_BASE_MS` | Base exponential backoff when a 429 has no retry-after (default 1000) |
+| `OMNICODE_RATE_LIMIT_BACKOFF_MAX_MS` | Backoff cap (default 4000) |
+| `OMNICODE_STREAM_IDLE_TIMEOUT_MS` | SSE idle watchdog window in ms (default 120000; alias `OMNICODE_STREAM_WATCHDOG_MS`) |
 
 ## Sandbox
 
@@ -75,4 +87,6 @@ ignored for typed overrides.
 Presets read their standard variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
 `XAI_API_KEY`, `GROQ_API_KEY`, `DASHSCOPE_API_KEY`, `MINIMAX_API_KEY`, `DEEPSEEK_API_KEY`,
 `MISTRAL_API_KEY`, `HUGGINGFACE_API_KEY`, `CLINE_API_KEY`, `OPENROUTER_API_KEY`,
-`OPENCODE_API_KEY`, `NVIDIA_API_KEY`, `NARA_API_KEY`, `TOKENHARBOR_API_KEY`).
+`OPENCODE_API_KEY`, `NVIDIA_API_KEY`, `NARA_API_KEY`, `TOKENHARBOR_API_KEY`). Custom provider
+entries can add `api_key_envs = ["KEY_SECONDARY", ...]` for a multi-key pool; each listed variable
+may also hold a comma/newline separated key list.
