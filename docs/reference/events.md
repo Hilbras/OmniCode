@@ -44,7 +44,8 @@ Records are hash-chained with BLAKE3 over canonical fields and `prev`.
 ## Ephemeral events
 
 Streaming deltas (`assistant_delta`), tool output updates (`tool_output`), child events
-(`child_event`) and step markers (`turn_step`) are emitted live to subscribers but are not written
+(`child_event`), step markers (`turn_step`), and auxiliary-call observer events
+(`pre_auxiliary_call`, `post_auxiliary_call`) are emitted live to subscribers but are not written
 to the durable log. The SDK marks them with `seq = 0`.
 
 ## SDK event shape
@@ -83,4 +84,7 @@ interface SdkEvent {
 | `note` (usage anchor) | `{usage_anchor: {prompt_tokens, completion_tokens, content_fingerprint, message_count, ts} \| null}` |
 | `note` (compaction cooldown) | `{compaction_cooldown: {until_ms, seconds, reason, provider_proven, error} \| null}` |
 | `memory_updated` | `{id, action, scope, trust, status}` |
-| `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, ...}` |
+| `session_renamed` | `{title, source?: "auxiliary", aux_task?: "title"}` |
+| `compaction_applied` | `{summary, context_summary, recent_context, compacted_count, tokens_before, tokens_after, summary_model?, ...}` |
+| `pre_auxiliary_call` (ephemeral) | `{aux_task, request_id, provider, model, base_url, route (pinned/auto), streaming, started_at, message_count, tool_count, max_tokens}` |
+| `post_auxiliary_call` (ephemeral) | `{...pre fields, ended_at, duration_ms, error, error_type, finish_reason, response_model, usage, assistant_content_chars, assistant_tool_call_count}` |

@@ -38,7 +38,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `skills` | SKILL.md parser, discovery, trust, catalog, activation, scan, lock |
 | `mcp` | MCP client, config, policy, naming, grants, transports, pool, OAuth store |
 | `egress` | Policy-checked HTTP/SSE client over rustls |
-| `providers` | 4 wire adapters + 17 presets, wire inference, cache planning |
+| `providers` | 4 wire adapters + 17 presets, wire inference, cache planning, auxiliary task route rules |
 | `sandbox` | Bubblewrap execution plans, availability probe, policy selection |
 | `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
 | `agent` | Turn state machine: prompt → model → tools → settle |
@@ -47,7 +47,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `cron` | Schedules, jitter, coalescing, durable jobs, automations |
 | `memory` | Records, scopes, trust algebra, retrieval, curated snapshot |
 | `hooks` | Hook rules, matcher, process runner, decisions |
-| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, schema |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow

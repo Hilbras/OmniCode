@@ -99,6 +99,36 @@ fn agents_and_secondary_model_parse_and_merge() {
 }
 
 #[test]
+fn auxiliary_section_parses_merges_and_managed_resets() {
+    let global = parse_toml(
+        "[auxiliary.title]\nprovider = \"local\"\nmodel = \"small\"\nbase_url = \"http://127.0.0.1:9000/v1\"\n",
+    )
+    .unwrap();
+    let project = parse_toml(
+        "[auxiliary.title]\nprovider = \"auto\"\nmodel = \"\"\n[auxiliary.compression]\nmodel = \"tiny\"\n",
+    )
+    .unwrap();
+    let merged = merge(&[(Layer::Global, global), (Layer::Project, project)]);
+    assert_eq!(merged.auxiliary.title.provider.as_deref(), Some("auto"));
+    assert_eq!(merged.auxiliary.title.model.as_deref(), Some(""));
+    assert_eq!(
+        merged.auxiliary.title.base_url.as_deref(),
+        Some("http://127.0.0.1:9000/v1")
+    );
+    assert_eq!(merged.auxiliary.compression.model.as_deref(), Some("tiny"));
+    assert!(parse_toml("[auxiliary.title]\napi_key = \"x\"\n").is_err());
+    assert!(parse_toml("[auxiliary]\nbogus = \"x\"\n").is_err());
+
+    let managed = parse_toml("[auxiliary.vision]\nmodel = \"managed-vision\"\n").unwrap();
+    let merged = merge(&[(Layer::Global, merged), (Layer::Managed, managed)]);
+    assert_eq!(merged.auxiliary.title.model, None);
+    assert_eq!(
+        merged.auxiliary.vision.model.as_deref(),
+        Some("managed-vision")
+    );
+}
+
+#[test]
 fn subagent_timeout_parses_and_merges() {
     let global = parse_toml("[subagent]\ntimeout_ms = 1500\n").unwrap();
     let project = parse_toml("[model]\nmodel = \"x\"\n").unwrap();

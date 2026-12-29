@@ -13,6 +13,8 @@ pub mod agents;
 pub use agents::{AgentsSection, EXTRA_AGENT_DIRS_ENV};
 pub mod automation;
 pub use automation::{AutomationSection, DEFAULT_MAX_PARALLEL_JOBS, ResolvedAutomationConfig};
+pub mod auxiliary;
+pub use auxiliary::{AuxiliarySection, AuxiliaryTaskConfig};
 pub mod background;
 pub use background::{BackgroundSection, PrintBackgroundMode, ResolvedBackgroundConfig};
 pub mod cron;
@@ -66,6 +68,7 @@ pub struct Config {
     pub permissions: PermissionsSection,
     pub sandbox: SandboxSection,
     pub compaction: CompactionSection,
+    pub auxiliary: AuxiliarySection,
     pub loop_control: LoopControlSection,
     pub providers: BTreeMap<String, ProviderEntry>,
     pub agents: AgentsSection,
@@ -90,6 +93,7 @@ impl Default for Config {
             permissions: PermissionsSection::default(),
             sandbox: SandboxSection::default(),
             compaction: CompactionSection::default(),
+            auxiliary: AuxiliarySection::default(),
             loop_control: LoopControlSection::default(),
             providers: BTreeMap::new(),
             agents: AgentsSection::default(),

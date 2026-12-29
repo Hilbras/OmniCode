@@ -104,6 +104,36 @@ model = "claude-haiku-4-5"
 effort = "low"
 ```
 
+## Auxiliary model routes
+
+Side calls can use a dedicated route per task (`compression`, `title`, `search_summary`, `vision`,
+`curator`, `memory_consolidation`) under `[auxiliary.<task>]`:
+
+```toml
+[auxiliary.compression]
+provider = "local"
+model = "small-summarizer"
+base_url = "http://127.0.0.1:8080/v1"
+effort = "low"
+
+[auxiliary.title]
+provider = "auto"   # follow the main model
+```
+
+A non-`auto` provider, a model or a `base_url` pins the route as a unit; omitted fields fill from
+`[model]`. Blocks with only placeholders / `provider = "auto"` follow the main model; an
+effort-only block stays on the auto route with that effort. Endpoint overrides reuse the provider's
+auth/key settings, and loopback/private override URLs get the local egress policy. `base_url`
+pins for a new provider id without a configured entry/preset use no-auth mode.
+
+`[auxiliary.compression]` is preferred for compaction summaries, then `[compaction].model`, then
+the session model; a failed pinned compression attempt falls back to the session/main model when
+it resolves. An explicit `[auxiliary.title]` block lets the first real prompt generate a short
+title with that route (fail-open; absent block keeps the instant deterministic title).
+
+Auxiliary calls never fire main-loop hooks; SDK subscribers observe ephemeral
+`pre_auxiliary_call` / `post_auxiliary_call` events instead.
+
 ## Reasoning effort
 
 `effort` is `low`, `medium` or `high`. It is sent per request and can be changed with `/effort` or

@@ -13,7 +13,8 @@ use crate::execution::ClaimGuard;
 use crate::session::SessionHandle;
 
 pub use crate::runtime_config::{
-    ResolvedRuntime, resolve_runtime, runtime_alias, runtime_configured, split_model_alias,
+    ResolvedAuxRuntime, ResolvedRuntime, auxiliary_overrides, resolve_aux_runtime, resolve_runtime,
+    runtime_alias, runtime_configured, split_model_alias,
 };
 pub use crate::runtime_helpers::block_on;
 pub use crate::runtime_history::history_from_events;

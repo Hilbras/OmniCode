@@ -29,7 +29,7 @@ the terminal UI. There is no Node runtime in the hot path.
 | **Subagents** | Profiles, agent Markdown files, batch delegation, background work, live control, model pool. |
 | **Background work** | Supervised processes with previews and notifications, durable cron jobs and automations. |
 | **Memory** | Scoped records with a trust ladder, evidence staleness, review queue, curated `MEMORY.md`/`USER.md` snapshot. |
-| **Hooks** | 20 external hook events, stdin JSON, block/approve decisions, fail-open by default. |
+| **Hooks** | 20 external hook events, stdin JSON, block/approve decisions, fail-open by default. Auxiliary model calls stay isolated with observer-only `pre/post_auxiliary_call` events. |
 | **Plugins** | Declarative manifests, atomic install/upgrade/uninstall, skills/agents/MCP/hooks/commands/instructions contributions, `/plugins` manager. |
 | **Durable inbox** | `inbox_enqueued`/`inbox_delivered` events, idempotent admission, steer/queue/control delivery boundaries, rebuildable projection. |
 | **Security** | Permission modes, hard-deny paths, tree-sitter-bash dangerous guard, exec policy, bubblewrap sandbox, rustls-only egress broker. |

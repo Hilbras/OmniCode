@@ -34,6 +34,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 }
                 out.sandbox = cfg.sandbox.clone();
                 out.compaction = cfg.compaction.clone();
+                out.auxiliary.merge_from(&cfg.auxiliary);
                 out.loop_control = cfg.loop_control.clone();
                 out.identity = cfg.identity.clone();
                 out.providers = cfg.providers.clone();
@@ -107,6 +108,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.permissions = cfg.permissions.clone();
                 out.sandbox = cfg.sandbox.clone();
                 out.compaction = cfg.compaction.clone();
+                out.auxiliary = cfg.auxiliary.clone();
                 out.loop_control = cfg.loop_control.clone();
                 out.identity = cfg.identity.clone();
                 out.providers = cfg.providers.clone();

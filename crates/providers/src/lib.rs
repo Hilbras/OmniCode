@@ -7,6 +7,7 @@
 pub mod adapter;
 pub mod anthropic;
 pub mod anthropic_body;
+pub mod auxiliary;
 pub mod cache_plan;
 pub mod catalog;
 pub mod error;
@@ -19,6 +20,9 @@ pub mod types;
 pub mod urls;
 
 pub use adapter::{Provider, ProviderConfig};
+pub use auxiliary::{
+    AuxRouteKind, AuxRouteOverride, AuxTask, ResolvedAuxRoute, resolve_aux_route, route_is_pinned,
+};
 pub use error::{ModelCallFailure, ProviderError, RetryClass};
 pub use presets::{PRESETS, ProviderPreset, infer_wire, preset};
 pub use types::{

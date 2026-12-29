@@ -75,6 +75,39 @@ impl SessionStore {
         Ok(meta)
     }
 
+    /// Apply a model-generated title without marking it custom. Refuses to
+    /// overwrite a custom title; records `session_renamed` with
+    /// `source: "auxiliary"` so regeneration is idempotent.
+    pub fn apply_generated_title(
+        &self,
+        session_id: &str,
+        title: &str,
+    ) -> Result<Option<(SessionMeta, EventRecord)>> {
+        let mut meta = self.open_session(session_id)?;
+        if meta.custom_title {
+            return Ok(None);
+        }
+        let cleaned: String = title.trim().chars().take(MAX_TITLE_CHARS).collect();
+        if cleaned.is_empty() {
+            return Ok(None);
+        }
+        meta.title = cleaned;
+        meta.updated_at = utc_rfc3339(now_ms());
+        write_meta(&self.meta_path(&SessionId::parse(session_id)?), &meta)?;
+        self.index.upsert_session(&meta)?;
+        let event = self.append_event(
+            session_id,
+            MAIN_AGENT,
+            "session_renamed",
+            serde_json::json!({
+                "title": meta.title,
+                "source": "auxiliary",
+                "aux_task": "title",
+            }),
+        )?;
+        Ok(Some((meta, event)))
+    }
+
     /// Delete a session: remove its directory and index rows.
     pub fn delete(&self, session_id: &str) -> Result<()> {
         let sid = SessionId::parse(session_id)?;

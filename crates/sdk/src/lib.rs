@@ -10,6 +10,7 @@
 //! ```
 
 pub mod approvals;
+pub mod auxiliary;
 pub mod btw;
 pub mod channel;
 pub mod compaction;
@@ -83,6 +84,10 @@ pub mod wire;
 pub use approvals::{
     ApprovalDecision, ApprovalHandler, ApprovalRequest, ApprovalResponse, QuestionAnswer,
     QuestionHandler, QuestionItem, QuestionOption, QuestionRequest,
+};
+pub use auxiliary::{
+    POST_AUXILIARY_CALL, PRE_AUXILIARY_CALL, ResolvedAuxRuntime, call_aux,
+    generate_title_if_configured, resolve_aux_runtime,
 };
 pub use channel::{Channel, MemoryChannel, StdioChannel};
 pub use errors::{ErrorCategory, SdkError, SdkResult};

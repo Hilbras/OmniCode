@@ -10,7 +10,7 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 | `crates/protocol` | Wire contract (event records, ids, versions) + JSON Schema |
 | `crates/kernel` | Wire log (BLAKE3 chain), blob CAS, SQLite projection, replay |
 | `crates/session` | Session lifecycle: create/open/fork/undo/export/import, events, durable inbox, execution claims, log |
-| `crates/config` | Layered TOML config (global → project → managed policy) |
+| `crates/config` | Layered TOML config (global → project → managed policy), including `[compaction]` and `[auxiliary.<task>]` |
 | `crates/tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
 | `crates/skills` | SKILL.md parser, roots, discovery, trust, catalog, activation, scan, lock |
 | `crates/mcp` | MCP client, config, policy, naming, grants, transports, pool, in-process server |
@@ -20,7 +20,7 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 | `crates/memory` | Memory model/scope isolation/trust algebra/durable store, lexical retrieval, capture/consolidation/continuity, prompt injection + curated frozen snapshot; tools/config `[memory]`/`/memory` in consumers |
 | `crates/hooks` | External hook rules (`[[hooks]]`), matcher/dedupe, process runner (stdin JSON, process group, timeout, fail-open), decisions and `hook_decision` events |
 | `crates/plugins` | Declarative plugin manifests (validation, permissions, semver engines), install sources, contributions (skills/agents/MCP/hooks/commands/instructions) |
-| `crates/sdk` | Harness/Session facade, event cursor, approvals, channels, schema generation |
+| `crates/sdk` | Harness/Session facade, event cursor, approvals, channels, compaction, auxiliary model routes/observer hooks, schema generation |
 | `crates/tui` | Interactive terminal UI (ratatui): trust gate, welcome, editor, footer, pages for `/yolo`, `/model`, `/providers`, `/mcp`, `/skills`, `/help` |
 | `apps/cli` | Thin `omnicode` binary — no args opens the TUI; subcommands: session, tools, skills, sdk |
 

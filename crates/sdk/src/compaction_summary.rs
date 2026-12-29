@@ -4,7 +4,7 @@
 //! failure/stall. Never commits durable state itself.
 
 use omnicode_config::{Config, ResolvedCompactionConfig};
-use omnicode_providers::{Message, ModelRequest, Provider, StreamEvent};
+use omnicode_providers::{AuxRouteKind, AuxTask, Message, ModelRequest, Provider, route_is_pinned};
 
 use crate::compaction_core::{CompactionStrategy, estimate_tokens_for_messages};
 use crate::compaction_engine::ContextEngine;
@@ -15,7 +15,9 @@ use crate::compaction_instr::{
 use crate::compaction_prune::PreparedCompaction;
 use crate::compaction_recent::flatten_and_drop_oldest;
 use crate::errors::{SdkError, SdkResult};
-use crate::runtime_config::{ResolvedRuntime, resolve_runtime};
+use crate::runtime_config::{
+    ResolvedRuntime, auxiliary_overrides, resolve_aux_runtime, resolve_runtime, runtime_alias,
+};
 use crate::session::SessionHandle;
 
 /// One resolved summary-call target in the fallback chain.
@@ -23,6 +25,7 @@ pub(crate) struct SummaryTarget {
     pub alias: String,
     pub runtime: ResolvedRuntime,
     pub provider: Provider,
+    pub route_kind: AuxRouteKind,
 }
 
 /// Outcome of model summary generation (model summary or deterministic fallback).
@@ -35,39 +38,90 @@ pub(crate) struct SummaryOutcome {
     pub attempts: usize,
 }
 
-/// Resolve the local fallback chain: primary compaction model (config
-/// `[compaction].model` or session model), then the session model when
-/// different; same model is retried once in place. At least one target must resolve.
+/// Resolve the compression fallback chain: pinned `[auxiliary.compression]`
+/// route, else `[compaction].model`, else the auto/main session route; then
+/// the session model when different (same route is retried once in place).
+/// At least one target must resolve.
 pub(crate) fn resolve_summary_targets(
     config: &Config,
     handle: &SessionHandle,
     resolved: &ResolvedCompactionConfig,
 ) -> SdkResult<Vec<SummaryTarget>> {
+    let home = handle.home();
     let session_alias = handle
         .model_override()
         .unwrap_or_else(|| config.model.model.clone());
-    let primary = resolved
-        .model
-        .clone()
-        .unwrap_or_else(|| session_alias.clone());
-    let mut aliases = vec![primary.clone()];
-    if !session_alias.trim().is_empty() && session_alias != primary {
-        aliases.push(session_alias);
-    } else {
-        aliases.push(primary.clone());
-    }
+    let overrides = auxiliary_overrides(config, AuxTask::Compression);
+    let pinned = route_is_pinned(&overrides);
+    let legacy_model = resolved.model.clone().filter(|m| !m.trim().is_empty());
     let mut targets: Vec<SummaryTarget> = Vec::new();
     let mut last_error: Option<SdkError> = None;
-    for alias in aliases.into_iter().take(2) {
-        match resolve_runtime(config, handle.home(), &alias) {
-            Ok(runtime) => match Provider::new(runtime.provider.clone(), runtime.policy.clone()) {
-                Ok(provider) => targets.push(SummaryTarget {
-                    alias,
-                    runtime,
-                    provider,
-                }),
-                Err(err) => last_error = Some(SdkError::config(err.to_string())),
-            },
+    let mut retry_kind = AuxRouteKind::Auto;
+
+    // Primary target precedence: pinned aux compression → [compaction].model →
+    // session override → auto route (main model with optional effort override).
+    if pinned {
+        retry_kind = AuxRouteKind::Pinned;
+        match build_aux_target(config, home, AuxRouteKind::Pinned) {
+            Ok(target) => targets.push(target),
+            Err(err) => last_error = Some(err),
+        }
+    } else if let Some(model) = legacy_model.clone() {
+        match build_target(config, home, &model, AuxRouteKind::Auto) {
+            Ok(target) => targets.push(target),
+            Err(err) => last_error = Some(err),
+        }
+    } else if handle.model_override().is_some() && !session_alias.trim().is_empty() {
+        match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
+            Ok(target) => targets.push(target),
+            Err(err) => last_error = Some(err),
+        }
+    } else {
+        match build_aux_target(config, home, AuxRouteKind::Auto) {
+            Ok(target) => targets.push(target),
+            Err(err) => last_error = Some(err),
+        }
+    }
+
+    let primary_alias = targets.first().map(|target| target.alias.clone());
+    if let Some(primary_alias) = primary_alias {
+        // Fallback to the session model when different; otherwise retry the
+        // same route once. If the fallback cannot resolve, still rebuild the
+        // primary so the single in-place retry works.
+        let use_session_fallback =
+            !session_alias.trim().is_empty() && session_alias != primary_alias;
+        if use_session_fallback {
+            match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
+                Ok(target) => targets.push(target),
+                Err(err) => {
+                    last_error = Some(err);
+                    if let Ok(retry) = rebuild_primary(
+                        config,
+                        home,
+                        pinned,
+                        legacy_model.as_deref(),
+                        &retry_kind,
+                        &primary_alias,
+                    ) {
+                        targets.push(retry);
+                    }
+                }
+            }
+        } else if let Ok(retry) = rebuild_primary(
+            config,
+            home,
+            pinned,
+            legacy_model.as_deref(),
+            &retry_kind,
+            &primary_alias,
+        ) {
+            targets.push(retry);
+        }
+    } else if !session_alias.trim().is_empty() {
+        // Primary route failed to resolve (for example missing provider key):
+        // fall back to the main/session model route before giving up.
+        match build_target(config, home, &session_alias, AuxRouteKind::Auto) {
+            Ok(target) => targets.push(target),
             Err(err) => last_error = Some(err),
         }
     }
@@ -78,10 +132,69 @@ pub(crate) fn resolve_summary_targets(
     Ok(targets)
 }
 
+fn rebuild_primary(
+    config: &Config,
+    home: &std::path::Path,
+    pinned: bool,
+    legacy_model: Option<&str>,
+    retry_kind: &AuxRouteKind,
+    alias: &str,
+) -> SdkResult<SummaryTarget> {
+    if pinned {
+        build_aux_target(config, home, AuxRouteKind::Pinned)
+    } else if let Some(model) = legacy_model {
+        build_target(config, home, model, AuxRouteKind::Auto)
+    } else {
+        build_target(config, home, alias, *retry_kind)
+    }
+}
+
+fn build_target(
+    config: &Config,
+    home: &std::path::Path,
+    alias: &str,
+    route_kind: AuxRouteKind,
+) -> SdkResult<SummaryTarget> {
+    let runtime = resolve_runtime(config, home, alias)?;
+    let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
+        .map_err(|err| SdkError::config(err.to_string()))?;
+    let alias = if alias.trim().is_empty() {
+        runtime_alias(&runtime)
+    } else {
+        alias.to_string()
+    };
+    Ok(SummaryTarget {
+        alias,
+        runtime,
+        provider,
+        route_kind,
+    })
+}
+
+fn build_aux_target(
+    config: &Config,
+    home: &std::path::Path,
+    route_kind: AuxRouteKind,
+) -> SdkResult<SummaryTarget> {
+    let resolved = resolve_aux_runtime(config, home, AuxTask::Compression)?;
+    let provider = Provider::new(
+        resolved.runtime.provider.clone(),
+        resolved.runtime.policy.clone(),
+    )
+    .map_err(|err| SdkError::config(err.to_string()))?;
+    Ok(SummaryTarget {
+        alias: runtime_alias(&resolved.runtime),
+        runtime: resolved.runtime,
+        provider,
+        route_kind,
+    })
+}
+
 /// Generate the summary with one fallback-chain retry, then a deterministic
 /// fallback summary when model generation still fails or stalls.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn generate_summary(
+    handle: &SessionHandle,
     window_tokens: u64,
     instruction: &str,
     custom_instruction: Option<&str>,
@@ -115,16 +228,16 @@ pub(crate) fn generate_summary(
             effort: Some(target.runtime.effort.clone()).filter(|effort| !effort.is_empty()),
             tool_choice: None,
         };
-        let stream: Result<Vec<StreamEvent>, String> = crate::runtime::block_on(async {
-            target
-                .provider
-                .stream(&request)
-                .await
-                .map_err(|error| error.to_string())
-        });
-        match stream {
-            Ok(stream) => {
-                let response = omnicode_providers::adapter::assemble(&stream);
+        let result = crate::auxiliary::call_aux(
+            handle,
+            AuxTask::Compression,
+            target.route_kind,
+            &target.runtime,
+            &target.provider,
+            &request,
+        );
+        match result {
+            Ok(response) => {
                 let summary = response.text.trim().to_string();
                 if !summary.is_empty() {
                     return SummaryOutcome {

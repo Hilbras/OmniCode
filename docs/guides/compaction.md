@@ -20,9 +20,12 @@ Compaction runs in a fixed order:
 2. **Select boundaries** using `protect_first` (3) / `protect_last` (20);
    `--aggressive` omits recent context and uses a small prune tail.
 3. **Structured summary** via the summary model with one retry on the local
-   fallback chain (configured `[compaction].model` → session model) and one
-   shrunk-history retry; repeated failures/stalls end with a deterministic
-   structured fallback summary instead of failing compaction.
+   fallback chain (pinned `[auxiliary.compression]` route → configured
+   `[compaction].model` → session model) and one shrunk-history retry;
+   repeated failures/stalls end with a deterministic structured fallback
+   summary instead of failing compaction. Each summary attempt emits
+   observer-only `pre_auxiliary_call` / `post_auxiliary_call` events and
+   never fires main-loop hooks.
 4. **Overflow retry**: if a turn fails with a provider context-overflow
    error before any durable model/tool output, OmniCode compacts once
    (`source: "overflow"`) and retries the turn. A second overflow in the same
@@ -38,8 +41,9 @@ Auto-compaction runs before a turn when the history nears the window (`[compacti
 by default). It requires a known window: `[model].context_window` or the cached catalog limit for
 the active model alias.
 
-The summary call uses the session model (or `[compaction].model`) and a structured handoff prompt.
-Overflow responses are retried with a shrunk history, then flattened, then oldest-dropped.
+The summary call uses the session model (or `[auxiliary.compression]` / `[compaction].model`) and a
+structured handoff prompt. Overflow responses are retried with a shrunk history, then flattened,
+then oldest-dropped.
 
 ## Usage anchor and dual-layer thresholds
 

@@ -32,7 +32,7 @@ pub struct Turn {
 #[derive(Clone)]
 pub struct SessionHandle {
     pub(crate) store: Arc<Mutex<SessionStore>>,
-    meta: Arc<Mutex<SessionMeta>>,
+    pub(crate) meta: Arc<Mutex<SessionMeta>>,
     pub(crate) options: HarnessOptions,
     subscribers: Arc<Mutex<Vec<EventCallback>>>,
     pub(crate) log_subscribers: LogSubscribers,

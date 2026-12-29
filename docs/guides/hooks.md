@@ -61,6 +61,11 @@ non-empty project/global `[[hooks]]` list replaces the layer below; managed tier
 | `PreCompact` | `auto` or `manual` | no | Before compaction begins |
 | `PostCompact` | `auto` or `manual` | no | After compaction is applied |
 
+Auxiliary model calls (title generation, compression summaries, future side tasks) do **not** fire
+these main-loop hook events. They emit observer-only ephemeral SDK events `pre_auxiliary_call` /
+`post_auxiliary_call` instead (see [Events](../reference/events.md)). `PreCompact` / `PostCompact`
+still fire around the compaction run that contains a compression summary call.
+
 ## Payload
 
 Each hook receives a JSON object on stdin with base keys:

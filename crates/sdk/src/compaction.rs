@@ -162,6 +162,7 @@ pub fn compact_session_with_engine(
     //    then deterministic fallback summary when model generation fails.
     let instruction_text = render_compaction_instruction(options.instruction);
     let outcome = generate_summary(
+        handle,
         options.window_tokens,
         &instruction_text,
         options.instruction,

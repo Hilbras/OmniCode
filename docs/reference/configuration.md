@@ -76,6 +76,45 @@ Env: `OMNICODE_COMPACTION_AUTO`, `OMNICODE_COMPACTION_MODEL`, `OMNICODE_COMPACTI
 `OMNICODE_COMPACTION_TOOL_OUTPUT_MAX_CHARS`, `OMNICODE_COMPACTION_CLEAR_TOOL_RESULTS`,
 `OMNICODE_COMPACTION_TRIGGER_RATIO`, `OMNICODE_COMPACTION_HYGIENE_RATIO`.
 
+## `[auxiliary.<task>]`
+
+Per-task routes for auxiliary model calls. Tasks: `compression`, `title`, `search_summary`,
+`vision`, `curator`, `memory_consolidation`. Each task block accepts only these fields (unknown
+fields and unknown task tables fail config load):
+
+| Field | Meaning |
+| --- | --- |
+| `provider` | Provider id; `auto` or blank follows the main provider |
+| `model` | Model id; blank follows the main model |
+| `base_url` | Optional endpoint override (reuses the provider's auth/key settings and egress rules; loopback/private URLs get local egress) |
+| `effort` | Optional reasoning effort override |
+
+A non-`auto` provider, a model or a `base_url` pins the route; pinned fields travel as a unit and
+omitted fields fill from `[model]`. With no pin (or `provider = "auto"` and blank placeholders) the
+task follows the main model; an effort-only block stays on the auto route with its effort override.
+`[compaction].model` remains a summary-specific fallback behind a pinned `[auxiliary.compression]`
+route and ahead of the session/auto route. Layers merge per task and per set field; managed wins
+wholesale.
+
+```toml
+[auxiliary.compression]
+provider = "local"
+model = "small-summarizer"
+effort = "low"
+
+[auxiliary.title]
+provider = "auto"   # use the main model for the title call
+
+[auxiliary.vision]
+base_url = "http://127.0.0.1:8080/v1"
+```
+
+An explicit `[auxiliary.title]` block enables one model-generated title for the first real prompt
+(fail-open; to normalize title output the existing auto-title is replaced only when the call
+succeeds). Auxiliary calls are observer-only: they never fire main-loop `[[hooks]]`; SDK
+subscribers receive ephemeral `pre_auxiliary_call` / `post_auxiliary_call` events.
+See [Providers](../guides/providers.md) and [Events](events.md).
+
 ## `[loop_control]`
 
 | Field | Default | Meaning |
