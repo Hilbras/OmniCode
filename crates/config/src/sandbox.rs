@@ -10,6 +10,9 @@ pub const SANDBOX_MODE_ENV: &str = "OMNICODE_SANDBOX_MODE";
 pub const SANDBOX_BACKEND_ENV: &str = "OMNICODE_SANDBOX_BACKEND";
 pub const SANDBOX_NETWORK_ENV: &str = "OMNICODE_SANDBOX_NETWORK";
 pub const SANDBOX_WRITE_ROOTS_ENV: &str = "OMNICODE_SANDBOX_WRITE_ROOTS";
+pub const SANDBOX_DENY_READ_PATHS_ENV: &str = "OMNICODE_SANDBOX_DENY_READ_PATHS";
+pub const SANDBOX_CGROUP_MEMORY_MB_ENV: &str = "OMNICODE_SANDBOX_CGROUP_MEMORY_MB";
+pub const SANDBOX_CGROUP_PIDS_MAX_ENV: &str = "OMNICODE_SANDBOX_CGROUP_PIDS_MAX";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -30,6 +33,16 @@ pub struct SandboxSection {
     /// Write allowlist inside the workspace (when set, the rest is read-only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub write_roots: Vec<String>,
+    /// Paths that must not be readable inside the sandbox (Landlock only;
+    /// plain `bwrap` refuses the policy).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deny_read_paths: Vec<String>,
+    /// Optional cgroup v2 memory limit in MiB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cgroup_memory_mb: Option<u64>,
+    /// Optional cgroup v2 pids limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cgroup_pids_max: Option<u64>,
 }
 
 impl Default for SandboxSection {
@@ -41,6 +54,9 @@ impl Default for SandboxSection {
             backend: None,
             network_shared: None,
             write_roots: Vec::new(),
+            deny_read_paths: Vec::new(),
+            cgroup_memory_mb: None,
+            cgroup_pids_max: None,
         }
     }
 }
@@ -52,6 +68,9 @@ pub struct ResolvedSandboxConfig {
     pub backend: Option<String>,
     pub network_shared: bool,
     pub write_roots: Option<Vec<String>>,
+    pub deny_read_paths: Vec<String>,
+    pub cgroup_memory_mb: Option<u64>,
+    pub cgroup_pids_max: Option<u64>,
 }
 
 impl SandboxSection {
@@ -83,11 +102,20 @@ impl SandboxSection {
             None if !self.write_roots.is_empty() => Some(self.write_roots.clone()),
             None => None,
         };
+        let deny_read_paths = match env_list(SANDBOX_DENY_READ_PATHS_ENV) {
+            Some(paths) => paths,
+            None => self.deny_read_paths.clone(),
+        };
+        let cgroup_memory_mb = env_u64(SANDBOX_CGROUP_MEMORY_MB_ENV).or(self.cgroup_memory_mb);
+        let cgroup_pids_max = env_u64(SANDBOX_CGROUP_PIDS_MAX_ENV).or(self.cgroup_pids_max);
         ResolvedSandboxConfig {
             mode,
             backend,
             network_shared,
             write_roots,
+            deny_read_paths,
+            cgroup_memory_mb,
+            cgroup_pids_max,
         }
     }
 }
@@ -105,6 +133,12 @@ fn env_bool(key: &str) -> Option<bool> {
         "0" | "false" | "no" | "off" => Some(false),
         _ => None,
     }
+}
+
+fn env_u64(key: &str) -> Option<u64> {
+    let raw = env::var(key).ok()?;
+    let value = raw.trim().parse::<u64>().ok()?;
+    (value > 0).then_some(value)
 }
 
 fn env_list(key: &str) -> Option<Vec<String>> {
@@ -162,5 +196,20 @@ mod tests {
             ..Default::default()
         };
         assert!(section.resolve().network_shared);
+    }
+
+    #[test]
+    fn deny_read_paths_and_cgroup_limits_resolve() {
+        let section = SandboxSection {
+            deny_read_paths: vec!["/ws/.env".into(), "/ws/secrets".into()],
+            cgroup_memory_mb: Some(512),
+            cgroup_pids_max: Some(64),
+            ..Default::default()
+        };
+        let r = section.resolve();
+        assert_eq!(r.deny_read_paths, vec!["/ws/.env", "/ws/secrets"]);
+        assert_eq!(r.cgroup_memory_mb, Some(512));
+        assert_eq!(r.cgroup_pids_max, Some(64));
+        assert_eq!(r.write_roots, None);
     }
 }

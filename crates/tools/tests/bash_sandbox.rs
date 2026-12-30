@@ -23,9 +23,11 @@ async fn required_mode_refuses_when_pinned_backend_is_unavailable() {
         dir.path(),
         SandboxSettings {
             mode: SandboxMode::Required,
-            backend: Some("landlock".into()),
+            backend: Some("seatbelt".into()),
             network_shared: false,
             write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: Default::default(),
         },
     );
     let res = sched
@@ -46,7 +48,7 @@ async fn required_mode_refuses_when_pinned_backend_is_unavailable() {
         res.content
     );
     assert!(
-        res.content.contains("preferred sandbox backend landlock"),
+        res.content.contains("preferred sandbox backend seatbelt"),
         "{}",
         res.content
     );
@@ -61,9 +63,11 @@ async fn auto_mode_falls_back_to_direct_with_sandbox_note() {
         dir.path(),
         SandboxSettings {
             mode: SandboxMode::Auto,
-            backend: Some("landlock".into()),
+            backend: Some("seatbelt".into()),
             network_shared: false,
             write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: Default::default(),
         },
     );
     let res = sched
@@ -120,6 +124,8 @@ async fn sandboxed_run_writes_inside_workspace_but_not_outside() {
             backend: Some("bwrap".into()),
             network_shared: false,
             write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: Default::default(),
         },
     );
     // Inside the workspace: the write works.
@@ -179,4 +185,114 @@ async fn sandboxed_run_writes_inside_workspace_but_not_outside() {
         ro_res.content
     );
     assert!(!std::path::Path::new("/etc/omnicode-sandbox-escape").exists());
+}
+
+#[tokio::test]
+async fn sandboxed_landlock_run_writes_workspace_but_not_outside() {
+    if !omnicode_sandbox::probe_landlock().available {
+        eprintln!("skipping landlock Bash test: probe reports unavailable");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let outside_file = outside.path().join("escaped.txt");
+    let r = registry();
+    let sched = Scheduler::new();
+    let ctx = ctx_with(
+        dir.path(),
+        SandboxSettings {
+            mode: SandboxMode::Required,
+            backend: Some("landlock".into()),
+            network_shared: true,
+            write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: Default::default(),
+        },
+    );
+    let inside = sched
+        .run_one(
+            &r,
+            &CallRequest {
+                call_id: "1".into(),
+                name: "Bash".into(),
+                args: json!({"command": "touch inside.txt && echo ok"}),
+            },
+            &ctx,
+        )
+        .await;
+    assert!(!inside.is_error, "{}", inside.content);
+    assert!(inside.content.contains("ok"), "{}", inside.content);
+    assert!(dir.path().join("inside.txt").exists());
+
+    let outside_res = sched
+        .run_one(
+            &r,
+            &CallRequest {
+                call_id: "2".into(),
+                name: "Bash".into(),
+                args: json!({"command": format!("touch {}", outside_file.display())}),
+            },
+            &ctx,
+        )
+        .await;
+    assert!(outside_res.is_error, "{}", outside_res.content);
+    assert!(
+        !outside_file.exists(),
+        "landlock sandbox must not write outside workspace: {}",
+        outside_res.content
+    );
+
+    let ro_res = sched
+        .run_one(
+            &r,
+            &CallRequest {
+                call_id: "3".into(),
+                name: "Bash".into(),
+                args: json!({"command": "touch /etc/omnicode-sandbox-landlock-escape"}),
+            },
+            &ctx,
+        )
+        .await;
+    assert!(ro_res.is_error, "{}", ro_res.content);
+    assert!(!std::path::Path::new("/etc/omnicode-sandbox-landlock-escape").exists());
+}
+
+#[tokio::test]
+async fn landlock_deny_read_paths_blocks_reading_secret() {
+    if !omnicode_sandbox::probe_landlock().available {
+        eprintln!("skipping landlock deny-read test: probe reports unavailable");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let secret = dir.path().join("secret.txt");
+    std::fs::write(&secret, "TOPSECRET").unwrap();
+    std::fs::write(dir.path().join("allowed.txt"), "ALLOWED").unwrap();
+    let r = registry();
+    let sched = Scheduler::new();
+    let ctx = ctx_with(
+        dir.path(),
+        SandboxSettings {
+            mode: SandboxMode::Required,
+            backend: Some("landlock".into()),
+            network_shared: true,
+            write_roots: None,
+            deny_read_paths: vec![secret.to_string_lossy().to_string()],
+            cgroup_limits: Default::default(),
+        },
+    );
+    let res = sched
+        .run_one(
+            &r,
+            &CallRequest {
+                call_id: "1".into(),
+                name: "Bash".into(),
+                args: json!({"command": "cat allowed.txt && cat secret.txt"}),
+            },
+            &ctx,
+        )
+        .await;
+    assert!(res.is_error, "{}", res.content);
+    assert!(res.content.contains("ALLOWED"), "{}", res.content);
+    assert!(res.content.contains("Permission denied"), "{}", res.content);
+    assert!(!res.content.contains("TOPSECRET"), "{}", res.content);
 }

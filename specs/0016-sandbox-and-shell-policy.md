@@ -156,9 +156,7 @@ Old reference: `packages/Kaos/src/sandbox/*` (`types`, `paths`, `bwrap`,
 ## Not carried over
 
 - macOS Seatbelt and Windows AppContainer backends (old `seatbelt.ts`,
-  `windows.ts`) — Linux-only here; the old landlock backend was a reserved
-  stub and is not wired (a pin on it reports `preferred-backend-unavailable`).
-- `denyReadPaths` — bwrap cannot express read denial for bound paths (old
-  tree refused it the same way).
-- Landlock/seccomp syscall enforcement remains a follow-up; the bubblewrap
-  backend covers namespace + mount isolation now.
+  `windows.ts`) — follow-up in `specs/0031-sandbox-parity.md` (0031b).
+- Landlock/seccomp/cgroup and `deny_read_paths` were follow-ups; implemented
+  for Linux in `specs/0031-sandbox-parity.md` (0031a). Plain `bwrap` still
+  refuses `deny_read_paths`; the egress broker remains 0031c.

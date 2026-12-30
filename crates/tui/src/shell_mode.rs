@@ -84,6 +84,7 @@ impl App {
             owner_turn: None,
             output_path: None,
             detached: false,
+            sandbox_launch: None,
         };
         let task_id = match manager.start(spec) {
             Ok(id) => id,

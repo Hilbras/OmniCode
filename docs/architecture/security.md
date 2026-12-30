@@ -58,9 +58,16 @@ refused regardless of mode or approval. Sensitive files and outside-workspace wr
 
 ## Sandbox
 
-Shell commands can run inside bubblewrap: workspace read-write (or read-only plus `write_roots`),
-system paths read-only, `/tmp` tmpfs, namespaces unshared (user, uts, pid, ipc; net denied unless
-shared). Modes: `off`, `auto`, `required`. A backend pin never substitutes another backend.
+Shell commands can run inside an OS sandbox. Linux backends: bubblewrap (`bwrap`) for namespace and
+mount isolation with a private `/tmp`; Landlock (`landlock`) for filesystem read/write/exec
+allow-listing (workspace rw or read-only plus `write_roots`, system paths read-only) and TCP denial
+unless `network_shared`; seccomp-bpf (`seccomp`) for denying privileged syscalls with `EPERM`; and
+`bwrap+landlock` for bubblewrap namespaces plus Landlock rules applied inside the sandbox by the
+`omnicode-sandbox-exec` helper. `deny_read_paths` is enforced by the Landlock backends (plain `bwrap`
+and `seccomp` refuse it). Optional cgroup v2 memory/pids limits apply when a writable delegated
+cgroup root is available. Modes: `off`, `auto`, `required`; auto chooses by
+`bwrap`, `bwrap+landlock`, `landlock`, `seccomp` order and a backend pin never substitutes another
+backend. Required mode refuses when no usable backend exists.
 
 ## Egress
 

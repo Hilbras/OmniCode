@@ -71,12 +71,14 @@ Env: `OMNICODE_IDENTITY_NAME`, `OMNICODE_IDENTITY_SLUG`.
 | `enabled` | `true` | Enforce the sandbox when available |
 | `net_allow` | `[]` | Network allowlist (empty = deny) |
 | `mode` | derived | `off`, `auto`, `required` |
-| `backend` | none | Backend pin (`bwrap`) |
+| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`) |
 | `network_shared` | `false` (or true when `net_allow` non-empty) | Share host network |
 | `write_roots` | `[]` | Workspace write allowlist |
+| `deny_read_paths` | `[]` | Paths never readable (Landlock; `bwrap`/`seccomp` refuse) |
+| `cgroup_memory_mb` | none | cgroup v2 `memory.max` limit in MiB (writable v2 root required) |
+| `cgroup_pids_max` | none | cgroup v2 `pids.max` limit |
 
-Env: `OMNICODE_SANDBOX_MODE`, `OMNICODE_SANDBOX_BACKEND`, `OMNICODE_SANDBOX_NETWORK`,
-`OMNICODE_SANDBOX_WRITE_ROOTS`.
+Env: `OMNICODE_SANDBOX_MODE`, `OMNICODE_SANDBOX_BACKEND`, `OMNICODE_SANDBOX_NETWORK`, `OMNICODE_SANDBOX_WRITE_ROOTS`, `OMNICODE_SANDBOX_DENY_READ_PATHS`, `OMNICODE_SANDBOX_CGROUP_MEMORY_MB`, `OMNICODE_SANDBOX_CGROUP_PIDS_MAX`; helper/root overrides `OMNICODE_SANDBOX_HELPER`, `OMNICODE_SANDBOX_CGROUP_ROOT`.
 
 ## `[policy]`
 

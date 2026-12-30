@@ -1,7 +1,7 @@
 //! Sandbox settings handed to the Bash tool (resolved from config + env by
 //! the SDK; kept as plain data so the tools crate stays config-free).
 
-use crate::types::SandboxMode;
+use crate::types::{CgroupLimits, SandboxMode};
 
 /// Resolved sandbox settings for one turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +13,10 @@ pub struct SandboxSettings {
     pub network_shared: bool,
     /// Write allowlist inside the workspace.
     pub write_roots: Option<Vec<String>>,
+    /// Paths that must not be readable inside the sandbox.
+    pub deny_read_paths: Vec<String>,
+    /// Optional cgroup v2 memory/pids limits.
+    pub cgroup_limits: CgroupLimits,
 }
 
 impl Default for SandboxSettings {
@@ -22,6 +26,8 @@ impl Default for SandboxSettings {
             backend: None,
             network_shared: false,
             write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: CgroupLimits::default(),
         }
     }
 }

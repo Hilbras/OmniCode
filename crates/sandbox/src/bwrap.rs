@@ -14,9 +14,23 @@ fn has_unsafe_argument(value: &str) -> bool {
 }
 
 /// Build the full bwrap argv (`["--die-with-parent", ...]`) for one command.
+///
+/// `bwrap` cannot subtract a nested path from a bound directory, so a policy
+/// with `deny_read_paths` is refused; use the `landlock` or `bwrap+landlock`
+/// backend for read denial.
 pub fn build_bwrap_args(
     command: &[String],
     policy: &SandboxPolicy,
+) -> Result<Vec<String>, SandboxError> {
+    build_bwrap_args_with(command, policy, false)
+}
+
+/// Build bwrap args, optionally allowing `deny_read_paths` (used by the
+/// composed `bwrap+landlock` backend, where Landlock enforces read denial).
+pub(crate) fn build_bwrap_args_with(
+    command: &[String],
+    policy: &SandboxPolicy,
+    allow_deny_read: bool,
 ) -> Result<Vec<String>, SandboxError> {
     if command.is_empty() {
         return Err(SandboxError::EmptyCommand);
@@ -32,6 +46,12 @@ pub fn build_bwrap_args(
                 "sandbox command arguments must not contain NUL or newline characters".into(),
             ));
         }
+    }
+    if !allow_deny_read && !policy.deny_read_paths.is_empty() {
+        return Err(SandboxError::UnsupportedOperation(
+            "bwrap cannot enforce deny_read_paths; use the landlock or bwrap+landlock backend"
+                .into(),
+        ));
     }
     let (workspace, cwd) = resolve_plan_paths(policy)?;
 
@@ -122,32 +142,14 @@ pub fn build_bwrap_plan(
     shell_path: &str,
     policy: &SandboxPolicy,
 ) -> Result<SandboxPlan, SandboxError> {
-    if command_line.is_empty() {
-        return Err(SandboxError::InvalidRequest(
-            "command must be a non-empty string".into(),
-        ));
-    }
-    if command_line.contains('\0') {
-        return Err(SandboxError::InvalidRequest(
-            "command must not contain NUL bytes".into(),
-        ));
-    }
-    if !shell_path.starts_with('/') || shell_path.contains('\0') || shell_path.contains('\n') {
-        return Err(SandboxError::InvalidRequest(format!(
-            "shell path must be an absolute path without shell metacharacters: {shell_path}"
-        )));
-    }
-    let argv = vec![
-        shell_path.to_string(),
-        "-c".to_string(),
-        command_line.to_string(),
-    ];
+    let argv = crate::command::shell_argv(command_line, shell_path)?;
     let args = build_bwrap_args(&argv, policy)?;
-    let (_, cwd) = resolve_plan_paths(policy)?;
+    let cwd = crate::command::plan_cwd(policy)?;
     Ok(SandboxPlan {
         backend: "bwrap",
         command: "bwrap".to_string(),
         args,
-        cwd: cwd.into(),
+        cwd,
+        linux: None,
     })
 }

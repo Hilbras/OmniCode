@@ -141,6 +141,7 @@ impl Tool for BashTool {
                 owner_turn: ctx.facts.get("turn_id").and_then(|v| v.as_u64()),
                 output_path: None,
                 detached: true,
+                sandbox_launch: prepared.launch,
             };
             let task_id = match port.start(spec) {
                 Ok(id) => id,
@@ -202,6 +203,7 @@ async fn run_foreground(
         owner_turn: ctx.facts.get("turn_id").and_then(|v| v.as_u64()),
         output_path: None,
         detached: false,
+        sandbox_launch: prepared.launch,
     };
     let task_id = match port.start(spec) {
         Ok(id) => id,

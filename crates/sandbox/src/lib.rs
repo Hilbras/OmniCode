@@ -6,11 +6,14 @@
 //!     Sandbox(plan) | Direct { reason } | Denied { message }
 //! ```
 //!
-//! Linux only: the only enforcement backend wired is bubblewrap (`bwrap`).
-//! The old tree's seatbelt/windows backends are macOS/Windows-only and the
-//! landlock backend was a reserved stub there; neither is wired here.
+//! Linux backends: bubblewrap (`bwrap`), Landlock (`landlock`), seccomp-bpf
+//! (`seccomp`) and the composed `bwrap+landlock`; plus optional cgroup v2
+//! memory/pids limits. `deny_read_paths` is enforced by Landlock; plain
+//! `bwrap` refuses it. macOS Seatbelt / Windows AppContainer follow in 0031b.
 
 pub mod bwrap;
+mod command;
+pub mod linux;
 pub mod paths;
 pub mod probe;
 pub mod selection;
@@ -18,16 +21,25 @@ pub mod settings;
 pub mod types;
 
 pub use bwrap::{build_bwrap_args, build_bwrap_plan};
+pub use linux::{
+    BpfInsn, CGROUP_ROOT_ENV, CgroupAvailability, LandlockPathRule, LandlockProbe,
+    LandlockRulesetPlan, PreparedCgroup, PreparedLandlock, PreparedPathRule, PreparedSeccomp,
+    SandboxLaunch, SandboxProbe, SeccompArch, build_bwrap_landlock_plan, build_landlock_plan,
+    build_landlock_ruleset, build_seccomp_filter, build_seccomp_plan, cgroup_availability_at,
+    fs_access_for_abi, probe_cgroup, probe_landlock, probe_linux, probe_seccomp,
+};
 pub use paths::{
     is_contained, normalize_mount_path, normalize_sandbox_root, resolve_plan_paths,
     resolve_sandbox_path,
 };
 pub use probe::probe_bwrap;
-pub use selection::select_backend;
+pub use selection::{
+    BACKEND_PREFERENCE, select_backend, select_backend_from_probe, select_backend_from_probe_with,
+};
 pub use settings::SandboxSettings;
 pub use types::{
-    DEFAULT_SYSTEM_PATHS, DEFAULT_TMPFS_PATHS, SandboxAvailability, SandboxError, SandboxMode,
-    SandboxPlan, SandboxPolicy, SandboxPreparation, SandboxSelection,
+    CgroupLimits, DEFAULT_SYSTEM_PATHS, DEFAULT_TMPFS_PATHS, SandboxAvailability, SandboxError,
+    SandboxMode, SandboxPlan, SandboxPolicy, SandboxPreparation, SandboxSelection,
     host_restriction_denial_message, sandbox_required_denial_message,
 };
 
@@ -39,6 +51,12 @@ pub const SANDBOX_BACKEND_ENV: &str = "OMNICODE_SANDBOX_BACKEND";
 pub const SANDBOX_NETWORK_ENV: &str = "OMNICODE_SANDBOX_NETWORK";
 /// Environment variable with the write allowlist (old `OMNICODE_SANDBOX_WRITE_ROOTS`).
 pub const SANDBOX_WRITE_ROOTS_ENV: &str = "OMNICODE_SANDBOX_WRITE_ROOTS";
+/// Environment variable with comma-separated read-denied paths.
+pub const SANDBOX_DENY_READ_PATHS_ENV: &str = "OMNICODE_SANDBOX_DENY_READ_PATHS";
+/// Environment variable overriding cgroup v2 memory limit (MiB).
+pub const SANDBOX_CGROUP_MEMORY_MB_ENV: &str = "OMNICODE_SANDBOX_CGROUP_MEMORY_MB";
+/// Environment variable overriding cgroup v2 pids limit.
+pub const SANDBOX_CGROUP_PIDS_MAX_ENV: &str = "OMNICODE_SANDBOX_CGROUP_PIDS_MAX";
 
 /// Resolve the sandbox mode from the environment (default `off`, old
 /// `resolveBashSandboxMode`).
@@ -100,6 +118,8 @@ pub struct PrepareRequest<'a> {
     pub shell_path: &'a str,
     /// Exec-policy `hosts` amendment: always denied (network cannot be confined).
     pub allowed_hosts: Option<&'a [String]>,
+    /// Full per-kernel probe; when set, backend selection/composition uses it.
+    pub probe: Option<&'a SandboxProbe>,
 }
 
 /// Decide what to do for one command: sandbox it, run it directly, or deny.
@@ -114,6 +134,7 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
         command_line,
         shell_path,
         allowed_hosts,
+        probe,
     } = req;
     if let Some(hosts) = allowed_hosts
         && !hosts.is_empty()
@@ -125,8 +146,16 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
     if mode == SandboxMode::Off {
         return SandboxPreparation::Direct { reason: None };
     }
-    let selection = select_backend(mode, availability, preferred_backend);
-    let Some(_backend) = selection.backend else {
+    let selection = match probe {
+        Some(probe) => select_backend_from_probe_with(
+            mode,
+            probe,
+            preferred_backend,
+            !policy.deny_read_paths.is_empty(),
+        ),
+        None => select_backend(mode, availability, preferred_backend),
+    };
+    let Some(backend) = selection.backend else {
         if mode == SandboxMode::Required {
             return SandboxPreparation::Denied {
                 message: sandbox_required_denial_message(&selection.message),
@@ -140,7 +169,8 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
     if let Some(roots) = write_roots {
         policy.write_allowlist = Some(roots);
     }
-    match build_bwrap_plan(command_line, shell_path, &policy) {
+    let plan_result = build_plan_for_backend(backend, command_line, shell_path, &policy, probe);
+    match plan_result {
         Ok(plan) => SandboxPreparation::Sandbox(plan),
         Err(err) => {
             if mode == SandboxMode::Required {
@@ -153,5 +183,40 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
                 }
             }
         }
+    }
+}
+
+fn build_plan_for_backend(
+    backend: &'static str,
+    command_line: &str,
+    shell_path: &str,
+    policy: &SandboxPolicy,
+    probe: Option<&SandboxProbe>,
+) -> Result<SandboxPlan, SandboxError> {
+    let abi = probe.and_then(|p| p.landlock_abi).unwrap_or(0);
+    let cgroup = probe.map(|p| &p.cgroup);
+    match backend {
+        "bwrap" => {
+            let mut plan = build_bwrap_plan(command_line, shell_path, policy)?;
+            if !policy.cgroup_limits.is_empty() {
+                let availability = cgroup.ok_or_else(|| {
+                    SandboxError::SandboxUnavailable(
+                        "cgroup limits requested but no cgroup availability was probed".into(),
+                    )
+                })?;
+                let launch =
+                    SandboxLaunch::empty().with_cgroup(&policy.cgroup_limits, availability)?;
+                plan.linux = Some(Box::new(launch));
+            }
+            Ok(plan)
+        }
+        "landlock" => build_landlock_plan(command_line, shell_path, policy, abi, cgroup),
+        "seccomp" => build_seccomp_plan(command_line, shell_path, policy, cgroup),
+        "bwrap+landlock" => {
+            build_bwrap_landlock_plan(command_line, shell_path, policy, abi, cgroup)
+        }
+        other => Err(SandboxError::UnsupportedOperation(format!(
+            "unknown sandbox backend {other}"
+        ))),
     }
 }

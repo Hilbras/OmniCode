@@ -10,8 +10,9 @@ This guide takes you from a fresh checkout to a working OmniCode session.
 ## Prerequisites
 
 - **Rust `1.100.1`** — pinned by `rust-toolchain.toml` (edition 2024).
-- **Linux** for the sandbox backend (`bwrap`/bubblewrap). Without `bwrap` the sandbox runs in
-  `auto` mode and falls back to direct execution with a recorded reason.
+- **Linux** for the sandbox backends (`bwrap`, Landlock, seccomp-bpf); `bwrap` is preferred when
+  installed, and `landlock`/`seccomp` can enforce without it on supported kernels. Without any
+  backend, `auto` mode falls back to direct execution with a recorded reason.
 - **Node `>= 26`** only for the web/docs workspace (`apps/web`, `apps/site`). The CLI and TUI do
   not need Node.
 

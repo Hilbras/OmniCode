@@ -1,6 +1,6 @@
 ---
 title: Permissions & sandbox
-description: Permission modes, hard-deny rules, shell policy, approvals and the bubblewrap sandbox.
+description: Permission modes, hard-deny rules, shell policy, approvals and Linux sandbox backends.
 ---
 
 # Permissions & sandbox
@@ -92,20 +92,40 @@ OmniCode home, never the workspace). Rules match command prefixes and return `al
 
 ## Sandbox
 
-Shell commands can run inside a bubblewrap (`bwrap`) sandbox. `[sandbox]` fields:
+Shell commands can run inside an OS sandbox. `[sandbox]` fields:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Enforce the sandbox when available |
 | `mode` | derived (`auto` when enabled) | `off`, `auto`, `required` |
-| `backend` | none | Backend pin (`bwrap`); a pin never substitutes another backend |
+| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`); a pin never substitutes another backend |
 | `network_shared` | `false` (true when `net_allow` is non-empty) | Share the host network namespace |
 | `net_allow` | `[]` | Network allowlist for sandboxed processes |
 | `write_roots` | `[]` | Workspace write allowlist (rest read-only when set) |
+| `deny_read_paths` | `[]` | Paths that must not be readable (Landlock backends; `bwrap`/`seccomp` refuse) |
+| `cgroup_memory_mb` | none | Optional cgroup v2 `memory.max` limit (MiB) |
+| `cgroup_pids_max` | none | Optional cgroup v2 `pids.max` limit |
 
-The sandbox profile binds the workspace read-write (or read-only plus `write_roots`), system paths
-read-only, `/tmp` as tmpfs, and unshares user, uts, pid, ipc and (by default) net namespaces. It
-runs with `--die-with-parent --new-session`.
+Linux backends:
+
+| Backend | Isolation |
+| --- | --- |
+| `bwrap` | Bubblewrap namespaces/mounts: workspace rw (or ro + `write_roots`), system paths ro, private `/tmp`, user/uts/pid/ipc/net namespaces; refuses `deny_read_paths`. |
+| `landlock` | Landlock ruleset: filesystem allow-list (read/write/exec) and TCP bind/connect denial (ABI v4+) unless `network_shared`; no private `/tmp`, host `/tmp` stayed denied; pre-exec. |
+| `seccomp` | seccomp-bpf deny-list of privileged syscalls (`ptrace`, `mount`, modules, `bpf`, `userfaultfd`, `unshare`, …) returning `EPERM`, with `no_new_privs`; normal commands still run. |
+| `bwrap+landlock` | Bubblewrap namespaces plus the Landlock ruleset applied inside the sandbox by `omnicode-sandbox-exec`; supports `deny_read_paths`. |
+
+Automatic selection order is `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`. When
+`deny_read_paths` is non-empty, only `bwrap+landlock` and `landlock` are considered for auto
+selection; an explicit pin that is unavailable (or cannot enforce the policy) refuses instead of
+substituting. `bwrap+landlock` needs the `omnicode-sandbox-exec` helper beside the executable (or in
+an ancestor, `PATH`, or `OMNICODE_SANDBOX_HELPER`); without it the composed backend probes
+unavailable and auto selection falls to `landlock`. `deny_read_paths` are enforced by splitting an
+allowed directory into create/remove rights on the parent plus explicit rules for non-denied
+children (symlinks are not followed; new files created directly in a directory containing a denied
+path are not readable). Optional cgroup v2 limits use a writable delegated root
+(`OMNICODE_SANDBOX_CGROUP_ROOT`, default `/sys/fs/cgroup`); unprivileged hosts usually report
+cgroup limits unavailable.
 
 Modes:
 

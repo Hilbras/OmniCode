@@ -19,6 +19,7 @@ fn shell_task(command: &str) -> TaskSpec {
         owner_turn: Some(1),
         output_path: None,
         detached: true,
+        sandbox_launch: None,
     }
 }
 

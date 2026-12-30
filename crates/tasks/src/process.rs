@@ -82,6 +82,18 @@ impl ManagedTask {
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
+        #[cfg(target_os = "linux")]
+        if let Some(launch) = spec.sandbox_launch.clone() {
+            use std::os::unix::process::CommandExt;
+            // SAFETY: apply_raw only calls raw syscalls/libc on preallocated data.
+            unsafe {
+                command.pre_exec(move || {
+                    launch
+                        .apply_raw()
+                        .map_err(std::io::Error::from_raw_os_error)
+                });
+            }
+        }
         let mut child: Child = match command.spawn() {
             Ok(child) => child,
             Err(err) => {

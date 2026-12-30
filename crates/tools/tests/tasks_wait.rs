@@ -25,6 +25,7 @@ async fn wait_for_ends_early_on_steer_signal() {
         owner_turn: None,
         output_path: None,
         detached: true,
+        sandbox_launch: None,
     };
     let id = manager.start(spec).unwrap();
     let signal = Arc::new(tokio::sync::Notify::new());

@@ -302,3 +302,21 @@ fn memory_and_experimental_parse_merge_and_resolve() {
         std::env::remove_var("OMNICODE_MEMORY_ENABLED");
     }
 }
+
+#[test]
+fn sandbox_parses_deny_read_paths_and_cgroup_limits() {
+    let c = parse_toml(
+        "[sandbox]\nmode = \"required\"\nbackend = \"landlock\"\n\
+         deny_read_paths = [\"/ws/.env\", \"/ws/secrets\"]\n\
+         cgroup_memory_mb = 256\ncgroup_pids_max = 32\n",
+    )
+    .unwrap();
+    assert_eq!(c.sandbox.mode.as_deref(), Some("required"));
+    assert_eq!(c.sandbox.backend.as_deref(), Some("landlock"));
+    assert_eq!(
+        c.sandbox.deny_read_paths,
+        vec!["/ws/.env".to_string(), "/ws/secrets".to_string()]
+    );
+    assert_eq!(c.sandbox.cgroup_memory_mb, Some(256));
+    assert_eq!(c.sandbox.cgroup_pids_max, Some(32));
+}

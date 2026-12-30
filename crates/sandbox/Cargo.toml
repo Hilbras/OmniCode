@@ -5,10 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
-description = "OmniCode sandbox — bubblewrap execution plans, availability probe, policy selection"
+description = "OmniCode sandbox — bubblewrap, Landlock, seccomp and cgroup execution plans, probes and selection"
 
 [dependencies]
 thiserror.workspace = true
+libc.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[[bin]]
+name = "omnicode-sandbox-exec"
+path = "src/bin/omnicode-sandbox-exec.rs"

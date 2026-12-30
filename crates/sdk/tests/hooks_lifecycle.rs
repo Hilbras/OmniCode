@@ -93,6 +93,7 @@ timeout = 5
             owner_turn: Some(1),
             output_path: None,
             detached: true,
+            sandbox_launch: None,
         })
         .unwrap();
     let _ = manager.wait(&id, 3_000);

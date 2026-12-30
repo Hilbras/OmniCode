@@ -104,6 +104,8 @@ pub struct TaskSpec {
     pub output_path: Option<PathBuf>,
     /// True for background tasks; false for foreground commands.
     pub detached: bool,
+    /// Optional Linux sandbox enforcement applied in the child before `exec`.
+    pub sandbox_launch: Option<omnicode_sandbox::SandboxLaunch>,
 }
 
 pub trait TaskPort: Send + Sync {

@@ -17,6 +17,7 @@ pub(super) struct Prepared {
     pub program: String,
     pub args: Vec<String>,
     pub sandbox_reason: Option<String>,
+    pub launch: Option<omnicode_sandbox::SandboxLaunch>,
 }
 
 pub(super) fn foreground_result(
@@ -208,30 +209,35 @@ pub(super) fn prepare_command(ctx: &ToolContext, command: &str) -> Result<Prepar
                 .as_ref()
                 .map(|p| p.workspace_root().to_path_buf())
                 .unwrap_or_else(|| ctx.cwd.clone());
-            let policy = omnicode_sandbox::SandboxPolicy::new(workspace, ctx.cwd.clone());
-            let availability =
-                omnicode_sandbox::probe_bwrap(omnicode_sandbox::probe::DEFAULT_PROBE_TIMEOUT_MS);
+            let mut policy = omnicode_sandbox::SandboxPolicy::new(workspace, ctx.cwd.clone());
+            policy.deny_read_paths = settings.deny_read_paths.clone();
+            policy.cgroup_limits = settings.cgroup_limits;
+            let probe =
+                omnicode_sandbox::probe_linux(omnicode_sandbox::probe::DEFAULT_PROBE_TIMEOUT_MS);
             let prepared = omnicode_sandbox::prepare(omnicode_sandbox::PrepareRequest {
                 mode: settings.mode,
                 policy,
-                availability: &availability,
+                availability: &probe.bwrap,
                 preferred_backend: settings.backend.as_deref(),
                 network_shared: settings.network_shared,
                 write_roots: settings.write_roots.clone(),
                 command_line: command,
                 shell_path: DEFAULT_SHELL,
                 allowed_hosts: None,
+                probe: Some(&probe),
             });
             match prepared {
                 omnicode_sandbox::SandboxPreparation::Sandbox(plan) => Ok(Prepared {
                     program: plan.command,
                     args: plan.args,
                     sandbox_reason: None,
+                    launch: plan.linux.map(|launch| *launch),
                 }),
                 omnicode_sandbox::SandboxPreparation::Direct { reason } => Ok(Prepared {
                     program: DEFAULT_SHELL.into(),
                     args: vec!["-c".into(), command.into()],
                     sandbox_reason: reason,
+                    launch: None,
                 }),
                 omnicode_sandbox::SandboxPreparation::Denied { message } => {
                     Err(ToolResult::err(message))
@@ -242,6 +248,7 @@ pub(super) fn prepare_command(ctx: &ToolContext, command: &str) -> Result<Prepar
             program: DEFAULT_SHELL.into(),
             args: vec!["-c".into(), command.into()],
             sandbox_reason: None,
+            launch: None,
         }),
     }
 }

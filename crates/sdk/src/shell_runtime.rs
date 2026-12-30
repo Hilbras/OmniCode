@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use omnicode_agent::ShellPolicy;
 use omnicode_config::Config;
-use omnicode_sandbox::{SandboxMode, SandboxSettings};
+use omnicode_sandbox::{CgroupLimits, SandboxMode, SandboxSettings};
 use omnicode_shell_policy::{
     dangerous_guard_enabled, read_exec_policy_file, resolve_exec_policy_path,
 };
@@ -43,6 +43,13 @@ pub fn shell_policy_for(config: &Config, home: &Path) -> SdkResult<ShellPolicy> 
         backend: resolved.backend,
         network_shared: resolved.network_shared,
         write_roots: resolved.write_roots,
+        deny_read_paths: resolved.deny_read_paths,
+        cgroup_limits: CgroupLimits {
+            memory_bytes: resolved
+                .cgroup_memory_mb
+                .map(|mb| mb.saturating_mul(1024 * 1024)),
+            pids_max: resolved.cgroup_pids_max,
+        },
     };
     Ok(ShellPolicy {
         exec,

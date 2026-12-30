@@ -49,6 +49,9 @@ pub enum SandboxError {
     PathEscape(String),
     #[error("{0}")]
     UnsupportedOperation(String),
+    /// A requested sandbox backend or kernel facility is not available.
+    #[error("sandbox unavailable: {0}")]
+    SandboxUnavailable(String),
 }
 
 /// What a sandboxed process may see (old `SandboxPolicy`).
@@ -67,6 +70,25 @@ pub struct SandboxPolicy {
     /// Optional write allowlist: when set, the workspace is read-only and only
     /// these contained paths are bound read-write.
     pub write_allowlist: Option<Vec<String>>,
+    /// Paths that must not be readable by the sandboxed process.
+    pub deny_read_paths: Vec<String>,
+    /// Optional cgroup v2 resource limits (Linux).
+    pub cgroup_limits: CgroupLimits,
+}
+
+/// Optional cgroup v2 limits applied to the sandboxed process.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CgroupLimits {
+    /// `memory.max` in bytes.
+    pub memory_bytes: Option<u64>,
+    /// `pids.max` count.
+    pub pids_max: Option<u64>,
+}
+
+impl CgroupLimits {
+    pub fn is_empty(&self) -> bool {
+        self.memory_bytes.is_none() && self.pids_max.is_none()
+    }
 }
 
 /// Default read-only system paths (old `DEFAULT_SANDBOX_SYSTEM_PATHS`).
@@ -93,6 +115,8 @@ impl SandboxPolicy {
             system_paths: DEFAULT_SYSTEM_PATHS.iter().map(|s| s.to_string()).collect(),
             tmpfs_paths: DEFAULT_TMPFS_PATHS.iter().map(|s| s.to_string()).collect(),
             write_allowlist: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: CgroupLimits::default(),
         }
     }
 }
@@ -104,6 +128,9 @@ pub struct SandboxPlan {
     pub command: String,
     pub args: Vec<String>,
     pub cwd: PathBuf,
+    /// In-process Linux enforcement applied in the child before `exec`
+    /// (Landlock, seccomp-bpf, cgroup limits); `None` for plain `bwrap`.
+    pub linux: Option<Box<crate::linux::SandboxLaunch>>,
 }
 
 /// Result of probing the bubblewrap backend (old `SandboxAvailability`).
@@ -116,6 +143,20 @@ pub struct SandboxAvailability {
 }
 
 impl SandboxAvailability {
+    pub fn new(
+        backend: &'static str,
+        available: bool,
+        version: Option<String>,
+        reason: Option<String>,
+    ) -> Self {
+        Self {
+            backend,
+            available,
+            version,
+            reason,
+        }
+    }
+
     pub fn unavailable(reason: impl Into<String>) -> Self {
         Self {
             backend: "bwrap",

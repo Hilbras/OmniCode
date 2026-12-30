@@ -174,6 +174,7 @@ fn prepare_returns_sandbox_direct_or_denied() {
         command_line: "echo hi",
         shell_path: "/bin/bash",
         allowed_hosts: None,
+        probe: None,
     }) {
         omnicode_sandbox::SandboxPreparation::Direct { reason: None } => {}
         other => panic!("expected direct, got {other:?}"),
@@ -189,6 +190,7 @@ fn prepare_returns_sandbox_direct_or_denied() {
         command_line: "echo hi",
         shell_path: "/bin/bash",
         allowed_hosts: None,
+        probe: None,
     }) {
         omnicode_sandbox::SandboxPreparation::Sandbox(plan) => {
             assert_eq!(plan.command, "bwrap");
@@ -206,6 +208,7 @@ fn prepare_returns_sandbox_direct_or_denied() {
         command_line: "echo hi",
         shell_path: "/bin/bash",
         allowed_hosts: None,
+        probe: None,
     }) {
         omnicode_sandbox::SandboxPreparation::Direct { reason: Some(_) } => {}
         other => panic!("expected direct with reason, got {other:?}"),
@@ -221,6 +224,7 @@ fn prepare_returns_sandbox_direct_or_denied() {
         command_line: "echo hi",
         shell_path: "/bin/bash",
         allowed_hosts: None,
+        probe: None,
     }) {
         omnicode_sandbox::SandboxPreparation::Denied { message } => {
             assert!(
@@ -252,6 +256,7 @@ fn prepare_returns_sandbox_direct_or_denied() {
         command_line: "curl x",
         shell_path: "/bin/bash",
         allowed_hosts: Some(&hosts),
+        probe: None,
     }) {
         omnicode_sandbox::SandboxPreparation::Denied { message } => {
             assert_eq!(message, host_restriction_denial_message(&hosts));
