@@ -16,6 +16,7 @@ pub mod pool;
 pub mod protocol;
 pub mod server;
 pub mod transport;
+pub mod transport_http;
 
 pub use client::McpClient;
 pub use config::{ServerConfig, ServerConfigParse};
@@ -23,6 +24,7 @@ pub use naming::tool_name;
 pub use pool::{Pool, ServerStatus};
 pub use protocol::{McpError, ToolDefinition, ToolResultContent};
 pub use transport::{InProcessTransport, StdioTransport, Transport};
+pub use transport_http::HttpTransport;
 
 /// MCP crate result alias.
 pub type Result<T> = std::result::Result<T, McpError>;

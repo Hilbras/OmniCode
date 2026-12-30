@@ -1847,6 +1847,7 @@ name = "omnicode-mcp"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "omnicode-egress",
  "serde",
  "serde_json",
  "tempfile",

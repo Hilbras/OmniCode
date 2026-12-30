@@ -12,6 +12,7 @@ use crate::protocol::{
     CLIENT_NAME, CallToolResult, McpError, PROTOCOL_VERSION, ServerCapabilities, ToolDefinition,
 };
 use crate::transport::{StdioTransport, Transport, child_env};
+use crate::transport_http::HttpTransport;
 
 /// A connected MCP server session.
 pub struct McpClient {
@@ -19,6 +20,7 @@ pub struct McpClient {
     capabilities: ServerCapabilities,
     server_info: Value,
     pub tool_timeout_ms: u64,
+    startup_timeout_ms: Option<u64>,
 }
 
 impl McpClient {
@@ -55,16 +57,26 @@ impl McpClient {
                 let t = StdioTransport::start(&program, &s.args, &env, Some(&spawn_cwd)).await?;
                 (t, s.common.tool_timeout_ms.unwrap_or(60_000))
             }
-            ServerConfig::Http(r) | ServerConfig::Sse(r) => {
+            ServerConfig::Http(r) => {
+                endpoint_policy(&r.url, r.allow_private_network.unwrap_or(false))
+                    .map_err(|e| McpError::Policy(e.to_string()))?;
+                let transport = HttpTransport::new(r, "HTTP")?;
+                (
+                    Arc::new(transport),
+                    r.common.tool_timeout_ms.unwrap_or(60_000),
+                )
+            }
+            ServerConfig::Sse(r) => {
                 endpoint_policy(&r.url, r.allow_private_network.unwrap_or(false))
                     .map_err(|e| McpError::Policy(e.to_string()))?;
                 return Err(McpError::Protocol(format!(
-                    "remote transport for '{server_name}' is not wired in this pass ({}); use in-process or stdio",
+                    "legacy SSE transport for '{server_name}' is not wired in this pass ({}); use HTTP, in-process or stdio",
                     r.url
                 )));
             }
         };
         let mut client = Self::from_transport(transport, timeout);
+        client.startup_timeout_ms = config.common().startup_timeout_ms;
         client.initialize().await?;
         Ok(client)
     }
@@ -76,6 +88,7 @@ impl McpClient {
             capabilities: ServerCapabilities::default(),
             server_info: Value::Null,
             tool_timeout_ms,
+            startup_timeout_ms: None,
         }
     }
 
@@ -90,9 +103,10 @@ impl McpClient {
             "capabilities": { "roots": { "listChanged": false }, "elicitation": {} },
             "clientInfo": { "name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION") }
         });
+        let timeout_ms = self.startup_timeout_ms.unwrap_or(self.tool_timeout_ms);
         let res = self
             .transport
-            .request("initialize", params, self.timeout(None))
+            .request("initialize", params, timeout_ms)
             .await?;
         self.server_info = res.get("serverInfo").cloned().unwrap_or(Value::Null);
         let caps = res.get("capabilities").cloned().unwrap_or(Value::Null);

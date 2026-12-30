@@ -22,6 +22,10 @@ pub enum McpError {
     NotInitialized,
     #[error("policy: {0}")]
     Policy(String),
+    #[error("config error: {0}")]
+    Config(String),
+    #[error("http: {0}")]
+    Http(String),
 }
 
 /// Incoming/outgoing JSON-RPC envelope.

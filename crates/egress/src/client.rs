@@ -143,7 +143,7 @@ impl EgressClient {
         Ok(SseStream::new(response, self.stream_timeout))
     }
 
-    async fn send(
+    pub(crate) async fn send(
         &self,
         method: reqwest::Method,
         url: &str,
@@ -167,7 +167,7 @@ impl EgressClient {
 
     /// Send with manual redirect handling and per-hop policy validation.
     /// Client headers are dropped when a redirect crosses origins.
-    async fn send_raw(
+    pub(crate) async fn send_raw(
         &self,
         method: reqwest::Method,
         raw_url: &str,
@@ -287,7 +287,10 @@ fn same_origin(origin: &str, url: &Url) -> bool {
     origin_of(url) == origin
 }
 
-async fn read_capped(response: reqwest::Response, limit: usize) -> Result<String, EgressError> {
+pub(crate) async fn read_capped(
+    response: reqwest::Response,
+    limit: usize,
+) -> Result<String, EgressError> {
     let mut stream = response.bytes_stream();
     let mut buf: Vec<u8> = Vec::new();
     while let Some(chunk) = stream.next().await {
@@ -300,7 +303,7 @@ async fn read_capped(response: reqwest::Response, limit: usize) -> Result<String
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
-fn http_status_error(
+pub(crate) fn http_status_error(
     status: u16,
     body: &str,
     url: &str,
