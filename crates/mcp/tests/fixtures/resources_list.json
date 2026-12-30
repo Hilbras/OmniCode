@@ -1,0 +1,17 @@
+{
+  "resources": [
+    {
+      "uri": "file:///workspace/README.md",
+      "name": "README",
+      "description": "Project readme",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file:///workspace/logo.png",
+      "name": "Logo",
+      "description": "Project logo",
+      "mimeType": "image/png"
+    }
+  ],
+  "nextCursor": "page-2"
+}

@@ -43,6 +43,8 @@ pub struct ServerRow {
     pub target: String,
     pub enabled: bool,
     pub status: String,
+    /// Auth summary (empty for stdio/static, or OAuth token state).
+    pub auth: String,
 }
 
 /// One skill row in `/skills`.
@@ -275,6 +277,7 @@ impl AppState {
                     ServerConfig::Http(r) => ("http".to_string(), r.url.clone()),
                     ServerConfig::Sse(r) => ("sse".to_string(), r.url.clone()),
                 };
+                let auth = crate::mcp_auth::auth_summary(&self.home, cfg);
                 ServerRow {
                     name: name.clone(),
                     transport,
@@ -285,6 +288,7 @@ impl AppState {
                     } else {
                         "disabled".into()
                     },
+                    auth,
                 }
             })
             .collect()

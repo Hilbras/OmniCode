@@ -8,6 +8,7 @@
 pub mod client;
 pub mod command_policy;
 pub mod config;
+pub mod elicitation;
 pub mod grants;
 pub mod naming;
 pub mod oauth;
@@ -18,6 +19,7 @@ pub mod policy;
 pub mod pool;
 pub mod protocol;
 pub mod server;
+pub mod surface;
 pub mod transport;
 pub mod transport_http;
 pub mod transport_sse;

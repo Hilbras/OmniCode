@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "local": {
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "server"],
+      "env": {"NODE_ENV": "production"},
+      "enabled": true,
+      "elicitation": true,
+      "elicitationAllowlist": ["local"]
+    },
+    "remote-http": {
+      "url": "https://mcp.example.com/mcp",
+      "headers": {"X-Tenant": "acme"},
+      "bearerTokenEnvVar": "MCP_TOKEN"
+    },
+    "remote-sse": {
+      "transport": "sse",
+      "url": "https://mcp.example.com/sse",
+      "auth": "oauth",
+      "deferred": true,
+      "enabled_tools": ["echo"]
+    }
+  }
+}

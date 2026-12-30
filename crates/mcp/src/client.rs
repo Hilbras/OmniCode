@@ -25,6 +25,8 @@ pub struct McpClient {
     startup_timeout_ms: Option<u64>,
     oauth_url: Option<String>,
     oauth_store_path: Option<PathBuf>,
+    server_name: String,
+    elicitation: crate::elicitation::ElicitationPolicy,
 }
 
 impl McpClient {
@@ -40,7 +42,7 @@ impl McpClient {
     /// Like [`connect`](Self::connect), using an explicit MCP OAuth token store
     /// path (defaults to `<home>/oauth/mcp.json`).
     pub async fn connect_with_oauth_store(
-        _server_name: &str,
+        server_name: &str,
         config: &ServerConfig,
         cwd: &std::path::Path,
         oauth_store: Option<&Path>,
@@ -98,6 +100,8 @@ impl McpClient {
         };
         let mut client = Self::from_transport(transport, timeout);
         client.startup_timeout_ms = config.common().startup_timeout_ms;
+        client.server_name = server_name.to_string();
+        client.elicitation = crate::elicitation::ElicitationPolicy::from_common(config.common());
         if oauth_url.is_some() {
             client.oauth_url = oauth_url;
             client.oauth_store_path = Some(store_path);
@@ -116,7 +120,37 @@ impl McpClient {
             startup_timeout_ms: None,
             oauth_url: None,
             oauth_store_path: None,
+            server_name: String::new(),
+            elicitation: crate::elicitation::ElicitationPolicy::default(),
         }
+    }
+
+    /// Set the logical server name (used for elicitation allowlist checks).
+    pub fn with_server_name(mut self, server_name: impl Into<String>) -> Self {
+        self.server_name = server_name.into();
+        self
+    }
+
+    /// Override the elicitation admission policy (builder for embedded/test
+    /// clients; `connect` derives it from config).
+    pub fn with_elicitation(mut self, policy: crate::elicitation::ElicitationPolicy) -> Self {
+        self.elicitation = policy;
+        self
+    }
+
+    /// Elicitation admission policy for this client.
+    pub fn elicitation_policy(&self) -> &crate::elicitation::ElicitationPolicy {
+        &self.elicitation
+    }
+
+    /// Whether this client admits an elicitation message from its server.
+    pub fn admit_elicitation(&self, message: &str) -> Result<(), String> {
+        self.elicitation.admit_request(&self.server_name, message)
+    }
+
+    /// Drain server notifications/requests received since the last poll.
+    pub fn drain_notifications(&self) -> Vec<crate::protocol::JsonRpcMessage> {
+        self.transport.drain_notifications()
     }
 
     /// OAuth token status for an `auth = "oauth"` remote server, when the
@@ -135,11 +169,16 @@ impl McpClient {
         requested.unwrap_or(self.tool_timeout_ms)
     }
 
-    /// Perform the MCP handshake.
+    /// Perform the MCP handshake. Elicitation is advertised only when enabled
+    /// and this server is allowlisted (fail closed).
     pub async fn initialize(&mut self) -> crate::Result<()> {
+        let mut capabilities = json!({ "roots": { "listChanged": false } });
+        if self.elicitation.allows_server(&self.server_name) {
+            capabilities["elicitation"] = json!({});
+        }
         let params = json!({
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": { "roots": { "listChanged": false }, "elicitation": {} },
+            "capabilities": capabilities,
             "clientInfo": { "name": CLIENT_NAME, "version": env!("CARGO_PKG_VERSION") }
         });
         let timeout_ms = self.startup_timeout_ms.unwrap_or(self.tool_timeout_ms);

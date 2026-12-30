@@ -21,6 +21,12 @@ pub struct CommonConfig {
     pub disabled_tools: Option<Vec<String>>,
     #[serde(alias = "alwaysLoad")]
     pub always_load: Option<bool>,
+    /// Server-initiated elicitation is disabled unless explicitly enabled and
+    /// the server is in `elicitation_allowlist` (fail closed).
+    #[serde(default)]
+    pub elicitation: Option<bool>,
+    #[serde(default, alias = "elicitationAllowlist")]
+    pub elicitation_allowlist: Option<Vec<String>>,
 }
 
 /// Stdio transport config.

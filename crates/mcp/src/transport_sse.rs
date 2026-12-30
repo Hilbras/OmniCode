@@ -388,4 +388,8 @@ impl Transport for SseTransport {
         self.shared.fail_pending();
         Ok(())
     }
+
+    fn drain_notifications(&self) -> Vec<JsonRpcMessage> {
+        SseTransport::drain_notifications(self)
+    }
 }

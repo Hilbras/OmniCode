@@ -1,0 +1,14 @@
+{
+  "contents": [
+    {
+      "uri": "file:///workspace/README.md",
+      "mimeType": "text/markdown",
+      "text": "# Demo\n"
+    },
+    {
+      "uri": "file:///workspace/logo.png",
+      "mimeType": "image/png",
+      "blob": "iVBORw0KGgo="
+    }
+  ]
+}

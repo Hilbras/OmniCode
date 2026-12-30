@@ -1,0 +1,6 @@
+{
+  "description": "Review a diff",
+  "messages": [
+    {"role": "user", "content": {"type": "text", "text": "Review src/lib.rs"}}
+  ]
+}

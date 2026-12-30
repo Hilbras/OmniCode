@@ -35,6 +35,7 @@ pub mod keys;
 pub mod labels;
 pub mod loop_confirm;
 pub mod markdown;
+pub mod mcp_auth;
 mod mode_projection;
 pub mod model_limits;
 pub mod modes;
@@ -81,7 +82,7 @@ pub mod task_rows;
 pub mod theme;
 pub mod todo_panel;
 pub mod transcript;
-pub mod trust_store;
+mod trust_store;
 pub mod usage_panel;
 
 #[cfg(test)]

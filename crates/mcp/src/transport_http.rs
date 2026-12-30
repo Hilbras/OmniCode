@@ -329,6 +329,10 @@ impl Transport for HttpTransport {
         self.close_session().await;
         Ok(())
     }
+
+    fn drain_notifications(&self) -> Vec<JsonRpcMessage> {
+        HttpTransport::drain_notifications(self)
+    }
 }
 
 pub(crate) fn map_egress(error: EgressError) -> McpError {

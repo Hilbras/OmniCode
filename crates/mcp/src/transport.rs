@@ -24,6 +24,11 @@ pub trait Transport: Send + Sync {
     fn stderr_tail(&self) -> String {
         String::new()
     }
+
+    /// Drain server notifications/requests received since the last call.
+    fn drain_notifications(&self) -> Vec<JsonRpcMessage> {
+        Vec::new()
+    }
 }
 
 type PendingMap = HashMap<u64, oneshot::Sender<crate::Result<Value>>>;
@@ -222,6 +227,10 @@ impl Transport for StdioTransport {
             .lock()
             .map(|t| t.clone())
             .unwrap_or_default()
+    }
+
+    fn drain_notifications(&self) -> Vec<JsonRpcMessage> {
+        StdioTransport::drain_notifications(self)
     }
 }
 

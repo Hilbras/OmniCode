@@ -1,0 +1,12 @@
+{
+  "prompts": [
+    {
+      "name": "review",
+      "description": "Review a diff",
+      "arguments": [
+        {"name": "target", "description": "File or diff", "required": true},
+        {"name": "style", "description": "Review style", "required": false}
+      ]
+    }
+  ]
+}

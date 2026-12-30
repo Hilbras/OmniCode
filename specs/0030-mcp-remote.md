@@ -1,6 +1,6 @@
 # 0030 — MCP remote transports, OAuth, list changes & conformance
 
-Status: **0030a and 0030b implemented 2026-12-30** — Streamable HTTP transport
+Status: **0030a, 0030b and 0030c implemented 2026-12-30** — Streamable HTTP transport
 (`crates/mcp/src/transport_http.rs`), legacy SSE transport
 (`transport_sse.rs` + `transport_sse_shared.rs`), interactive OAuth
 authorization-code/PKCE flow with loopback callback, discovery, DCR, token
@@ -8,9 +8,11 @@ store, refresh, revoke and transport auth wiring (`oauth.rs`, `oauth_metadata.rs
 `oauth_flow.rs`, `oauth_token.rs`), egress streaming GET/POST/DELETE helpers,
 `ServerConfig::Http/Sse` wired through `McpClient::connect`, headers/bearer env
 auth, session id persistence/delete, JSON/SSE response parsing, timeouts, size
-caps, endpoint policy and error mapping. **0030c** (`list_changed` refresh,
-elicitation fail-closed, resources/prompts shapes, conformance matrix, TUI/CLI
-surfaces) remains planned (W2-16).
+caps, endpoint policy and error mapping; plus `list_changed` pool/registry
+refresh, elicitation fail-closed policy, typed resources/prompts verification,
+TUI `/mcp` real connect/ping/auth/OAuth trigger, CLI `mcp` administration
+commands and the conformance fixture suite. All three parts (0030a–c) are
+implemented.
 
 ## Requirements
 
@@ -174,8 +176,97 @@ Implemented as W2-15 (2026-12-30).
 
 ### 0030c — list changes, elicitation fail-closed, conformance, surfaces
 
-Planned as W2-16: `tools/list_changed`, `prompts/list_changed`,
-`resources/list_changed` pool/registry refresh, ping, elicitation fail-closed
-unless enabled + allowlisted, resources/prompts result shapes, TUI `/mcp`
-connect/ping/auth/OAuth trigger, CLI `mcp` add/list/remove/test/enable/disable,
-conformance fixture suite and honest known-gaps list.
+Implemented as W2-16 (2026-12-30).
+
+- R17. `list_changed` refresh (`transport.rs` trait drain, `client.rs`,
+  `pool.rs`, `sdk/src/mcp_bridge.rs`): every transport drains queued
+  server notifications via `Transport::drain_notifications`;
+  `McpClient::drain_notifications` forwards them. `Pool::refresh_changed`
+  consumes `notifications/tools/list_changed`,
+  `notifications/prompts/list_changed` and
+  `notifications/resources/list_changed` for every connected server, refreshes
+  the cached tool list on tools changes and returns `PoolChanges { tools,
+  prompts, resources }`. The SDK `McpConnections::refresh_registry` removes all
+  previously registered `mcp__<server>__*` tools for changed servers and
+  re-registers the refreshed `enabled_tools`/`disabled_tools`-filtered list
+  (respecting `deferred` and timeouts), so added tools appear and removed tools
+  disappear without restarting the connection.
+- R18. Elicitation fail-closed (`config.rs`, `elicitation.rs`, `client.rs`):
+  `CommonConfig` gains `elicitation` (default false) and
+  `elicitation_allowlist` (alias `elicitationAllowlist`, default empty).
+  `ElicitationPolicy::from_common` builds the policy;
+  `allows_server` requires enabled plus exact server match (or `*`);
+  `admit_request` additionally rejects empty messages with the refusal reasons
+  `elicitation disabled`, `server <name> is not allowed to elicit` and
+  `elicitation message is empty`. `McpClient::initialize` advertises an
+  `elicitation` client capability only when enabled and the server is
+  allowlisted; `McpClient` exposes `elicitation_policy()` and
+  `admit_elicitation(message)`. Server-initiated requests/notifications are
+  queued by transports and never block a client request; sampling is not
+  implemented.
+- R19. Resources/prompts result shapes (`protocol.rs`, `surface.rs`): typed
+  `ResourceDefinition`/`ResourceListResult`, `ResourceContent`/
+  `ResourceReadResult`, `PromptArgument`/`PromptDefinition`/`PromptListResult`,
+  `PromptMessage`/`PromptGetResult` models matching MCP wire names
+  (`mimeType`, `nextCursor`). `McpClient` gains
+  `list_resources_typed`, `read_resource_typed`, `list_prompts_typed`,
+  `get_prompt_typed`, which decode and validate responses and return typed
+  `McpError::Protocol("invalid <method> result: ...")` errors on malformed
+  shapes; `validate_elicitation_request` checks a non-empty `message`.
+- R20. TUI `/mcp` surfaces (`crates/tui/src/state.rs`,
+  `pages/mcp.rs`, `pages/mcp_actions.rs`): `ServerRow` carries an auth summary
+  (`oauth: token valid` / `oauth: token expired` / `oauth: login required` /
+  `bearer env`) computed from the MCP OAuth store. The `Test connection`
+  action performs a real `McpClient::connect_with_oauth_store` + `list_tools`
+  + `ping` with the configured `oauth/mcp.json` store, reports
+  `Connected to "<name>": N tool(s), ping ok` plus OAuth state, and shows a
+  typed failure instead of the old placeholder. OAuth-configured remote
+  servers expose an `OAuth login` action that runs `begin_login` in a
+  background thread, prints the authorization URL in the page status (opens
+  the system browser when a display is available and `OMNICODE_NO_BROWSER` is
+  not `1`), and waits for the loopback callback to store the token.
+- R21. CLI `mcp` subcommands (`apps/cli/src/mcp_cmd.rs`, `main.rs`):
+  `omnicode mcp add <name> (--command CMD [--arg A]... | --url URL
+  [--transport http|sse] [--auth oauth] [--bearer-env VAR]
+  [--allow-private-network])`, `list` (`name`, transport, enabled/disabled,
+  auth summary, target), `remove`, `test` (real connect + `tools/list` +
+  `ping`, printing tool count and OAuth state), `enable` and `disable`.
+  Configuration is read/written as `<home>/mcp.json` using
+  `ServerConfig::parse`/`to_json`; missing servers, duplicate adds and invalid
+  option combinations return errors (exit 1). TUI forms keep writing the same
+  file.
+- R22. Conformance fixtures (`crates/mcp/tests/fixtures/*.json`,
+  `tests/conformance.rs`): fixture matrix for config parsing (`stdio` explicit,
+  shorthand HTTP, SSE + OAuth + deferred/enabled tools, elicitation fields),
+  resources/prompts list/read/get result fixtures validated through the typed
+  methods, malformed shape → typed protocol error, elicitation capability
+  matrix and queued server-request non-blocking check, plus the `Known gaps`
+  section in this spec asserted by test (GET SSE listener, server-initiated
+  requests/sampling, interactive elicitation answers, agent resource/prompt
+  tools, OAuth surfaces limitations, transport scope).
+- R23. Tests: mcp unit tests (elicitation policy 2), `tests/list_changed.rs`
+  (1: add/remove tools + prompts/resources change markers),
+  `tests/conformance.rs` (3); SDK `tests/mcp_list_changed.rs` (1: registry
+  add/remove via `refresh_registry`); TUI `tests/mcp_actions.rs` (2: real
+  ping/auth state, OAuth trigger URL + loopback token store); CLI
+  `tests/mcp_cli.rs` (1: add/list/test/disable/enable/remove/validation).
+  mcp crate 39 tests; workspace total 1276 tests.
+
+## Known gaps
+
+- **GET SSE listener**: the Streamable HTTP transport does not open an
+  optional standing GET SSE listener; POST responses may be SSE streams and
+  server notifications in them are queued.
+- **server-initiated requests**: sampling/elicitation/ping requests from a
+  server are queued for inspection and never answered automatically, so they
+  cannot hang client operations; sampling is not implemented.
+- **elicit**: server-initiated elicitation is fail-closed (advertised and
+  admitted only when `elicitation = true` and the server is allowlisted);
+  interactive answer collection is not implemented.
+- **resources/prompts agent tools**: typed client methods verify the result
+  shapes, but no agent-facing resource/prompt tools are exposed in this pass.
+- **OAuth surfaces**: browser/loopback flow is complete in the library and
+  wired to CLI/TUI test actions; interactive browser profile selection is
+  limited to `open`/`xdg-open` with headless URL printing.
+- **transports**: stdio, Streamable HTTP and legacy SSE are supported;
+  sampling, roots dynamic list and WebSocket transports are out of scope.

@@ -85,6 +85,19 @@ Lists the builtin tool catalog (name, read-only flag, description).
 | `list [--cwd <DIR>]` | List discovered skills with source, trust and path |
 | `prompt [--cwd <DIR>] [--budget N]` | Print the prompt catalog block (default budget 6000) |
 
+### `mcp`
+
+| Subcommand | Description |
+| --- | --- |
+| `list` | List configured MCP servers (`name`, transport, enabled/disabled, auth, target) |
+| `add <NAME> --command <CMD> [--arg <A>]...` | Add a stdio MCP server |
+| `add <NAME> --url <URL> [--transport http\|sse] [--auth oauth] [--bearer-env <VAR>] [--allow-private-network]` | Add a remote HTTP/SSE MCP server |
+| `remove <NAME>` | Remove a server |
+| `test <NAME>` | Connect, list tools and ping; reports tool count and OAuth state |
+| `enable <NAME>` / `disable <NAME>` | Toggle a server |
+
+All commands read and write `<home>/mcp.json`; validation errors and missing servers exit 1.
+
 ### `sdk`
 
 | Subcommand | Description |

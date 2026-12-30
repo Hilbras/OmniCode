@@ -11,6 +11,7 @@ use serde::Serialize;
 mod agent_select;
 mod auth_cmd;
 mod cli_args;
+mod mcp_cmd;
 mod prompt;
 mod sdk_cmd;
 mod session_archive;
@@ -75,6 +76,11 @@ enum Commands {
     Skills {
         #[command(subcommand)]
         cmd: SkillsCmd,
+    },
+    /// Manage MCP servers in mcp.json (add/list/remove/test/enable/disable).
+    Mcp {
+        #[command(subcommand)]
+        cmd: mcp_cmd::McpCmd,
     },
     /// SDK contract + stdio JSON-RPC server.
     Sdk {
@@ -280,6 +286,7 @@ fn run(cli: Cli) -> Result<(), String> {
             selection.as_ref(),
         ),
         Commands::Sdk { cmd } => sdk_cmd::run(cmd, &home),
+        Commands::Mcp { cmd } => mcp_cmd::run(cmd.clone(), &home),
         Commands::Login { region, api_key } => {
             auth_cmd::run_login(&home, region.as_deref(), api_key.as_deref())
         }

@@ -7,6 +7,7 @@ pub mod goal_queue;
 pub mod goal_start;
 pub mod help;
 pub mod mcp;
+pub mod mcp_actions;
 pub mod mcp_forms;
 pub mod memory;
 pub mod memory_cmd;

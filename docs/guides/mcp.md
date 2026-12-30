@@ -36,7 +36,8 @@ stdio transport; entries with `url` default to HTTP.
 ## Server fields
 
 Common fields include `enabled`, `enabled_tools`, `disabled_tools`, `deferred`, `cwd`,
-`inherit_env`, `env`, `startup_timeout_ms` and `tool_timeout_ms`. A disabled server is skipped.
+`inherit_env`, `env`, `startup_timeout_ms`, `tool_timeout_ms`, `elicitation` (default
+`false`) and `elicitation_allowlist` (default empty; `*` allowed). A disabled server is skipped.
 `disabled_tools` takes precedence over `enabled_tools`; `*` matches all tools. A `deferred`
 server's tools stay hidden until the model calls `SelectTools` with the tool name.
 
@@ -110,6 +111,26 @@ Interactive commands/surfaces for starting or revoking an OAuth login are part o
 library API is `omnicode_mcp::oauth_flow::{begin_login, login_oauth, PendingLogin}` and
 `omnicode_mcp::oauth_token::{ensure_valid_token, refresh_oauth_token, revoke_oauth_token}`.
 
+## Server-initiated requests, list changes & result shapes
+
+Elicitation is fail-closed: `initialize` advertises the `elicitation` client capability only
+when `elicitation = true` and the server name is allowlisted, and
+`McpClient::admit_elicitation(message)` refuses otherwise (`elicitation disabled`,
+`server <name> is not allowed to elicit`, or empty message). Server-initiated requests and
+notifications are queued by transports (`McpClient::drain_notifications`) and never block a
+client call; sampling is not implemented.
+
+`notifications/tools/list_changed`, `notifications/prompts/list_changed` and
+`notifications/resources/list_changed` are collected by `Pool::refresh_changed()` (returns
+`PoolChanges { tools, prompts, resources }` and refreshes cached tool lists).
+`McpConnections::refresh_registry(&mut registry)` removes stale MCP tools and registers the
+refreshed list, so added tools appear and removed tools disappear without reconnecting.
+
+Resources and prompts have typed verified result shapes via
+`list_resources_typed`, `read_resource_typed`, `list_prompts_typed` and `get_prompt_typed`
+(`ResourceDefinition`/`ResourceContent`/`PromptDefinition`/`PromptMessage` models); malformed
+payloads return typed protocol errors.
+
 ## Tool naming
 
 MCP tools are exposed as `<server>__<tool>` with normalization to the model-safe character set.
@@ -127,11 +148,33 @@ error, tool count) and closes connections when a turn ends.
 
 ## Managing servers
 
-In the TUI, `/mcp` opens the server manager: add, edit, test and remove servers. The changes are
-saved to `~/.omnicode/mcp.json`.
+In the TUI, `/mcp` opens the server manager: add, edit, test, enable/disable, remove and (for
+`auth = "oauth"` remote servers) start OAuth login. Rows show OAuth token state (`oauth: token
+valid`, `oauth: token expired`, `oauth: login required`) alongside the transport; `Test
+connection` connects, lists tools and pings the server. `OAuth login` prints the authorization URL
+in the page status, opens the system browser when a display is available (set
+`OMNICODE_NO_BROWSER=1` for headless), and stores the token after the loopback callback.
 
-## Planned
+CLI administration uses the same `~/.omnicode/mcp.json`:
 
-`list_changed` handling, elicitation fail-closed, resources/prompts result shapes, conformance
-fixtures and TUI/CLI surfaces (`0030c`) remain in Wave 2. A GET SSE listener is optional and not
-opened by the 0030a HTTP transport.
+```bash
+omnicode mcp list
+omnicode mcp add filesystem --command npx --arg -y --arg @modelcontextprotocol/server-filesystem
+omnicode mcp add remote --url https://mcp.example.com/mcp --auth oauth
+omnicode mcp add local --url http://127.0.0.1:8080/mcp --allow-private-network --bearer-env MCP_TOKEN
+omnicode mcp test remote
+omnicode mcp disable remote
+omnicode mcp enable remote
+omnicode mcp remove remote
+```
+
+`list` prints `name`, transport, enabled/disabled, auth summary (`oauth`, `bearer-env`, `-`) and
+target. `test` performs a real `initialize` + `tools/list` + `ping` and reports tool count and
+OAuth token state.
+
+## Known gaps
+
+Known limitations are tracked in `specs/0030-mcp-remote.md` (Known gaps): no standing GET SSE
+listener for Streamable HTTP, server-initiated requests are queued rather than answered
+(sampling unsupported), no interactive elicitation answers, no agent-facing resource/prompt
+tools, and OAuth browser opening is limited to `open`/`xdg-open` with headless URL printing.

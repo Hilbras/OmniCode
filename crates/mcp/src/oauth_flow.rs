@@ -310,7 +310,8 @@ fn parse_query(query: &str) -> std::collections::BTreeMap<String, String> {
     params
 }
 
-fn launch_browser(url: &str) -> bool {
+/// Try to open an authorization URL in the system browser (`open`/`xdg-open`).
+pub fn open_in_browser(url: &str) -> bool {
     #[cfg(target_os = "macos")]
     let program = "open";
     #[cfg(not(target_os = "macos"))]
@@ -374,7 +375,7 @@ pub async fn login_oauth(server_url: &str, options: OAuthOptions) -> crate::Resu
     let open_browser = options.open_browser;
     let pending = begin_login(server_url, options).await?;
     let url = pending.authorization_url().to_string();
-    if !(open_browser && launch_browser(&url)) {
+    if !(open_browser && open_in_browser(&url)) {
         eprintln!("Open this URL to authorize the MCP server:\n{url}");
     }
     pending.wait(timeout_ms).await

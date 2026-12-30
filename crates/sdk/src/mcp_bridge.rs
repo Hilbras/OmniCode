@@ -8,7 +8,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use omnicode_mcp::config::ServerConfig;
 use omnicode_mcp::naming::tool_name;
-use omnicode_mcp::pool::Pool;
+use omnicode_mcp::pool::{Pool, PoolChanges};
 use omnicode_mcp::{McpClient, ToolDefinition};
 use omnicode_tools::contract::{
     Disclosure, SideEffect, Tool, ToolAccess, ToolAccesses, ToolContext, ToolMeta, ToolResult,
@@ -75,11 +75,51 @@ pub struct McpConnections {
     pub connected: Vec<(String, usize)>,
     /// Servers that failed to connect.
     pub errors: Vec<(String, String)>,
+    configs: BTreeMap<String, ServerConfig>,
 }
 
 impl McpConnections {
     pub async fn close(&self) {
         self.pool.close_all().await;
+    }
+
+    /// Poll `notifications/*/list_changed` for all connected servers and
+    /// refresh the registry's MCP tools for servers whose tool list changed:
+    /// removed tools disappear and newly advertised tools are registered.
+    pub async fn refresh_registry(&self, registry: &mut Registry) -> PoolChanges {
+        let changes = self.pool.refresh_changed().await;
+        for name in &changes.tools {
+            let stale: Vec<String> = registry
+                .list()
+                .into_iter()
+                .filter(|entry| matches!(&entry.meta.source, ToolSource::Mcp { server } if server == name))
+                .map(|entry| entry.meta.name.clone())
+                .collect();
+            for tool in stale {
+                registry.remove(&tool);
+            }
+            let Some(client) = self.pool.client(name).await else {
+                continue;
+            };
+            let Some(config) = self.configs.get(name) else {
+                continue;
+            };
+            let deferred = config.common().deferred.unwrap_or(false);
+            for definition in self.pool.tools(name).await {
+                if !config.tool_allowed(&definition.name) {
+                    continue;
+                }
+                register_tool(
+                    registry,
+                    name,
+                    &client,
+                    &definition,
+                    deferred,
+                    config.common().tool_timeout_ms,
+                );
+            }
+        }
+        changes
     }
 }
 
@@ -132,6 +172,7 @@ pub async fn attach_servers_with_config(
     registry: &mut Registry,
 ) -> SdkResult<McpConnections> {
     let configs = load_all_server_configs(home, config);
+    let config_snapshot = configs.clone();
     let pool = Arc::new(Pool::new(cwd));
     let mut connected = Vec::new();
     let mut errors = Vec::new();
@@ -170,6 +211,7 @@ pub async fn attach_servers_with_config(
         pool,
         connected,
         errors,
+        configs: config_snapshot,
     })
 }
 

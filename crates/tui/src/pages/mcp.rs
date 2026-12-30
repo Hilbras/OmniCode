@@ -5,6 +5,7 @@ use ratatui::text::{Line, Span};
 use crate::keys::{KeyCode, KeyEvent};
 use crate::pages::PageAction;
 use crate::pages::form::{Form, FormField, FormOutcome};
+use crate::pages::mcp_actions;
 use crate::pages::mcp_forms::{build_config, edit_form, set_enabled};
 use crate::pages::widgets::{ChoiceOption, ChoicePicker, PickerOutcome};
 use crate::state::{AppState, ServerRow};
@@ -150,14 +151,23 @@ impl McpPage {
     }
 
     fn open_actions(&mut self, row: &ServerRow) {
-        let mut options = vec![
-            ChoiceOption::new(
-                "test",
-                "Test connection",
-                "connect once and report the result",
-            ),
-            ChoiceOption::new("edit", "Edit server", "change its name, command or URL"),
-        ];
+        let mut options = vec![ChoiceOption::new(
+            "test",
+            "Test connection",
+            "connect once, ping and report the result",
+        )];
+        if row.auth.starts_with("oauth") {
+            options.push(ChoiceOption::new(
+                "oauth",
+                "OAuth login",
+                "authorize this server with the OAuth loopback flow",
+            ));
+        }
+        options.push(ChoiceOption::new(
+            "edit",
+            "Edit server",
+            "change its name, command or URL",
+        ));
         if row.enabled {
             options.push(ChoiceOption::new(
                 "disable",
@@ -186,12 +196,19 @@ impl McpPage {
     fn run_action(&mut self, name: &str, action: &str, state: &mut AppState) {
         match action {
             "test" => {
-                let configured = state.servers.contains_key(name);
-                self.status = if configured {
-                    format!("\"{name}\" is configured (connect test lands with the daemon).")
+                if let Some(config) = state.servers.get(name) {
+                    self.status =
+                        mcp_actions::test_connection(name, config, &state.work_dir, &state.home);
                 } else {
-                    format!("\"{name}\" is not configured.")
-                };
+                    self.status = format!("\"{name}\" is not configured.");
+                }
+                self.child = McpChild::None;
+            }
+            "oauth" => {
+                if let Some(config) = state.servers.get(name) {
+                    self.status = mcp_actions::start_oauth_login(name, config, &state.home);
+                }
+                self.child = McpChild::None;
             }
             "edit" => {
                 if let Some(cfg) = state.servers.get(name) {
@@ -319,6 +336,14 @@ impl McpPage {
                     palette.fg(palette.text_dim),
                 ),
                 Span::styled(format!("  · {}", row.status), palette.fg(status_color)),
+                Span::styled(
+                    if row.auth.is_empty() {
+                        String::new()
+                    } else {
+                        format!("  · {}", row.auth)
+                    },
+                    palette.fg(palette.text_dim),
+                ),
             ]));
             if !row.target.is_empty() {
                 lines.push(Line::from(Span::styled(
