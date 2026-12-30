@@ -1,6 +1,7 @@
 //! MCP client over any [`Transport`]: initialize, list tools, call tools,
 //! resources, prompts, ping, capability negotiation.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -13,6 +14,7 @@ use crate::protocol::{
 };
 use crate::transport::{StdioTransport, Transport, child_env};
 use crate::transport_http::HttpTransport;
+use crate::transport_sse::SseTransport;
 
 /// A connected MCP server session.
 pub struct McpClient {
@@ -21,6 +23,8 @@ pub struct McpClient {
     server_info: Value,
     pub tool_timeout_ms: u64,
     startup_timeout_ms: Option<u64>,
+    oauth_url: Option<String>,
+    oauth_store_path: Option<PathBuf>,
 }
 
 impl McpClient {
@@ -30,6 +34,21 @@ impl McpClient {
         config: &ServerConfig,
         cwd: &std::path::Path,
     ) -> crate::Result<Self> {
+        Self::connect_with_oauth_store(server_name, config, cwd, None).await
+    }
+
+    /// Like [`connect`](Self::connect), using an explicit MCP OAuth token store
+    /// path (defaults to `<home>/oauth/mcp.json`).
+    pub async fn connect_with_oauth_store(
+        _server_name: &str,
+        config: &ServerConfig,
+        cwd: &std::path::Path,
+        oauth_store: Option<&Path>,
+    ) -> crate::Result<Self> {
+        let oauth_url = remote_oauth_url(config);
+        let store_path = oauth_store
+            .map(Path::to_path_buf)
+            .unwrap_or_else(crate::oauth::default_oauth_store_path);
         let (transport, timeout): (Arc<dyn Transport>, u64) = match config {
             ServerConfig::Stdio(s) => {
                 let env = child_env(s.inherit_env.unwrap_or(false), &s.env);
@@ -60,23 +79,29 @@ impl McpClient {
             ServerConfig::Http(r) => {
                 endpoint_policy(&r.url, r.allow_private_network.unwrap_or(false))
                     .map_err(|e| McpError::Policy(e.to_string()))?;
-                let transport = HttpTransport::new(r, "HTTP")?;
+                let remote = prepare_remote(r, &store_path).await?;
+                let transport = HttpTransport::new(&remote, "HTTP")?;
                 (
                     Arc::new(transport),
-                    r.common.tool_timeout_ms.unwrap_or(60_000),
+                    remote.common.tool_timeout_ms.unwrap_or(60_000),
                 )
             }
             ServerConfig::Sse(r) => {
                 endpoint_policy(&r.url, r.allow_private_network.unwrap_or(false))
                     .map_err(|e| McpError::Policy(e.to_string()))?;
-                return Err(McpError::Protocol(format!(
-                    "legacy SSE transport for '{server_name}' is not wired in this pass ({}); use HTTP, in-process or stdio",
-                    r.url
-                )));
+                let remote = prepare_remote(r, &store_path).await?;
+                let timeout = remote.common.tool_timeout_ms.unwrap_or(60_000);
+                let startup = remote.common.startup_timeout_ms.unwrap_or(timeout);
+                let transport = SseTransport::start(&remote, "SSE", startup).await?;
+                (transport, timeout)
             }
         };
         let mut client = Self::from_transport(transport, timeout);
         client.startup_timeout_ms = config.common().startup_timeout_ms;
+        if oauth_url.is_some() {
+            client.oauth_url = oauth_url;
+            client.oauth_store_path = Some(store_path);
+        }
         client.initialize().await?;
         Ok(client)
     }
@@ -89,7 +114,21 @@ impl McpClient {
             server_info: Value::Null,
             tool_timeout_ms,
             startup_timeout_ms: None,
+            oauth_url: None,
+            oauth_store_path: None,
         }
+    }
+
+    /// OAuth token status for an `auth = "oauth"` remote server, when the
+    /// client was connected with OAuth.
+    pub fn oauth_status(&self) -> Option<crate::Result<crate::oauth::OAuthStatus>> {
+        let url = self.oauth_url.as_deref()?;
+        let path = self.oauth_store_path.as_deref()?;
+        Some(crate::oauth::oauth_status(
+            path,
+            url,
+            crate::oauth_token::now_secs(),
+        ))
     }
 
     fn timeout(&self, requested: Option<u64>) -> u64 {
@@ -225,4 +264,41 @@ impl McpClient {
     pub fn stderr_tail(&self) -> String {
         self.transport.stderr_tail()
     }
+}
+
+fn remote_oauth_url(config: &ServerConfig) -> Option<String> {
+    match config {
+        ServerConfig::Http(r) | ServerConfig::Sse(r) => {
+            let auth = r.auth.as_deref()?.trim();
+            let bearer_env = r
+                .bearer_token_env_var
+                .as_deref()
+                .is_some_and(|var| !var.trim().is_empty());
+            (auth.eq_ignore_ascii_case("oauth") && !bearer_env).then(|| r.url.clone())
+        }
+        ServerConfig::Stdio(_) => None,
+    }
+}
+
+async fn prepare_remote(
+    config: &crate::config::RemoteConfig,
+    store_path: &Path,
+) -> crate::Result<crate::config::RemoteConfig> {
+    let mut remote = config.clone();
+    if remote_oauth_url(&ServerConfig::Http(config.clone())).is_some() {
+        let token = crate::oauth_token::ensure_valid_token(
+            &remote.url,
+            store_path,
+            remote.allow_private_network.unwrap_or(false),
+            crate::oauth_token::now_secs(),
+        )
+        .await?;
+        remote
+            .headers
+            .retain(|name, _| !name.eq_ignore_ascii_case("authorization"));
+        remote
+            .headers
+            .insert("Authorization".to_string(), format!("Bearer {token}"));
+    }
+    Ok(remote)
 }

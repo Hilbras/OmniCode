@@ -8,6 +8,8 @@
 pub struct SseEvent {
     /// `event:` field, when present.
     pub event: Option<String>,
+    /// `id:` field, when present (used for `Last-Event-ID` reconnects).
+    pub id: Option<String>,
     /// `data:` lines joined with `\n`.
     pub data: String,
 }
@@ -24,6 +26,7 @@ impl SseEvent {
 pub struct SseDecoder {
     buf: Vec<u8>,
     event: Option<String>,
+    id: Option<String>,
     data: Vec<String>,
 }
 
@@ -77,19 +80,25 @@ impl SseDecoder {
         };
         match field {
             "event" => self.event = Some(value.to_string()),
+            "id" => {
+                if !value.contains('\0') {
+                    self.id = Some(value.to_string());
+                }
+            }
             "data" => self.data.push(value.to_string()),
-            _ => {} // id / retry ignored
+            _ => {} // retry ignored
         }
     }
 
     fn dispatch(&mut self, out: &mut Vec<SseEvent>) {
-        if self.data.is_empty() && self.event.is_none() {
+        if self.data.is_empty() && self.event.is_none() && self.id.is_none() {
             return;
         }
         let data = self.data.join("\n");
         let event = self.event.take();
+        let id = self.id.take();
         self.data.clear();
-        out.push(SseEvent { event, data });
+        out.push(SseEvent { event, id, data });
     }
 }
 
@@ -113,9 +122,10 @@ mod tests {
     #[test]
     fn multiline_data_comments_and_done() {
         let mut d = SseDecoder::new();
-        let events = d.feed(b": keep-alive\ndata: line1\ndata: line2\n\ndata: [DONE]\n\n");
+        let events = d.feed(b": keep-alive\nid: 7\ndata: line1\ndata: line2\n\ndata: [DONE]\n\n");
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].data, "line1\nline2");
+        assert_eq!(events[0].id.as_deref(), Some("7"));
         assert!(events[1].is_done());
     }
 

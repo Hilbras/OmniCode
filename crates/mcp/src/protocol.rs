@@ -26,6 +26,8 @@ pub enum McpError {
     Config(String),
     #[error("http: {0}")]
     Http(String),
+    #[error("oauth: {0}")]
+    OAuth(String),
 }
 
 /// Incoming/outgoing JSON-RPC envelope.

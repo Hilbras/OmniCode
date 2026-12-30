@@ -14,6 +14,8 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
   credentials.json         provider API keys (mode 0600)
   credentials/             managed OAuth tokens (dir 0700)
     omnicode.json          managed account token (mode 0600, atomic writes)
+  oauth/
+    mcp.json               remote MCP OAuth entries keyed by server URL (dir 0700, file 0600, atomic)
   mcp.json                 MCP server definitions
   trust.json               trusted folders
   SOUL.md                  optional reply-style guide (≤ 4 KiB)
@@ -70,7 +72,7 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
 - **Blobs** are content-addressed by BLAKE3 (`blobs/<hash>`), written atomically through a temp
   file and rename.
 - **Per-service stores** (`memory.json`, `review-queue.json`, `cron.json`, `automations.json`,
-  task records) are written atomically (temp file + rename) and versioned.
+  `oauth/mcp.json`, task records) are written atomically (temp file + rename) and versioned.
 
 ## Search projection
 

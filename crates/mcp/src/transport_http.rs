@@ -331,7 +331,7 @@ impl Transport for HttpTransport {
     }
 }
 
-fn map_egress(error: EgressError) -> McpError {
+pub(crate) fn map_egress(error: EgressError) -> McpError {
     match error {
         EgressError::BodyTooLarge { limit } => {
             McpError::Protocol(format!("response body exceeds limit of {limit} bytes"))

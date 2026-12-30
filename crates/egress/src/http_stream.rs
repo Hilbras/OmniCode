@@ -1,8 +1,9 @@
-//! Streaming POST + DELETE helpers used by remote MCP transports.
+//! Streaming POST/GET + DELETE helpers used by remote MCP transports.
 //!
-//! One generic POST helper returns response metadata plus either a fully-read
-//! text body or an SSE stream depending on the peer `Content-Type`, so callers
-//! can implement JSON and SSE response modes without touching reqwest.
+//! One generic request helper returns response metadata plus either a
+//! fully-read text body or an SSE stream depending on the peer
+//! `Content-Type`, so callers can implement JSON and SSE response modes
+//! without touching reqwest.
 
 use reqwest::header::HeaderMap;
 
@@ -10,15 +11,15 @@ use crate::client::{EgressClient, HttpResponse, http_status_error, read_capped};
 use crate::policy::EgressError;
 use crate::sse_stream::SseStream;
 
-/// Body of a streaming POST response.
+/// Body of a streaming response.
 pub enum HttpStreamBody {
     /// Server-Sent Events stream (caller reads events incrementally).
-    Sse(SseStream),
+    Sse(Box<SseStream>),
     /// Fully-read (size-capped) JSON/text body.
     Text(String),
 }
 
-/// Streaming POST response with status and headers preserved.
+/// Streaming response with status and headers preserved.
 pub struct HttpStreamResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -40,6 +41,27 @@ impl EgressClient {
         let response = self
             .send_raw(reqwest::Method::POST, url, headers, Some(bytes))
             .await?;
+        self.stream_response(response, url).await
+    }
+
+    /// GET and return either a capped text body or an SSE stream (legacy MCP
+    /// SSE event stream and other long-lived GET streams).
+    pub async fn get_streaming(
+        &self,
+        url: &str,
+        headers: &HeaderMap,
+    ) -> Result<HttpStreamResponse, EgressError> {
+        let response = self
+            .send_raw(reqwest::Method::GET, url, headers, None)
+            .await?;
+        self.stream_response(response, url).await
+    }
+
+    async fn stream_response(
+        &self,
+        response: reqwest::Response,
+        url: &str,
+    ) -> Result<HttpStreamResponse, EgressError> {
         let status = response.status().as_u16();
         let response_headers: Vec<(String, String)> = response
             .headers()
@@ -65,7 +87,10 @@ impl EgressClient {
             Ok(HttpStreamResponse {
                 status,
                 headers: response_headers,
-                body: HttpStreamBody::Sse(SseStream::new(response, self.stream_timeout())),
+                body: HttpStreamBody::Sse(Box::new(SseStream::new(
+                    response,
+                    self.stream_timeout(),
+                ))),
             })
         } else {
             let text = read_capped(response, self.policy().max_response_bytes).await?;

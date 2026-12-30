@@ -14,6 +14,8 @@ pub enum PolicyError {
     BadScheme(String),
     #[error("url has no host: {0}")]
     NoHost(String),
+    #[error("url must not embed credentials: {0}")]
+    CredentialsInUrl(String),
     #[error("private network target {0} is not allowed (set allow_private_network)")]
     PrivateNetwork(String),
     #[error("host {0} could not be resolved")]
@@ -41,6 +43,9 @@ pub fn endpoint_policy(url: &str, allow_private_network: bool) -> Result<(), Pol
     let (host, port) = split_host_port(host_port);
     if host.is_empty() {
         return Err(PolicyError::NoHost(url.to_string()));
+    }
+    if host_port.contains('@') {
+        return Err(PolicyError::CredentialsInUrl(url.to_string()));
     }
     if allow_private_network {
         return Ok(());
