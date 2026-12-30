@@ -1,6 +1,6 @@
 # Tools parity (Read/Write/Edit, search, Bash, contract, missing builtins)
 
-Status: implemented 2026-12-26 for 0021a–f (W0-09..W0-14); 0021g LSP pending (W2-21).
+Status: implemented 2026-12-26 for 0021a–f (W0-09..W0-14); 0021g LSP implemented 2026-12-30 (W2-21).
 0021e–f builtins requirements live in `specs/0021-tools-builtins.md`.
 Old/reference (behavior only): `.tmp/plan/archive/06-tools-parity.md`,
 `packages/Tools/src/` (read/write/edit) and `packages/engine/src/agent/fileReadCache/`.
@@ -221,6 +221,11 @@ Old/reference (behavior only): `.tmp/plan/archive/06-tools-parity.md`,
   `ToolResult`/`ToolContext` changes compile through all builtins and
   serialization.
 
+### 0021g — `crates/lsp` + `Lsp` tool (W2-21)
+
+Requirements R35–R42 and tests moved to `specs/0021g-lsp.md` (continuation file,
+keeps this spec under the 400-line guard).
+
 ## Tests
 
 - `crates/tools/src/{sensitive,file_cache,builtins/read_encoding,builtins/read}.rs`
@@ -240,6 +245,20 @@ Old/reference (behavior only): `.tmp/plan/archive/06-tools-parity.md`,
 - `crates/agent/tests/file_cache_turns.rs`: read in one agent turn authorizes
   an edit in the next turn through the shared `AgentConfig.file_cache`;
   external change between turns rejects with `FILE_CHANGED_SINCE_READ`.
+- `crates/lsp/tests/{config,format,stdio}.rs` + `tests/fake_lsp.py`:
+  defaults/overrides/root detection/typed unavailable (3), diagnostics/hover/
+  locations/symbol formatting and 200-item cap (3), protocol framing/URI unit
+  tests (2), and fake-server stdio lifecycle: initialize/config request/
+  didOpen/didChange/diagnostics/hover/definition/references/document +
+  workspace symbols/pool reuse/shutdown/exit, timeout `$/cancelRequest`,
+  missing command, disabled/invalid config, custom server (4).
+- `crates/tools/tests/lsp.rs`: Lsp schema/registration/aliases, direct and
+  scheduled validation errors, 1-based→0-based conversion and operation
+  dispatch through a fake LspPort, path guard/sensitive/unavailable/error
+  paths, truncated metadata and cancellation (4).
+- `crates/sdk/tests/lsp.rs`: default per-session LSP pool through the Lsp
+  tool, fake-server lifecycle/shutdown, and an end-to-end agent turn model
+  call invoking `Lsp` with prompt-surface tool listing (2).
 - `crates/tools/tests/web_context.rs`: host-tool registration only when ports
   present; WebSearch formatting/queries/errors; FetchURL extracted/verbatim/
   truncation/validation/errors; `crates/tools/src/builtins/fetch_url.rs` unit
@@ -305,7 +324,6 @@ Old/reference (behavior only): `.tmp/plan/archive/06-tools-parity.md`,
 
 ## Out of scope
 
-- LSP tool (0021g, W2-21) — remaining tools-parity card.
 - Provider selection/config for WebSearch and end-of-turn fresh-segment
   compaction with full budgets (0029/CLI and W2-11): W0-14 provides host ports,
   the egress-backed FetchURL port, basic budget report and the durable
@@ -313,9 +331,9 @@ Old/reference (behavior only): `.tmp/plan/archive/06-tools-parity.md`,
 - Permission rule persistence/escalation algebra and denial weakening checks
   (W2-05/W2-06): RequestPermissions delegates to the host PermissionPort and
   reports granted/refused lines; full policy statements land in 0051.
-- Host port implementations/wiring (memory/cron/history/search/lsp/media/
-  notify) land with their domain crates; W0-12 provides the object-safe seams
-  and injection builders.
+- Host port implementations/wiring land with their domain crates
+  (memory/cron/history/search/media/lsp are landed; notify remains); W0-12
+  provides the object-safe seams and injection builders.
 - Durable task registry/notifications/TUI task panel and config-driven
   auto-background/tasks limits (W1-05/W1-06) — W0-11 provides the inline seam.
 - Document extraction (PDF/Office) and media reads (`ReadMediaFile`, W2-09).

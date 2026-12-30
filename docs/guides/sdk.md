@@ -111,6 +111,19 @@ family metadata), `filter_registry_for_media(registry, capability)` and
 when the model accepts neither images nor video; direct or subagent calls
 return typed capability errors.
 
+### LSP
+
+`omnicode_sdk::lsp_runtime` wires the default per-session stdio LSP pool:
+`SessionHandle::lsp_port()` returns the `LspPort` injected into main and
+subagent `ToolContext`s (`AgentConfig.lsp_port`); `HarnessOptions::with_lsp_port`
+overrides it for embedders/tests, and `lsp_port_for(workspace)` builds a port
+for a specific workspace. `Lsp` operations resolve servers and roots from
+project markers plus `.omnicode/lsp.toml` (rust-analyzer,
+typescript-language-server, pyright-langserver defaults), send `didOpen`/
+`didChange` full-text sync, wait for `publishDiagnostics` with bounded
+timeouts, and map failures to typed unavailable/timeout/config errors.
+`omnicode-lsp` (`LspPool`) is usable directly without the SDK.
+
 ### Memory control
 
 `omnicode_sdk::memory_control` exposes `list_memories`, `get_memory`, `confirm_memory`,

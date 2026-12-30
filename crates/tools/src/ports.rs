@@ -128,11 +128,7 @@ pub trait HistoryPort: Send + Sync {
 
 pub use crate::search_port::{SearchHitView, SearchPort, SearchRequestView, SearchResponseView};
 
-pub trait LspPort: Send + Sync {
-    fn diagnostics(&self, _path: &str) -> Result<String, String> {
-        Err("lsp port unavailable".into())
-    }
-}
+pub use crate::lsp_port::{LspOperation, LspPort, LspRequest, LspResult};
 
 pub use crate::media_port::{MediaPort, MediaRegion, MediaRequest, MediaResponse};
 

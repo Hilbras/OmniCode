@@ -98,6 +98,8 @@ pub struct AgentConfig {
     pub search_port: Option<std::sync::Arc<dyn omnicode_tools::SearchPort>>,
     /// Host media-reading port injected into `ReadMediaFile`.
     pub media_port: Option<std::sync::Arc<dyn omnicode_tools::MediaPort>>,
+    /// Host language-server port injected into `Lsp`.
+    pub lsp_port: Option<std::sync::Arc<dyn omnicode_tools::LspPort>>,
     /// Additional workspace roots (`/add-dir` / `[workspace] additional_dirs`)
     /// allowed by path policy.
     pub additional_dirs: Vec<std::path::PathBuf>,
@@ -195,6 +197,7 @@ impl AgentConfig {
             history_port: None,
             search_port: None,
             media_port: None,
+            lsp_port: None,
             additional_dirs: Vec::new(),
             hooks: None,
             subagent_port: None,

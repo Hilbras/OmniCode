@@ -21,6 +21,7 @@ pub mod goal_helpers;
 pub mod goal_tools;
 mod grep_output;
 mod grep_tool;
+pub mod lsp;
 pub mod media;
 mod memory;
 mod memory_copy;
@@ -68,6 +69,7 @@ pub fn register_all(registry: &mut Registry) {
     glob_tool::register(registry);
     grep_tool::register(registry);
     media::register(registry);
+    lsp::register(registry);
     search_sessions::register(registry);
     bash::register(registry);
     todo::register(registry);

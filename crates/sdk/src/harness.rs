@@ -27,6 +27,8 @@ pub struct HarnessOptions {
     pub web_search: Option<Arc<dyn omnicode_tools::WebSearchPort>>,
     /// Host URL-fetch implementation (None => FetchURL is not listed).
     pub fetch_url: Option<Arc<dyn omnicode_tools::FetchUrlPort>>,
+    /// Optional host LSP port override (None => per-session stdio pool).
+    pub lsp_port: Option<Arc<dyn omnicode_tools::LspPort>>,
     /// Print mode (`omnicode prompt` / `-p`): background defaults differ (no timeouts).
     pub print_mode: bool,
 }
@@ -41,6 +43,7 @@ impl std::fmt::Debug for HarnessOptions {
             .field("trusted", &self.trusted)
             .field("web_search", &self.web_search.is_some())
             .field("fetch_url", &self.fetch_url.is_some())
+            .field("lsp_port", &self.lsp_port.is_some())
             .field("print_mode", &self.print_mode)
             .finish()
     }
@@ -57,6 +60,7 @@ impl HarnessOptions {
             trusted: true,
             web_search: None,
             fetch_url: None,
+            lsp_port: None,
             print_mode: false,
         }
     }
@@ -94,6 +98,12 @@ impl HarnessOptions {
     /// Inject a host URL-fetch provider (enables the FetchURL tool).
     pub fn with_fetch_url(mut self, port: Arc<dyn omnicode_tools::FetchUrlPort>) -> Self {
         self.fetch_url = Some(port);
+        self
+    }
+
+    /// Inject a host LSP port (overrides the default per-session stdio pool).
+    pub fn with_lsp_port(mut self, port: Arc<dyn omnicode_tools::LspPort>) -> Self {
+        self.lsp_port = Some(port);
         self
     }
 }

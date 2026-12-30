@@ -21,6 +21,7 @@ pub mod file_cache;
 pub mod goal;
 pub mod hints;
 pub mod limits;
+pub mod lsp_port;
 pub mod media_port;
 pub mod memory_port;
 pub mod path_policy;
@@ -51,11 +52,12 @@ pub use memory_port::{
 pub use path_policy::{PathPolicy, PathVerdict, is_sensitive_file};
 pub use ports::{
     AutomationCreateView, AutomationPort, AutomationView, CronCreateRequest, CronJobView, CronPort,
-    FetchUrlPort, FetchUrlRequest, FetchUrlResponse, HistoryPort, LspPort, MediaPort, MediaRegion,
-    MediaRequest, MediaResponse, NotifyPort, PermissionGrant, PermissionPort,
-    PermissionRuleRequest, SearchHitView, SearchPort, SearchRequestView, SearchResponseView,
-    SubagentInfo, SubagentOutcome, SubagentPort, SubagentRequest, SubagentStopResult, SwarmPort,
-    WebSearchPort, WebSearchRequest, WebSearchResponse, WebSearchResult,
+    FetchUrlPort, FetchUrlRequest, FetchUrlResponse, HistoryPort, LspOperation, LspPort,
+    LspRequest, LspResult, MediaPort, MediaRegion, MediaRequest, MediaResponse, NotifyPort,
+    PermissionGrant, PermissionPort, PermissionRuleRequest, SearchHitView, SearchPort,
+    SearchRequestView, SearchResponseView, SubagentInfo, SubagentOutcome, SubagentPort,
+    SubagentRequest, SubagentStopResult, SwarmPort, WebSearchPort, WebSearchRequest,
+    WebSearchResponse, WebSearchResult,
 };
 pub use registry::{Entry, Registry, is_reserved_tool_name, normalize_tool_name};
 pub use scheduler::{BatchOutcome, Scheduler};

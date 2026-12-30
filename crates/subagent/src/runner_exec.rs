@@ -72,6 +72,7 @@ impl SubagentRunner {
         config.web_search_port = settings.web_search_port.clone();
         config.search_port = settings.search_port.clone();
         config.media_port = settings.media_port.clone();
+        config.lsp_port = settings.lsp_port.clone();
         config.fetch_url_port = settings.fetch_url_port.clone();
         config.todos = settings.todos.clone();
         config.max_steps = settings.max_steps;

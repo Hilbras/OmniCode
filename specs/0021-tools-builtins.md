@@ -122,7 +122,6 @@ Continuation of `specs/0021-tools-parity.md` (W0-13/W0-14).
 
 ## Out of scope (builtins)
 
-- LSP tool (0021g, W2-21).
 - Provider selection/config for WebSearch and end-of-turn fresh-segment
   compaction with full budgets (0029/CLI and W2-11): W0-14 provides host ports,
   the egress-backed FetchURL port, basic budget report and the durable

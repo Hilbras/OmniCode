@@ -16,7 +16,7 @@ only); this page summarizes the public state.
 - **Config** — layered TOML with managed tier and environment overrides.
 - **Agent loop** — retries, loop guards, message-shape invariants, durable tool identity,
   settlement.
-- **Tools** — 43 builtin tools: read/write/edit/patch, glob, grep, bash, todo, goals, plan mode,
+- **Tools** — 44 builtin tools: read/write/edit/patch, glob, grep, lsp, bash, todo, goals, plan mode,
   notebook, worktree, records, context, background tasks, cron, automations, subagents, swarm.
 - **TUI** — trust gate, transcript, markdown, tool cards, editor, footer, approval panel, question
   dialog, slash pages, streaming motion.
@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1323 tests** across the workspace.
+Current test suite: **1341 tests** across the workspace.
 
 ## Wave 1 — runtime (complete)
 
@@ -47,7 +47,7 @@ Current test suite: **1323 tests** across the workspace.
 | Done | Durable inbox and delivery modes (W1-15) |
 | Done | Execution coordinator, write-ahead claims, recovery, session log (W1-16) |
 
-## Wave 2 — platform (in progress)
+## Wave 2 — platform (complete)
 
 - **Compression thresholds & usage anchor** — 2 of 2 tasks done (persistent provider usage anchors, dual-layer agent/hygiene thresholds, small-window trigger math, per-model overrides, provider-overflow cooldown, prune-before-summary, deterministic fallback summaries, `ContextEngine` seam, manual `/compact` modes across TUI/CLI, overflow single-retry and context-length cache).
 - **Auxiliary model routes & credential pool** — 2 of 2 tasks done (`[auxiliary.<task>]` pins/auto routes, observer-only `pre/post_auxiliary_call` events isolated from main-loop hooks, aux title generation, compression routing; multi-key credential pool with per-scope rotation, 429/5xx/auth cooldowns, rate-limit backoff, health probe, typed exhaustion, ordered per-task fallback chains with optional main fallback, and stream watchdog).
@@ -57,7 +57,7 @@ Current test suite: **1323 tests** across the workspace.
 - **MCP remote transports** — 3 of 3 tasks done: Streamable HTTP transport (JSON and SSE responses, `Mcp-Session-Id` persistence, session DELETE on close, headers/bearer env auth, egress policy, timeouts and size caps), legacy SSE transport (GET stream, `endpoint` event/POST, reconnect backoff, `Last-Event-ID`), the OAuth 2.0 PKCE flow (metadata discovery, DCR, loopback callback, 0600 token store keyed by server URL, expiry refresh once, revoke, transport auth wiring, auth status), `list_changed` pool/registry refresh, elicitation fail-closed policy, typed resources/prompts result shapes, TUI `/mcp` real connect/ping/auth/OAuth trigger, CLI `mcp` add/list/remove/test/enable/disable, and the conformance fixture suite with documented known gaps.
 - **Sandbox parity** — 3 of 3 tasks done (0031a Linux: Landlock fs/TCP ruleset, seccomp-bpf deny-list, optional cgroup v2 memory/pids, `no_new_privs`, `bwrap`/`bwrap+landlock`/`landlock`/`seccomp` selection and probes, `deny_read_paths` expansion, helper binary, Bash/Task pre-exec wiring, config fields, probe-gated enforcement tests; 0031b macOS Seatbelt profile/plan/probe with read-only system/workspace/tmp/network/`deny_read_paths`, Windows AppContainer + Job Object pure builder and API probe with typed unsupported off platform, selection/probe integration, and cross-backend conformance suite; 0031c local egress broker with per-run token auth, host allowlist, server-side credential injection, DNS pinning, sanitized proxy child env, `hosts` amendment proxy-path gate, refusal fallback, and Docker egress/ownership hooks).
 - **Desktop stack spike (0032A)** — complete: Rune (`anomalyco/rune`, MIT, pinned rev) selected over GPUI 0.3.0 and egui/eframe 0.38.1 on the same Linux/Xvfb demo (Rune 52 ms cold / 49 ms first frame / 54.6 MB idle / 81.2 MB active RssAnon / 40.2 fps software; egui 246/239 ms, 40.0/41.1 MB, 52.8 fps; GPUI 295/289 ms, 47.4/48.2 MB, 21.3 fps). Hardware GPU 60 fps, Wayland/macOS/Windows builds and live a11y/IME remain W4-01/W4-04 gates. See `specs/0032A-desktop-stack.md`, `specs/0032-desktop.md`, `apps/desktop-spike/` and `scripts/desktop-spike-report.mjs`.
-- LSP support (`crates/lsp` + `Lsp` tool) — pending.
+- **Language-server code intelligence (0021g)** — complete: new leaf `crates/lsp` with a stdio JSON-RPC client (Content-Length framing, `initialize`/`initialized`, server-request auto-responses, full-text `didOpen`/`didChange`, timeout + `$/cancelRequest`, graceful `shutdown`/`exit`) and per-workspace pool (lazy server per server/root, dead-client eviction); defaults for rust-analyzer, typescript-language-server (`--stdio`) and pyright-langserver (`--stdio`) with `.omnicode/lsp.toml` overrides and typed unavailable errors; `Lsp` builtin (`diagnostics`, `hover`, `definition`, `references`, `document_symbols`, `workspace_symbols`) with 1-based→0-based positions, path/sensitive guards, 200-item bounds and 256 KiB output; async `LspPort` host seam wired per session through SDK `AgentConfig`/subagents; fake-server tests in `crates/lsp`, `crates/tools` and `crates/sdk`. See `specs/0021g-lsp.md`.
 
 ## Wave 3 — surfaces (planned)
 

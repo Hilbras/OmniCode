@@ -49,6 +49,7 @@ pub struct SessionHandle {
     pub(crate) hint_cache: Arc<omnicode_tools::hints::HintCache>,
     /// Session-scoped read-before-write/stale-file cache shared with tools.
     pub(crate) file_cache: Arc<omnicode_tools::FileReadCache>,
+    pub(crate) lsp_port: Arc<dyn omnicode_tools::LspPort>,
 }
 
 impl SessionHandle {
@@ -62,6 +63,7 @@ impl SessionHandle {
         Self {
             store,
             meta: Arc::new(Mutex::new(meta)),
+            lsp_port: crate::lsp_runtime::port_for(&options),
             options,
             subscribers: Arc::new(Mutex::new(Vec::new())),
             log_subscribers: Arc::new(Mutex::new(Vec::new())),

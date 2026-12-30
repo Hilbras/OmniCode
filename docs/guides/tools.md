@@ -25,7 +25,7 @@ directory (`<home>/tool-spills`). Read-only tools are cached per turn.
 `side_effect` values: `none`, `session`, `workspace`, `external`, `all`. `disclosure` controls
 deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` activates them).
 
-## Builtin tools (43)
+## Builtin tools (44)
 
 ### Files & search
 
@@ -41,6 +41,12 @@ deferred tools (MCP servers marked `deferred` stay hidden until `SelectTools` ac
 | `SearchSessions` | yes | Search past session transcripts with filters, snippets, pagination, browse-around (`around` message id) and optional auxiliary-model summary |
 | `RestoreFile` | no | Restore files to pre-turn state from session history (requires `[experimental] file_restore`) |
 | `NotebookEdit` | no | Edit notebook cells |
+
+### Code intelligence
+
+| Tool | Read-only | Purpose |
+| --- | --- | --- |
+| `Lsp` | yes | Query a language server: `diagnostics`, `hover`, `definition`, `references`, `document_symbols`, `workspace_symbols` (1-based line/character; servers resolved from project markers and overridden in `.omnicode/lsp.toml`; typed unavailable when no server/command is present). See [LSP tooling](lsp.md) |
 
 ### Shell
 

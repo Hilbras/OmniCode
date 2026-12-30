@@ -11,7 +11,7 @@ Fast, secure, durable — one binary for terminal, SDK, and future desktop and w
   <a href="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Hilbras/OmniCode/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Hilbras/OmniCode?include_prereleases&sort=semver"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1323%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1341%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
   <a href="https://github.com/Hilbras/OmniCode/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Hilbras/OmniCode?style=social"></a>
@@ -24,19 +24,19 @@ event-sourced wire log, the agent loop, tool scheduling, policy, shell parsing, 
 the terminal UI — is native Rust. Durable state is append-only and hash-chained, derived indexes are
 rebuildable, and every security decision is explicit.
 
-> **Status:** active development. Wave 0 and Wave 1 (runtime services, 16/16) are complete; Wave 2 (platform services) is 20/21 done (desktop stack spike decided on Rune; LSP pending):
-> **1323 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
+> **Status:** active development. Wave 0, Wave 1 (runtime services, 16/16) and Wave 2 (platform services, 21/21) are complete:
+> **1341 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
 > snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
 
 ## Why OmniCode
 
 | | |
 |---|---|
-| **Rust-native core** | 24 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, auth, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, media, SDK, TUI. No Node runtime in the hot path. |
+| **Rust-native core** | 25 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, auth, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, media, lsp, SDK, TUI. No Node runtime in the hot path. |
 | **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Write-ahead execution claims, bounded crash recovery, durable inbox, session log follow, content-addressed file-history snapshots with bounded diffs/restore, searchable transcript FTS with live tail and optional LLM summaries, provider usage anchors and fork/undo/export/import are first-class. |
 | **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards, composable policy algebra with case-aware path matching, hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap/Landlock/seccomp-bpf/Seatbelt/AppContainer sandbox (deny-read paths, cgroup limits), per-run token-authenticated egress broker with SSRF/redirect checks, host allowlist + credential injection + DNS pinning. |
 | **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
-| **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), declarative plugins, a durable inbox with steer/queue delivery, auxiliary model routes with key-pool rotation/fallback ladders/stream watchdog, a typed memory system with trust algebra, and per-session/turn/agent usage accounting with `[budgets]` hard limits and optional pricing. |
+| **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), declarative plugins, a durable inbox with steer/queue delivery, auxiliary model routes with key-pool rotation/fallback ladders/stream watchdog, a typed memory system with trust algebra, language-server code intelligence (`Lsp`), and per-session/turn/agent usage accounting with `[budgets]` hard limits and optional pricing. |
 | **Scriptable** | Rust SDK (`Harness` / `SessionHandle`), JSON-RPC 2.0 over stdio, generated JSON Schema + TypeScript contract, and prompt-surface snapshot gates. |
 
 ## Quick start
@@ -90,6 +90,7 @@ crates/hooks        external hook rules, matcher, process runner, decisions
 crates/plugins      declarative plugin manifests, validation, install sources, contributions
 crates/history      content-addressed file snapshots, bounded diffs, restore, retention, git checkpoints
 crates/media        image decode/resize/region crop/budget compression and video frame limits
+crates/lsp          stdio LSP client pool, server defaults/.omnicode/lsp.toml, code-intelligence formatting
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; session, tools, skills, sdk, prompt

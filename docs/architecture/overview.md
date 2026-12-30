@@ -5,7 +5,7 @@ description: Crate map, layering, data flow and durability model.
 
 # Architecture overview
 
-OmniCode is a Cargo workspace with 24 crates and a thin CLI binary. Layering is enforced by
+OmniCode is a Cargo workspace with 25 crates and a thin CLI binary. Layering is enforced by
 `scripts/guard-layering.mjs`.
 
 ## Crate map
@@ -25,7 +25,7 @@ OmniCode is a Cargo workspace with 24 crates and a thin CLI binary. Layering is 
 ```
 
 Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `config`, `cron`,
-`memory`, `skills`, `mcp`, `egress`, `sandbox`, `shell-policy`, `hooks`, `media`) have no dependency cycles.
+`memory`, `skills`, `mcp`, `egress`, `sandbox`, `shell-policy`, `hooks`, `media`, `lsp`) have no dependency cycles.
 
 | Crate | Responsibility |
 | --- | --- |
@@ -50,7 +50,8 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `hooks` | Hook rules, matcher, process runner, decisions |
 | `history` | Content-addressed file snapshots, bounded diffs, restore, retention, store lock/orphan guard, optional git checkpoints |
 | `media` | Image decode/resize/region crop/budget compression, media type sniffing, video limits and first-frame extraction fallback |
-| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, archive/transfer/revert staging, usage accounting/budget stops, fresh-window context control, schema |
+| `lsp` | Language-server stdio JSON-RPC client and per-workspace pool, server defaults + `.omnicode/lsp.toml` overrides, code-intelligence formatting and bounds |
+| `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, LSP pool/port wiring, archive/transfer/revert staging, usage accounting/budget stops, fresh-window context control, schema |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow

@@ -5,14 +5,9 @@ description: Every configuration section and field in config.toml.
 
 # Configuration
 
-OmniCode reads TOML configuration from `~/.omnicode/config.toml` (or `<home>/config.toml`).
-Sections reject unknown fields (`deny_unknown_fields`). Environment variables override config
-values where noted.
+OmniCode reads TOML configuration from `~/.omnicode/config.toml` (or `<home>/config.toml`). Sections reject unknown fields (`deny_unknown_fields`). Environment variables override config values where noted.
 
-Ordinary settings merge across config layers (by layer order, managed winning wholesale). The
-config model supports layered merging — **managed > project > global** — for policy and
-deployment scenarios. The TUI and CLI load the home `config.toml`; managed/org policy tiers are
-applied by hosts using `omnicode_config::merge`.
+Ordinary settings merge across config layers (by layer order, managed winning wholesale). The config model supports layered merging — **managed > project > global** — for policy and deployment scenarios. The TUI and CLI load the home `config.toml`; managed/org policy tiers are applied by hosts using `omnicode_config::merge`.
 
 Policy statements always assemble lowest to highest precedence: **repository/project → user/global
 → organization → managed**, regardless of layer array order. Later matching statements win; user
@@ -164,6 +159,10 @@ values override config; invalid values are ignored). Availability of
 consults `<home>/cache/models-dev-capabilities.json` when present, then the
 built-in model-family metadata. `ReadMediaFile` also honours `OMNICODE_FFMPEG`
 for optional video first-frame extraction.
+
+## Language servers
+
+`Lsp` resolves servers from project markers and optional `.omnicode/lsp.toml` overrides; see [LSP tooling](../guides/lsp.md) for schema, defaults and typed unavailable errors.
 
 ## `[budgets]`
 

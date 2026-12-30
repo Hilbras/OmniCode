@@ -1,4 +1,5 @@
 pub use crate::context::{AllowedHostsResolver, ToolContext};
+pub use crate::lsp_port::{LspOperation, LspPort, LspRequest, LspResult};
 pub use crate::schema::validate_against;
 
 use std::path::Path;

@@ -228,6 +228,7 @@ pub(crate) fn execute_prompt_turn(
     agent_config.web_search_port =
         crate::policy_gate::web_search_port(config, handle.options.web_search.clone());
     agent_config.search_port = Some(crate::search::search_port(handle));
+    agent_config.lsp_port = Some(handle.lsp_port());
     agent_config.fetch_url_port = handle.options.fetch_url.clone();
     crate::runtime_budget::attach_context_budget(
         &mut agent_config,

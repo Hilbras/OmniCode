@@ -1844,6 +1844,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "omnicode-lsp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "omnicode-mcp"
 version = "0.1.0"
 dependencies = [
@@ -1948,6 +1959,7 @@ dependencies = [
  "omnicode-history",
  "omnicode-hooks",
  "omnicode-kernel",
+ "omnicode-lsp",
  "omnicode-mcp",
  "omnicode-media",
  "omnicode-memory",

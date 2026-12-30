@@ -19,7 +19,7 @@ use omnicode_session::SessionStore;
 use omnicode_tools::builtins::todo::TodoItem;
 use omnicode_tools::registry::Registry;
 use omnicode_tools::{
-    FetchUrlPort, FileReadCache, MediaPort, SearchPort, SubagentInfo, SubagentOutcome,
+    FetchUrlPort, FileReadCache, LspPort, MediaPort, SearchPort, SubagentInfo, SubagentOutcome,
     SubagentPort, SubagentRequest, SubagentStopResult, WebSearchPort,
 };
 
@@ -74,6 +74,7 @@ pub struct SubagentSettings {
     pub web_search_port: Option<Arc<dyn WebSearchPort>>,
     pub search_port: Option<Arc<dyn SearchPort>>,
     pub media_port: Option<Arc<dyn MediaPort>>,
+    pub lsp_port: Option<Arc<dyn LspPort>>,
     pub fetch_url_port: Option<Arc<dyn FetchUrlPort>>,
     pub todos: Vec<TodoItem>,
     /// Shared session registry (preloaded from durable events when empty).
@@ -132,6 +133,7 @@ impl SubagentSettings {
             web_search_port: None,
             search_port: None,
             media_port: None,
+            lsp_port: None,
             fetch_url_port: None,
             todos: Vec::new(),
             registry: Arc::new(AgentRegistry::new()),
