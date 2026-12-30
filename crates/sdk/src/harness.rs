@@ -111,6 +111,10 @@ impl Harness {
     }
 
     pub fn with_options(options: HarnessOptions) -> SdkResult<Self> {
+        // Validate `OMNICODE_MODEL_*` at startup (missing API key, bad ints,
+        // unknown provider type fail before any turn runs).
+        omnicode_config::env_model_from_env()
+            .map_err(|error| SdkError::config(error.to_string()))?;
         let store = SessionStore::open(&options.home).map_err(SdkError::from)?;
         Ok(Self {
             store: Arc::new(Mutex::new(store)),

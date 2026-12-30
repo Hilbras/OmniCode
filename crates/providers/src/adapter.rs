@@ -1,6 +1,7 @@
 //! Provider client: auth headers, endpoint config, and wire-protocol dispatch.
 
 use std::fmt;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use omnicode_egress::policy::EgressPolicy;
@@ -25,6 +26,9 @@ pub struct ProviderConfig {
     pub api_key: Option<String>,
     /// Ordered credential pool keys (empty for single anonymous/no-key configs).
     pub api_keys: Vec<String>,
+    /// Extra per-provider HTTP headers (lowest precedence; env
+    /// `OMNICODE_CUSTOM_HEADERS` merges underneath these).
+    pub custom_headers: Vec<(String, String)>,
 }
 
 impl fmt::Debug for ProviderConfig {
@@ -37,6 +41,7 @@ impl fmt::Debug for ProviderConfig {
             .field("header", &self.header)
             .field("api_key", &self.api_key.as_ref().map(|_| "<redacted>"))
             .field("api_keys", &format!("<{} keys>", self.api_keys.len()))
+            .field("custom_headers", &self.custom_headers.len())
             .finish()
     }
 }
@@ -45,7 +50,14 @@ impl ProviderConfig {
     /// Build the request headers for this provider using the active key.
     pub fn request_headers(&self) -> Result<HeaderMap, ProviderError> {
         let mut map = HeaderMap::new();
-        set_header(&mut map, "accept", "application/json")?;
+        crate::custom_headers::apply_custom_headers(
+            &mut map,
+            &crate::custom_headers::env_custom_headers(),
+        );
+        crate::custom_headers::apply_custom_headers(&mut map, &self.custom_headers);
+        if !map.contains_key("accept") {
+            set_header(&mut map, "accept", "application/json")?;
+        }
         match self.auth {
             AuthStyle::Bearer => {
                 if let Some(key) = &self.api_key {
@@ -100,6 +112,10 @@ pub struct Provider {
     pub client: EgressClient,
     pool_scope: String,
     call_scope: String,
+    model_info: Option<crate::model_info::ModelInfo>,
+    /// Observed OpenAI-compatible reasoning field dialect (per endpoint,
+    /// shared across cloned attempts of this provider instance).
+    reasoning_dialect: Arc<Mutex<Option<String>>>,
 }
 
 impl Provider {
@@ -126,7 +142,52 @@ impl Provider {
             client,
             pool_scope,
             call_scope: "default".into(),
+            model_info: None,
+            reasoning_dialect: Arc::new(Mutex::new(None)),
         })
+    }
+
+    /// Attach resolved model metadata (capabilities, limits, reasoning hints).
+    pub fn with_model_info(mut self, info: crate::model_info::ModelInfo) -> Self {
+        self.model_info = Some(info);
+        self
+    }
+
+    /// Resolved model metadata when attached by the host runtime.
+    pub fn model_info(&self) -> Option<&crate::model_info::ModelInfo> {
+        self.model_info.as_ref()
+    }
+
+    /// Explicit reasoning key, if configured on the attached model metadata.
+    pub(crate) fn explicit_reasoning_key(&self) -> Option<String> {
+        self.model_info
+            .as_ref()
+            .and_then(|info| info.reasoning_key.clone())
+            .map(|key| key.trim().to_string())
+            .filter(|key| !key.is_empty())
+    }
+
+    /// Outbound reasoning key: explicit config > observed dialect > default.
+    pub(crate) fn reasoning_key(&self) -> String {
+        if let Some(explicit) = self.explicit_reasoning_key() {
+            return explicit;
+        }
+        self.reasoning_dialect
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
+            .unwrap_or_else(|| "reasoning_content".to_string())
+    }
+
+    /// Remember the inbound dialect observed from the peer (ignored when an
+    /// explicit reasoning key pins it).
+    pub(crate) fn observe_reasoning_key(&self, key: &str) {
+        if self.explicit_reasoning_key().is_some() {
+            return;
+        }
+        if let Ok(mut slot) = self.reasoning_dialect.lock() {
+            *slot = Some(key.to_string());
+        }
     }
 
     /// Name the calling context (aux task or child id) for pool selection.
@@ -188,6 +249,8 @@ impl Provider {
             client: self.client.clone(),
             pool_scope: self.pool_scope.clone(),
             call_scope: self.call_scope.clone(),
+            model_info: self.model_info.clone(),
+            reasoning_dialect: self.reasoning_dialect.clone(),
         };
         let mut observed = |event: StreamEvent| {
             *emitted = true;
@@ -199,6 +262,7 @@ impl Provider {
             }
             Wire::Anthropic => crate::anthropic::stream(&attempt, request, &mut observed).await,
             Wire::GoogleGenAi => crate::google::stream(&attempt, request, &mut observed).await,
+            Wire::VertexAi => crate::vertex::stream(&attempt, request, &mut observed).await,
         };
         result.map_err(|error| match error {
             ProviderError::Egress(EgressError::StreamStalled { timeout_ms }) => {
@@ -233,6 +297,16 @@ pub fn assemble(events: &[StreamEvent]) -> ModelResponse {
         match event {
             StreamEvent::TextDelta { text } => out.text.push_str(text),
             StreamEvent::ThinkingDelta { text } => out.thinking.push_str(text),
+            StreamEvent::ThinkingSignature { signature } => {
+                out.thinking_signature = Some(signature.clone());
+            }
+            StreamEvent::CompactionItem {
+                id,
+                encrypted_content,
+            } => out.compaction_items.push(crate::types::CompactionItemOut {
+                id: id.clone(),
+                encrypted_content: encrypted_content.clone(),
+            }),
             StreamEvent::ToolCallDelta { .. } => {}
             StreamEvent::ToolCall { id, name, args } => out.tool_calls.push(ToolCallOut {
                 id: id.clone(),

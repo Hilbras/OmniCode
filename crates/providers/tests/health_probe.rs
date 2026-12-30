@@ -42,6 +42,7 @@ fn provider_config(id: &str, base_url: &str, key: &str) -> ProviderConfig {
         header: None,
         api_key: Some(key.into()),
         api_keys: vec![key.into()],
+        custom_headers: Vec::new(),
     }
 }
 

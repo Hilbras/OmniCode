@@ -77,6 +77,7 @@ pub fn apply_provider(state: &mut AppState, input: AppliedProvider<'_>) -> Resul
         wire: Some(wire_to_config(wire).to_string()),
         allow_private_network: allow_private,
         source_url,
+        custom_headers: Default::default(),
     };
     if entry.api_key_env.is_none() {
         entry.api_key_env = preset.map(|p| p.api_key_env.to_string());
@@ -93,6 +94,7 @@ pub fn wire_to_config(wire: Wire) -> &'static str {
         Wire::OpenAiResponses => "openai-responses",
         Wire::Anthropic => "anthropic",
         Wire::GoogleGenAi => "google-genai",
+        Wire::VertexAi => "vertex-ai",
     }
 }
 

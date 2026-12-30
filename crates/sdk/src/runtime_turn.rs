@@ -49,6 +49,10 @@ pub(crate) fn execute_prompt_turn(
         prompt_event,
         hidden_prompt,
     } = input;
+    // `OMNICODE_MODEL_*` env provider: synthesized in memory for this turn
+    // unless an explicit `-m`/session model override was supplied.
+    let env_config = crate::runtime_config::env_overlay_config(config, model_override.is_some())?;
+    let config = env_config.as_ref().unwrap_or(config);
     let task_manager = crate::task_runtime::session_task_manager(handle, config);
     let (hook_runner, mut hook_events, hook_blocked) =
         crate::hooks_runtime_turn::prepare_turn(handle, config, cwd, text);
@@ -91,6 +95,7 @@ pub(crate) fn execute_prompt_turn(
     };
     let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
         .map_err(|e| SdkError::config(e.to_string()))?
+        .with_model_info(runtime.model_info.clone())
         .scoped("main");
     let swarm_settings =
         match crate::swarm_runtime::resolve_settings(config, handle.options.print_mode) {
@@ -106,7 +111,9 @@ pub(crate) fn execute_prompt_turn(
         crate::subagent_runtime::filter_registry_for_profile(&mut registry, profile);
     }
     // Auto-compaction before a turn when the context nears the window.
-    let window = crate::compaction_runtime::window_tokens(config, handle.home(), &model_alias);
+    let window = runtime.model_info.context_window.unwrap_or_else(|| {
+        crate::compaction_runtime::window_tokens(config, handle.home(), &model_alias)
+    });
     let auto_compaction_events = crate::compaction_runtime::maybe_auto_compact_for(
         handle,
         config,
@@ -174,6 +181,10 @@ pub(crate) fn execute_prompt_turn(
     crate::runtime_helpers::apply_loop_control(&mut agent_config, config);
     agent_config.provider = runtime.provider.id.clone();
     agent_config.effort = Some(runtime.effort.clone()).filter(|s| !s.is_empty());
+    agent_config.max_tokens = runtime
+        .model_info
+        .max_output
+        .map(|tokens| tokens.min(u64::from(u32::MAX)) as u32);
     agent_config.permission_mode = runtime.permission_mode.clone();
     agent_config.plan_mode = plan_mode;
     agent_config.plan_file = plan_file.clone();

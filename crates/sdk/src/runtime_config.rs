@@ -7,7 +7,7 @@ use omnicode_config::{Config, ProviderEntry};
 use omnicode_egress::{CredentialStore, EgressPolicy, Url, resolve_api_keys};
 use omnicode_providers::urls::is_local_host;
 use omnicode_providers::{
-    AuthStyle, AuxRouteKind, AuxTask, ProviderConfig, Wire, infer_wire, preset,
+    AuthStyle, AuxRouteKind, AuxTask, ModelInfo, ProviderConfig, Wire, infer_wire, preset,
 };
 
 use crate::errors::{SdkError, SdkResult};
@@ -20,6 +20,8 @@ pub struct ResolvedRuntime {
     pub model: String,
     pub effort: String,
     pub permission_mode: String,
+    /// Resolved model metadata (override > catalog > preset).
+    pub model_info: ModelInfo,
 }
 
 /// Resolved auxiliary task route plus its provider runtime.
@@ -74,6 +76,7 @@ fn parse_wire(value: &str) -> Option<Wire> {
         "openai-responses" | "openai_responses" | "responses" => Some(Wire::OpenAiResponses),
         "anthropic" => Some(Wire::Anthropic),
         "google-genai" | "google_genai" | "google" | "gemini" => Some(Wire::GoogleGenAi),
+        "vertex" | "vertexai" | "vertex-ai" | "vertex_ai" | "aiplatform" => Some(Wire::VertexAi),
         _ => None,
     }
 }
@@ -83,6 +86,23 @@ fn is_local_url(url: &str) -> bool {
         .ok()
         .and_then(|parsed| parsed.host_str().map(is_local_host))
         .unwrap_or(false)
+}
+
+fn env_nonempty(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn preset_base_url_env(provider_id: &str) -> Option<String> {
+    match provider_id.trim().to_ascii_lowercase().as_str() {
+        "vertex" | "vertexai" | "vertex-ai" | "google-vertex" => {
+            env_nonempty("GOOGLE_VERTEX_BASE_URL")
+        }
+        "gemini" | "google" | "google-gemini" => env_nonempty("GOOGLE_GEMINI_BASE_URL"),
+        _ => None,
+    }
 }
 
 /// Resolve the provider configuration for a model alias from `config.toml`.
@@ -126,12 +146,16 @@ pub(crate) fn resolve_provider_runtime(
         .filter(|url| !url.is_empty())
         .map(str::to_string)
         .or_else(|| entry.map(|e| e.base_url.clone()).filter(|u| !u.is_empty()))
+        .or_else(|| preset_base_url_env(provider_id))
         .or_else(|| preset.map(|p| p.base_url.to_string()))
         .ok_or_else(|| {
             SdkError::config(format!(
                 "no provider '{provider_id}' configured; run /provider to add it"
             ))
         })?;
+    let base_url = omnicode_providers::parse_base_url(&base_url)
+        .ok()
+        .map_err(|reason| SdkError::config(format!("base URL {reason}")))?;
     let wire = entry
         .and_then(|e| e.wire.as_deref())
         .and_then(parse_wire)
@@ -142,7 +166,7 @@ pub(crate) fn resolve_provider_runtime(
         .or_else(|| preset.map(|p| p.auth))
         .unwrap_or(AuthStyle::None);
     let mut header = entry.and_then(|e| e.header.clone());
-    if header.is_none() && wire == Wire::GoogleGenAi {
+    if header.is_none() && matches!(wire, Wire::GoogleGenAi | Wire::VertexAi) {
         header = Some("x-goog-api-key".to_string());
     }
     let mut env_names: Vec<String> = Vec::new();
@@ -191,13 +215,27 @@ pub(crate) fn resolve_provider_runtime(
                 .unwrap_or_else(|| "the provider API key".into())
         )));
     }
+    let model_info = crate::model_metadata::resolve_for(config, home, provider_id, model);
+    let resolved_effort = model_info
+        .thinking_effort
+        .clone()
+        .unwrap_or_else(|| effort.to_string());
     let allow_private = entry.map(|e| e.allow_private_network).unwrap_or(false)
-        || base_url_override.is_some_and(is_local_url);
+        || base_url_override.is_some_and(is_local_url)
+        || is_local_url(&base_url);
     let policy = if allow_private {
         EgressPolicy::local()
     } else {
         EgressPolicy::strict()
     };
+    let custom_headers = entry
+        .map(|e| {
+            e.custom_headers
+                .iter()
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(ResolvedRuntime {
         provider: ProviderConfig {
             id: provider_id.to_string(),
@@ -207,12 +245,28 @@ pub(crate) fn resolve_provider_runtime(
             header,
             api_key,
             api_keys,
+            custom_headers,
         },
         policy,
         model: model.to_string(),
-        effort: effort.to_string(),
+        effort: resolved_effort,
         permission_mode: permission_mode.to_string(),
+        model_info,
     })
+}
+
+/// Build the in-memory env-model config overlay for a turn unless an
+/// explicit model override is active (`-m` wins over `OMNICODE_MODEL_*`).
+pub(crate) fn env_overlay_config(
+    config: &Config,
+    explicit_model_override: bool,
+) -> SdkResult<Option<Config>> {
+    if explicit_model_override {
+        return Ok(None);
+    }
+    omnicode_config::apply_env_model(config)
+        .map(Some)
+        .map_err(|error| SdkError::config(error.to_string()))
 }
 
 /// Model alias for the runtime (`provider/model`).
@@ -223,7 +277,10 @@ pub fn runtime_alias(runtime: &ResolvedRuntime) -> String {
 /// Whether the home has enough configuration to run the agent loop.
 /// Unconfigured homes keep the M0 record-only prompt behavior.
 pub fn runtime_configured(config: &Config, home: &Path) -> bool {
-    if !config.providers.is_empty() || !config.model.model.trim().is_empty() {
+    if !config.providers.is_empty()
+        || !config.model.model.trim().is_empty()
+        || omnicode_config::env_model_configured()
+    {
         return true;
     }
     let creds = CredentialStore::new(home);

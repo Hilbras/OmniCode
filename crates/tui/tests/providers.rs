@@ -190,6 +190,7 @@ fn provider_enter_selects_platform_into_scoped_model_picker() {
             wire: Some("anthropic".into()),
             allow_private_network: false,
             source_url: None,
+            custom_headers: Default::default(),
         },
     );
     app.state.config.providers.insert(
@@ -204,6 +205,7 @@ fn provider_enter_selects_platform_into_scoped_model_picker() {
             wire: Some("openai-chat".into()),
             allow_private_network: false,
             source_url: None,
+            custom_headers: Default::default(),
         },
     );
     app.state.save_config();
@@ -248,6 +250,7 @@ fn provider_registry_import_groups_rows() {
                 wire: Some("openai-chat".into()),
                 allow_private_network: false,
                 source_url: Some("https://registry.acme.test/api.json".into()),
+                custom_headers: Default::default(),
             },
         );
     }
@@ -298,6 +301,7 @@ fn builtin_add_falls_back_to_preset_models_when_discovery_fails() {
             wire: Some("openai-chat".into()),
             allow_private_network: true,
             source_url: None,
+            custom_headers: Default::default(),
         },
     );
     app.state.save_config();

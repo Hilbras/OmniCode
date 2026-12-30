@@ -76,7 +76,7 @@ interface SdkEvent {
 | `inbox_delivered` | `{item_id, kind, text?, visible_kind?, visible_seq?, control?, resume, via?}` |
 | `execution_claimed` | `{claim_id, attempt?, recovery_of?}` |
 | `execution_released` | `{claim_id, outcome (success/failure/interrupted/recovered/recovery_exhausted), attempts?}` |
-| `assistant_message` | `{id, text, thinking, usage, stop, partial, tool_calls[]}` |
+| `assistant_message` | `{id, text, thinking, thinking_signature?, compaction_items?, usage, stop, partial, tool_calls[]}` |
 | `tool_call` | `{assistant_message_id, calls: [{id, name, args}]}` |
 | `tool_result` | `{assistant_message_id, call_id, name, output, is_error, truncated, cached, output_path?, metadata?, structured_output?}` |
 | `approval_requested` | `{approval_id, tool_call_id, tool_name, action, args}` |

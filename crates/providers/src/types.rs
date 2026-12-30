@@ -25,6 +25,11 @@ pub enum Block {
     },
     Thinking {
         text: String,
+        /// Provider signature / encrypted content for verbatim replay
+        /// (Anthropic `signature`, Responses `encrypted_content`, Gemini
+        /// `thoughtSignature`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signature: Option<String>,
     },
     ToolCall {
         id: String,
@@ -36,6 +41,12 @@ pub enum Block {
         name: String,
         content: String,
         is_error: bool,
+    },
+    /// Opaque provider-native compaction item (OpenAI Responses/Codex seam),
+    /// replayed verbatim on later turns.
+    Compaction {
+        id: String,
+        encrypted_content: String,
     },
 }
 
@@ -110,7 +121,7 @@ impl Message {
         self.blocks
             .iter()
             .filter_map(|b| match b {
-                Block::Text { text } | Block::Thinking { text } => Some(text.as_str()),
+                Block::Text { text } | Block::Thinking { text, .. } => Some(text.as_str()),
                 _ => None,
             })
             .collect::<Vec<_>>()
@@ -162,6 +173,8 @@ pub enum Wire {
     Anthropic,
     /// Google GenAI (`:streamGenerateContent`).
     GoogleGenAi,
+    /// Google Vertex AI Gemini publisher route.
+    VertexAi,
 }
 
 /// Auth style for a provider endpoint.
@@ -230,6 +243,15 @@ pub enum StreamEvent {
     ThinkingDelta {
         text: String,
     },
+    /// Opaque signature accompanying the preceding thinking text.
+    ThinkingSignature {
+        signature: String,
+    },
+    /// Provider-native compaction item (Responses/Codex seam).
+    CompactionItem {
+        id: String,
+        encrypted_content: String,
+    },
     /// Incremental tool-call argument fragment (live streaming UI only; a
     /// complete `ToolCall` is still emitted when the provider closes it).
     ToolCallDelta {
@@ -276,9 +298,20 @@ pub struct ModelResponse {
     pub text: String,
     #[serde(default)]
     pub thinking: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking_signature: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub compaction_items: Vec<CompactionItemOut>,
     pub tool_calls: Vec<ToolCallOut>,
     pub usage: Usage,
     pub stop: StopReason,
+}
+
+/// One opaque provider-native compaction item captured from a response.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompactionItemOut {
+    pub id: String,
+    pub encrypted_content: String,
 }
 
 /// One finalized tool call.

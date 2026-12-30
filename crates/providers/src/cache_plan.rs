@@ -180,9 +180,9 @@ pub fn split_system_prefix(system: &str) -> Option<(&str, &str)> {
 fn is_eligible(message: &Message, mark_tool_results: bool) -> bool {
     match message.role {
         Role::Assistant => message.blocks.iter().any(|b| match b {
-            Block::Text { text } | Block::Thinking { text } => !text.is_empty(),
+            Block::Text { text } | Block::Thinking { text, .. } => !text.is_empty(),
             Block::ToolCall { .. } => true,
-            Block::ToolResult { .. } => false,
+            Block::ToolResult { .. } | Block::Compaction { .. } => false,
         }),
         Role::User | Role::Tool | Role::System => message.blocks.iter().any(|b| match b {
             Block::Text { text } => !text.is_empty(),

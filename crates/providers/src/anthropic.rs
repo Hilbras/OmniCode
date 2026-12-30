@@ -8,7 +8,9 @@ use crate::cache_plan::{self, CachePlanOptions, CacheTtl};
 use crate::error::ProviderError;
 use crate::types::{ModelRequest, StopReason, StreamEvent, Usage};
 
-pub use crate::anthropic_body::{messages_body, messages_body_with_plan};
+pub use crate::anthropic_body::{
+    AnthropicBodyOptions, messages_body, messages_body_with_options, messages_body_with_plan,
+};
 
 const API_VERSION: &str = "2023-06-01";
 
@@ -43,7 +45,13 @@ where
             HeaderValue::from_static("extended-cache-ttl-2025-04-11"),
         );
     }
-    let body = messages_body_with_plan(request, &plan);
+    let options = AnthropicBodyOptions {
+        adaptive_thinking: provider
+            .model_info()
+            .and_then(|info| info.adaptive_thinking)
+            .unwrap_or(false),
+    };
+    let body = messages_body_with_options(request, &plan, options);
     let mut stream = provider.client.post_sse(&url, &headers, &body).await?;
     let mut usage = Usage::default();
     let mut stop = StopReason::EndTurn;
@@ -107,6 +115,15 @@ where
                                     text: text.to_string(),
                                 });
                             }
+                            if let Some(sig) = block
+                                .get("signature")
+                                .and_then(|v| v.as_str())
+                                .filter(|sig| !sig.is_empty())
+                            {
+                                on_event(StreamEvent::ThinkingSignature {
+                                    signature: sig.to_string(),
+                                });
+                            }
                         }
                         _ => {}
                     }
@@ -133,6 +150,15 @@ where
                                 saw_output = true;
                                 on_event(StreamEvent::ThinkingDelta {
                                     text: text.to_string(),
+                                });
+                            }
+                        }
+                        "signature_delta" => {
+                            if let Some(sig) = delta.get("signature").and_then(|v| v.as_str())
+                                && !sig.is_empty()
+                            {
+                                on_event(StreamEvent::ThinkingSignature {
+                                    signature: sig.to_string(),
                                 });
                             }
                         }

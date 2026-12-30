@@ -72,11 +72,12 @@ fn role_name(role: Role) -> &'static str {
 
 fn estimate_tokens_for_block(block: &Block) -> u64 {
     match block {
-        Block::Text { text } | Block::Thinking { text } => estimate_tokens(text),
+        Block::Text { text } | Block::Thinking { text, .. } => estimate_tokens(text),
         Block::ToolCall { name, args, .. } => {
             estimate_tokens(name) + estimate_tokens(&args.to_string())
         }
         Block::ToolResult { content, .. } => estimate_tokens(content),
+        Block::Compaction { .. } => 0,
     }
 }
 

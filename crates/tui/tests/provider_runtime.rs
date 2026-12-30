@@ -84,6 +84,7 @@ fn state_with_local_provider(dir: &std::path::Path, base_url: &str, id: &str) ->
             wire: Some("openai-chat".into()),
             allow_private_network: true,
             source_url: None,
+            custom_headers: Default::default(),
         },
     );
     state.save_config();

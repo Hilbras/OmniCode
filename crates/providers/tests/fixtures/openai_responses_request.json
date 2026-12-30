@@ -1,0 +1,15 @@
+{
+  "model": "test-model",
+  "input": [
+    {"role": "user", "content": "hello"},
+    {"type": "reasoning", "summary": [{"type": "summary_text", "text": "plan"}], "encrypted_content": "sig-1"},
+    {"role": "assistant", "content": "hi"},
+    {"type": "function_call", "call_id": "call_1", "name": "Read", "arguments": "{\"path\":\"a.txt\"}"},
+    {"type": "function_call_output", "call_id": "call_1", "output": "contents"}
+  ],
+  "stream": true,
+  "instructions": "sys",
+  "tools": [
+    {"type": "function", "name": "Read", "description": "Read a file", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}}
+  ]
+}

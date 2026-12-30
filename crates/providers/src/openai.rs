@@ -30,7 +30,8 @@ where
         "content-type",
         omnicode_egress::HeaderValue::from_static("application/json"),
     );
-    let body = chat_body(request);
+    let key = provider.reasoning_key();
+    let body = chat_body_with_reasoning(request, Some(&key));
     stream_chat_sse(provider, &url, &headers, &body, on_event).await
 }
 
@@ -45,6 +46,16 @@ fn chat_url(base_url: &str) -> String {
 
 /// Build an OpenAI Chat Completions request body from canonical messages.
 pub fn chat_body(request: &ModelRequest) -> Value {
+    chat_body_with_reasoning(request, None)
+}
+
+/// Build a Chat Completions body, serializing thinking under `outbound_key`
+/// (defaults to `reasoning_content`).
+pub fn chat_body_with_reasoning(request: &ModelRequest, outbound_key: Option<&str>) -> Value {
+    let reasoning_key = outbound_key
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .unwrap_or(crate::reasoning::DEFAULT_REASONING_KEY);
     let mut messages = Vec::new();
     if let Some(system) = &request.system {
         messages.push(json!({"role": "system", "content": system}));
@@ -98,7 +109,19 @@ pub fn chat_body(request: &ModelRequest) -> Value {
                         _ => None,
                     })
                     .collect();
+                let thinking = message
+                    .blocks
+                    .iter()
+                    .filter_map(|b| match b {
+                        Block::Thinking { text, .. } => Some(text.as_str()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("");
                 let mut msg = json!({"role": "assistant", "content": text});
+                if !thinking.is_empty() {
+                    msg[reasoning_key] = json!(thinking);
+                }
                 if !tool_calls.is_empty() {
                     msg["tool_calls"] = Value::Array(tool_calls);
                 }
@@ -137,6 +160,15 @@ pub fn chat_body(request: &ModelRequest) -> Value {
     }
     if let Some(effort) = wire_effort(request.effort.as_deref()) {
         body["reasoning_effort"] = json!(effort);
+    } else if !request
+        .effort
+        .as_deref()
+        .is_some_and(|effort| effort.trim().eq_ignore_ascii_case("off"))
+        && crate::reasoning::history_has_thinking(&request.messages)
+    {
+        // Gateways require reasoning_effort when replayed history carries
+        // reasoning content; keep the model (and its history) consistent.
+        body["reasoning_effort"] = json!("medium");
     }
     if !request.tools.is_empty() {
         let ordered = canonical_tool_specs(&request.tools);
@@ -182,6 +214,7 @@ where
     let mut saw_done = false;
     let mut saw_terminal = false;
     let mut saw_output = false;
+    let explicit_reasoning = provider.explicit_reasoning_key();
 
     while let Some(event) = stream.next_event().await? {
         let data = event.data.trim();
@@ -219,16 +252,12 @@ where
                         text: text.to_string(),
                     });
                 }
-                if let Some(thinking) = delta
-                    .get("reasoning_content")
-                    .or_else(|| delta.get("reasoning"))
-                    .and_then(|v| v.as_str())
-                    && !thinking.is_empty()
+                if let Some((key, thinking)) =
+                    crate::reasoning::extract_reasoning(delta, explicit_reasoning.as_deref())
                 {
+                    provider.observe_reasoning_key(&key);
                     saw_output = true;
-                    on_event(StreamEvent::ThinkingDelta {
-                        text: thinking.to_string(),
-                    });
+                    on_event(StreamEvent::ThinkingDelta { text: thinking });
                 }
                 if let Some(tool_calls) = delta.get("tool_calls").and_then(|v| v.as_array()) {
                     if !tool_calls.is_empty() {

@@ -45,7 +45,24 @@ pub fn responses_body(request: &ModelRequest) -> Value {
                     "call_id": call_id,
                     "output": content,
                 })),
-                _ => {}
+                Block::Thinking { text, signature } => {
+                    let mut item = json!({
+                        "type": "reasoning",
+                        "summary": [{"type": "summary_text", "text": text}],
+                    });
+                    if let Some(signature) = signature {
+                        item["encrypted_content"] = json!(signature);
+                    }
+                    input.push(item);
+                }
+                Block::Compaction {
+                    id,
+                    encrypted_content,
+                } => input.push(json!({
+                    "type": "compaction",
+                    "id": id,
+                    "encrypted_content": encrypted_content,
+                })),
             }
         }
     }
@@ -105,6 +122,7 @@ where
     let mut call_names: std::collections::BTreeMap<String, String> = Default::default();
     let mut saw_terminal = false;
     let mut saw_output = false;
+    let mut saw_thinking = false;
 
     while let Some(event) = stream.next_event().await? {
         let data = event.data.trim();
@@ -133,6 +151,7 @@ where
                     && !delta.is_empty()
                 {
                     saw_output = true;
+                    saw_thinking = true;
                     on_event(StreamEvent::ThinkingDelta {
                         text: delta.to_string(),
                     });
@@ -182,6 +201,55 @@ where
                 }
             }
             "response.output_item.done" => {
+                if let Some(item) = value.get("item")
+                    && item.get("type").and_then(|v| v.as_str()) == Some("reasoning")
+                {
+                    if !saw_thinking
+                        && let Some(summary) = item.get("summary").and_then(|v| v.as_array())
+                    {
+                        for part in summary {
+                            if let Some(text) = part.get("text").and_then(|v| v.as_str())
+                                && !text.is_empty()
+                            {
+                                saw_output = true;
+                                saw_thinking = true;
+                                on_event(StreamEvent::ThinkingDelta {
+                                    text: text.to_string(),
+                                });
+                            }
+                        }
+                    }
+                    if let Some(encrypted) = item
+                        .get("encrypted_content")
+                        .and_then(|v| v.as_str())
+                        .filter(|value| !value.is_empty())
+                    {
+                        on_event(StreamEvent::ThinkingSignature {
+                            signature: encrypted.to_string(),
+                        });
+                    }
+                }
+                if let Some(item) = value.get("item")
+                    && item.get("type").and_then(|v| v.as_str()) == Some("compaction")
+                {
+                    let id = item
+                        .get("id")
+                        .or_else(|| item.get("call_id"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("compaction")
+                        .to_string();
+                    if let Some(encrypted) = item
+                        .get("encrypted_content")
+                        .and_then(|v| v.as_str())
+                        .filter(|value| !value.is_empty())
+                    {
+                        saw_output = true;
+                        on_event(StreamEvent::CompactionItem {
+                            id,
+                            encrypted_content: encrypted.to_string(),
+                        });
+                    }
+                }
                 if let Some(item) = value.get("item")
                     && item.get("type").and_then(|v| v.as_str()) == Some("function_call")
                 {

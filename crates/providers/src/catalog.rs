@@ -99,6 +99,9 @@ fn resolve_catalog_wire(provider_id: &str, obj: &serde_json::Map<String, Value>)
     if npm.contains("anthropic") {
         return (Wire::Anthropic, false);
     }
+    if npm.contains("google") && npm.contains("vertex") {
+        return (Wire::VertexAi, false);
+    }
     if npm.contains("google") && npm.contains("genai") {
         return (Wire::GoogleGenAi, false);
     }
@@ -122,6 +125,7 @@ pub fn parse_wire_name(name: &str) -> Option<Wire> {
         "openai_responses" | "openai-responses" | "responses" => Some(Wire::OpenAiResponses),
         "anthropic" => Some(Wire::Anthropic),
         "google-genai" | "google_genai" | "google" | "gemini" => Some(Wire::GoogleGenAi),
+        "vertex" | "vertexai" | "vertex-ai" | "vertex_ai" | "aiplatform" => Some(Wire::VertexAi),
         _ => None,
     }
 }

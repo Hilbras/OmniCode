@@ -193,6 +193,22 @@ pub const PRESETS: &[ProviderPreset] = &[
         protocol_overrides: &[],
     },
     ProviderPreset {
+        id: "vertex",
+        label: "Google Vertex AI",
+        description: "Gemini on Google Cloud Vertex AI",
+        base_url: "https://us-central1-aiplatform.googleapis.com",
+        wire: Wire::VertexAi,
+        auth: AuthStyle::CustomHeader,
+        auth_header: Some("x-goog-api-key"),
+        api_key_env: "VERTEXAI_API_KEY",
+        console_url: "https://console.cloud.google.com/vertex-ai",
+        key_hint: None,
+        models: &["gemini-2.5-pro", "gemini-2.5-flash"],
+        excluded_models: &[],
+        catalog_provider: Some("google-vertex"),
+        protocol_overrides: &[],
+    },
+    ProviderPreset {
         id: "grok",
         label: "xAI Grok",
         description: "Grok models",
@@ -311,6 +327,7 @@ pub fn preset(id: &str) -> Option<&'static ProviderPreset> {
     let needle = id.trim().to_ascii_lowercase();
     let canonical = match needle.as_str() {
         "google-gemini" | "google" => "gemini",
+        "vertexai" | "vertex-ai" | "google-vertex" => "vertex",
         "xai-grok" | "xai" => "grok",
         _ => needle.as_str(),
     };
@@ -355,10 +372,14 @@ pub fn infer_wire(provider_id: &str, base_url: &str, model: &str) -> Wire {
         return p.wire;
     }
     let base = base_url.to_ascii_lowercase();
+    let pid = provider_id.to_ascii_lowercase();
     if base.contains("anthropic.com") {
         return Wire::Anthropic;
     }
-    if base.contains("generativelanguage") || base.contains("aiplatform") {
+    if base.contains("aiplatform") || pid.contains("vertex") {
+        return Wire::VertexAi;
+    }
+    if base.contains("generativelanguage") {
         return Wire::GoogleGenAi;
     }
     if provider_id.starts_with("claude") || model.starts_with("claude") {

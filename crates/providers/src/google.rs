@@ -19,13 +19,27 @@ where
     F: FnMut(StreamEvent),
 {
     let url = stream_url(&provider.config.base_url, &request.model);
+    stream_with_url(provider, request, &url, on_event).await
+}
+
+/// Stream one request through Google GenAI/Vertex at an explicit URL (body
+/// and SSE parsing shared by both wires).
+pub(crate) async fn stream_with_url<F>(
+    provider: &Provider,
+    request: &ModelRequest,
+    url: &str,
+    on_event: &mut F,
+) -> Result<Usage, ProviderError>
+where
+    F: FnMut(StreamEvent),
+{
     let mut headers = provider.config.request_headers()?;
     headers.insert(
         "content-type",
         omnicode_egress::HeaderValue::from_static("application/json"),
     );
     let body = generate_body(request);
-    let mut stream = provider.client.post_sse(&url, &headers, &body).await?;
+    let mut stream = provider.client.post_sse(url, &headers, &body).await?;
     let mut usage = Usage::default();
     let mut stop = StopReason::EndTurn;
     let mut saw_tool = false;
@@ -76,6 +90,17 @@ where
                                     text: text.to_string(),
                                 });
                             }
+                        }
+                        if is_thought
+                            && let Some(sig) = part
+                                .get("thoughtSignature")
+                                .or_else(|| part.get("thought_signature"))
+                                .and_then(|v| v.as_str())
+                                .filter(|sig| !sig.is_empty())
+                        {
+                            on_event(StreamEvent::ThinkingSignature {
+                                signature: sig.to_string(),
+                            });
                         }
                     }
                     if let Some(call) = part.get("functionCall") {
@@ -157,7 +182,14 @@ pub fn generate_body(request: &ModelRequest) -> Value {
         for block in &message.blocks {
             match block {
                 Block::Text { text } => parts.push(json!({"text": text})),
-                Block::Thinking { text } => parts.push(json!({"text": text, "thought": true})),
+                Block::Thinking { text, signature } => {
+                    let mut part = json!({"text": text, "thought": true});
+                    if let Some(sig) = signature {
+                        part["thoughtSignature"] = json!(sig);
+                    }
+                    parts.push(part);
+                }
+                Block::Compaction { .. } => {}
                 Block::ToolCall { name, args, .. } => {
                     parts.push(json!({"functionCall": {"name": name, "args": args}}))
                 }

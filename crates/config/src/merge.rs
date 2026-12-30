@@ -57,6 +57,12 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.loop_control = cfg.loop_control.clone();
                 out.identity = cfg.identity.clone();
                 out.providers = cfg.providers.clone();
+                for (alias, entry) in &cfg.models {
+                    out.models
+                        .entry(alias.clone())
+                        .or_default()
+                        .merge_from(entry);
+                }
                 if !cfg.agents.extra_agent_dirs.is_empty() {
                     out.agents.extra_agent_dirs = cfg.agents.extra_agent_dirs.clone();
                 }
@@ -136,6 +142,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.loop_control = cfg.loop_control.clone();
                 out.identity = cfg.identity.clone();
                 out.providers = cfg.providers.clone();
+                out.models = cfg.models.clone();
                 out.agents = cfg.agents.clone();
                 out.background = cfg.background.clone();
                 out.cron = cfg.cron.clone();

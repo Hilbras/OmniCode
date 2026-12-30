@@ -89,8 +89,24 @@ impl SubagentRunner {
         config
             .extra_facts
             .insert("subagent_role".into(), json!(role.as_str()));
-        let media_capability =
-            omnicode_providers::model_capability(&binding.provider, &binding.model);
+        let model_info = settings.model.model_info(&binding.provider, &binding.model);
+        let media_capability = model_info
+            .as_ref()
+            .map(|info| info.capabilities)
+            .unwrap_or_else(|| {
+                omnicode_providers::model_capability(&binding.provider, &binding.model)
+            });
+        if config.max_tokens.is_none() {
+            config.max_tokens = model_info
+                .as_ref()
+                .and_then(|info| info.max_output)
+                .map(|tokens| tokens.min(u64::from(u32::MAX)) as u32);
+        }
+        if config.effort.is_none() {
+            config.effort = model_info
+                .as_ref()
+                .and_then(|info| info.thinking_effort.clone());
+        }
         config
             .extra_facts
             .insert("model_image_in".into(), json!(media_capability.image_in));

@@ -46,7 +46,7 @@ pub fn message_to_text(message: &Message, max_chars: usize) -> String {
             for block in &message.blocks {
                 match block {
                     Block::Text { text } => lines.push(format!("[Assistant]: {text}")),
-                    Block::Thinking { text } if !text.is_empty() => {
+                    Block::Thinking { text, .. } if !text.is_empty() => {
                         lines.push(format!("[Assistant reasoning]: {text}"));
                     }
                     Block::ToolCall { name, args, .. } => {

@@ -182,7 +182,8 @@ fn target_from_resolved(resolved: ResolvedAuxRuntime) -> SdkResult<SummaryTarget
         resolved.runtime.provider.clone(),
         resolved.runtime.policy.clone(),
     )
-    .map_err(|err| SdkError::config(err.to_string()))?;
+    .map_err(|err| SdkError::config(err.to_string()))?
+    .with_model_info(resolved.runtime.model_info.clone());
     Ok(SummaryTarget {
         alias: runtime_alias(&resolved.runtime),
         runtime: resolved.runtime,
@@ -216,7 +217,8 @@ fn build_target(
 ) -> SdkResult<SummaryTarget> {
     let runtime = resolve_runtime(config, home, alias)?;
     let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
-        .map_err(|err| SdkError::config(err.to_string()))?;
+        .map_err(|err| SdkError::config(err.to_string()))?
+        .with_model_info(runtime.model_info.clone());
     let alias = if alias.trim().is_empty() {
         runtime_alias(&runtime)
     } else {

@@ -2,10 +2,39 @@
 
 use serde_json::{Value, json};
 
+use crate::adapter::wire_effort;
 use crate::cache_plan::{self, CachePlan, CacheTtl};
 use crate::types::{Block, ModelRequest, Role, ToolChoice, canonical_tool_specs};
 
 const DEFAULT_MAX_TOKENS: u32 = 8192;
+
+/// Anthropic request-body options derived from resolved model metadata.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct AnthropicBodyOptions {
+    /// Model accepts `thinking: { type: "adaptive" }`.
+    pub adaptive_thinking: bool,
+}
+
+/// Whether the model id looks like a Claude model (unsigned thinking blocks
+/// are rejected by Anthropic, preserved on compatible non-Claude backends).
+pub fn is_claude_model(model: &str) -> bool {
+    let lower = model.trim().to_ascii_lowercase();
+    lower
+        .rsplit('/')
+        .next()
+        .unwrap_or(&lower)
+        .contains("claude")
+}
+
+fn thinking_budget(effort: &str) -> Option<u64> {
+    match effort.trim().to_ascii_lowercase().as_str() {
+        "low" | "minimal" => Some(1024),
+        "medium" => Some(4096),
+        "high" => Some(8192),
+        "xhigh" | "max" => Some(16384),
+        _ => None,
+    }
+}
 
 /// Build an Anthropic Messages request body from canonical messages,
 /// undecorated (no prompt-cache markers).
@@ -16,6 +45,17 @@ pub fn messages_body(request: &ModelRequest) -> Value {
 /// Build an Anthropic Messages request body and apply an Anthropic-style
 /// prompt-cache plan (`cache_control` breakpoints + shared TTL).
 pub fn messages_body_with_plan(request: &ModelRequest, plan: &CachePlan) -> Value {
+    messages_body_with_options(request, plan, AnthropicBodyOptions::default())
+}
+
+/// Build an Anthropic request body with cache plan and model metadata options
+/// (adaptive thinking, thinking budget from effort).
+pub fn messages_body_with_options(
+    request: &ModelRequest,
+    plan: &CachePlan,
+    options: AnthropicBodyOptions,
+) -> Value {
+    let preserve_unsigned = !is_claude_model(&request.model);
     let mut messages: Vec<Value> = Vec::new();
     // Canonical request message index -> rendered Anthropic message index.
     let mut render_map: Vec<Option<usize>> = vec![None; request.messages.len()];
@@ -68,9 +108,16 @@ pub fn messages_body_with_plan(request: &ModelRequest, plan: &CachePlan) -> Valu
                         Block::Text { text } => {
                             content.push(json!({"type": "text", "text": text}));
                         }
-                        Block::Thinking { text } => {
-                            content.push(json!({"type": "thinking", "thinking": text}));
+                        Block::Thinking { text, signature } => {
+                            let mut block = json!({"type": "thinking", "thinking": text});
+                            if let Some(signature) = signature {
+                                block["signature"] = json!(signature);
+                                content.push(block);
+                            } else if preserve_unsigned {
+                                content.push(block);
+                            }
                         }
+                        Block::Compaction { .. } => {}
                         Block::ToolCall { id, name, args } => {
                             content.push(json!({
                                 "type": "tool_use",
@@ -112,12 +159,24 @@ pub fn messages_body_with_plan(request: &ModelRequest, plan: &CachePlan) -> Valu
             }
         }
     }
+    let mut max_tokens = request.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
     let mut body = json!({
         "model": request.model,
-        "max_tokens": request.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS),
+        "max_tokens": max_tokens,
         "messages": messages,
         "stream": true,
     });
+    if let Some(effort) = wire_effort(request.effort.as_deref()) {
+        if options.adaptive_thinking {
+            body["thinking"] = json!({"type": "adaptive", "display": "summarized"});
+        } else if let Some(budget) = thinking_budget(effort) {
+            if u64::from(max_tokens) <= budget {
+                max_tokens = (budget + 1024).min(u64::from(u32::MAX)) as u32;
+                body["max_tokens"] = json!(max_tokens);
+            }
+            body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
+        }
+    }
     if let Some(system) = &request.system {
         match (plan.enabled, plan.system.as_ref()) {
             (true, Some(system_plan)) => {

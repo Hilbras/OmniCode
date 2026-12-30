@@ -5,7 +5,7 @@ description: Configure model providers, wire protocols, API keys and model alias
 
 # Providers & models
 
-OmniCode talks to model providers through a single egress broker over rustls (no OpenSSL). Four
+OmniCode talks to model providers through a single egress broker over rustls (no OpenSSL). Five
 wire adapters are implemented:
 
 | Wire | Used by |
@@ -14,6 +14,7 @@ wire adapters are implemented:
 | `openai-responses` | OpenAI Responses API |
 | `anthropic` | Anthropic Messages |
 | `google-genai` | Google GenAI streaming |
+| `vertex-ai` | Google Vertex AI Gemini publisher route |
 
 The wire is inferred from the provider id, base URL and model unless `wire` is set explicitly.
 
@@ -26,6 +27,7 @@ Presets supply the base URL, wire, auth style and API key environment variable:
 | `anthropic` | Anthropic | `https://api.anthropic.com` | `ANTHROPIC_API_KEY` |
 | `openai` | OpenAI | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
 | `gemini` | Google Gemini | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` |
+| `vertex` | Google Vertex AI | `https://us-central1-aiplatform.googleapis.com` | `VERTEXAI_API_KEY` |
 | `grok` | xAI Grok | `https://api.x.ai/v1` | `XAI_API_KEY` |
 | `groq` | Groq | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` |
 | `qwen` | Qwen | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `DASHSCOPE_API_KEY` |
@@ -74,6 +76,16 @@ Provider entry fields:
 | `wire` | Optional explicit wire protocol |
 | `allow_private_network` | Allow loopback/private targets and plain `http` (local servers) |
 | `source_url` | Registry URL this provider was imported from |
+| `custom_headers` | Extra HTTP headers attached to provider requests (table of name → value) |
+
+Base URLs are admitted before use: credentials embedded in the URL, non-http(s) schemes, invalid
+URLs and public plain `http://` endpoints are rejected. Loopback/private hosts (`localhost`,
+`127.0.0.1`, RFC1918, `.local`) and `https://` are accepted; set
+`OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP=1` (exactly `1`) to allow public plaintext HTTP. Local base
+URLs use the local egress policy automatically. For Vertex AI the project/location come from
+`GOOGLE_CLOUD_PROJECT` / `GOOGLE_CLOUD_LOCATION` (fallbacks `VERTEX_PROJECT` / `VERTEX_LOCATION`,
+location inferred from a regional `*-aiplatform.googleapis.com` host, default `us-central1`), and
+`GOOGLE_VERTEX_BASE_URL` / `GOOGLE_GEMINI_BASE_URL` override preset endpoints.
 
 A `[policy]` `provider.use` statement can deny a provider for main, auxiliary and child resolution
 (denied providers fail with `provider '<id>' is denied by configuration policy`). Legacy
@@ -100,8 +112,31 @@ proceed. `Provider::probe_health(timeout_ms)` probes the models endpoint with a 
 and redacted errors.
 
 Keys are injected only by the egress broker; tool children never receive provider keys from the
-environment. `allow_private_network` is required for local model servers (loopback or private
-addresses, plain HTTP).
+environment. `allow_private_network` relaxes egress for configured local servers (loopback/private
+addresses, plain HTTP); SDK runtime resolution also selects the local egress policy automatically
+when a provider base URL targets a local host.
+
+## Custom headers
+
+`OMNICODE_CUSTOM_HEADERS` attaches headers to every provider request (chat and `/models` listing,
+never MCP or other egress). It accepts newline-separated `Name: Value` lines; lines without a
+colon, empty names and invalid HTTP header names/values are skipped, and the last duplicate wins
+case-insensitively. Per-provider headers can be set in config:
+
+```toml
+[providers.my-gateway]
+base_url = "https://gateway.example.com/v1"
+auth = "bearer"
+api_key_env = "GATEWAY_API_KEY"
+
+[providers.my-gateway.custom_headers]
+X-Tenant = "acme"
+X-Route = "fast"
+```
+
+Precedence is env headers < per-provider `custom_headers` < default `accept` < auth headers
+(`Authorization`, `x-api-key` or the custom auth header always win). Auth headers cannot be
+overridden by custom headers.
 
 ## Managed OmniCode account
 
@@ -128,6 +163,61 @@ entry and resets the default provider. `omnicode_auth::ManagedAccount` also expo
 A model alias is `provider/model` (for example `openai/gpt-5` or `anthropic/claude-sonnet-4-5`).
 Without a provider prefix the configured `[model].provider` is used. `--model` on the CLI and
 `/model` in the TUI set a per-session override.
+
+## Model overrides
+
+Metadata for a model resolves with precedence **`[models.<alias>]` override > local catalog caches >
+preset/heuristic**. The alias key is `provider/model` (an exact key wins) or a bare model id:
+
+```toml
+[models."local/qwen3-coder"]
+max_context_size = 131072
+max_output_size = 8192
+thinking_effort = "high"
+capabilities = ["image_in", "thinking"]
+reasoning_key = "reasoning_content"
+adaptive_thinking = true
+display_name = "Qwen3 Coder (local)"
+```
+
+| Field | Meaning |
+| --- | --- |
+| `max_context_size` | Context window override in tokens (drives compaction thresholds) |
+| `max_output_size` | Maximum output tokens sent as `max_tokens`/`max_output_tokens` |
+| `thinking_effort` | Default reasoning effort override (`low`/`medium`/`high`/…) |
+| `capabilities` | Capability list (`image_in`, `video_in`, `thinking`, …); replaces heuristics and gates `ReadMediaFile` |
+| `reasoning_key` | Explicit OpenAI-compatible reasoning field (`reasoning_content`, `reasoning_details`, `reasoning`, or custom) |
+| `adaptive_thinking` | Anthropic adaptive thinking opt-in (`thinking: { type: "adaptive" }`) |
+| `display_name` | Human-readable model name |
+
+Layers merge field-wise per alias (project over global); managed config replaces the map wholesale.
+Without an override, context windows come from the context-length cache/models.dev limits then the
+built-in table, and media capabilities from `<home>/cache/models-dev-capabilities.json` then model
+family heuristics.
+
+## Environment-defined model
+
+`OMNICODE_MODEL_NAME` enables a temporary provider synthesized entirely in memory — it is never
+written to `config.toml`:
+
+| Variable | Meaning |
+| --- | --- |
+| `OMNICODE_MODEL_NAME` | Model id / enable switch (unset or blank disables) |
+| `OMNICODE_MODEL_API_KEY` | Required API key when `NAME` is set (startup error if missing) |
+| `OMNICODE_MODEL_PROVIDER_TYPE` | `omnicode` (default), `anthropic`, `openai`, `openai-responses`, `google`, `vertex` (aliases accepted) |
+| `OMNICODE_MODEL_BASE_URL` | Endpoint override (per-type default otherwise) |
+| `OMNICODE_MODEL_MAX_CONTEXT_SIZE` | Positive integer context window (default 262144) |
+| `OMNICODE_MODEL_MAX_OUTPUT_SIZE` | Positive integer max output tokens |
+| `OMNICODE_MODEL_CAPABILITIES` | Comma list (default `image_in,thinking`) |
+| `OMNICODE_MODEL_DISPLAY_NAME` | Display name |
+| `OMNICODE_MODEL_REASONING_KEY` | OpenAI-compatible reasoning field override |
+| `OMNICODE_MODEL_ADAPTIVE_THINKING` | Boolean adaptive-thinking opt-in |
+| `OMNICODE_MODEL_THINKING_EFFORT` | Default reasoning effort |
+
+The env model becomes the default `[model]` provider/model (provider id `__omnicode_env__`); an
+explicit `--model`/`-m` or session `/model` override still wins. Invalid numbers/booleans or an
+unknown provider type fail at startup. The env-model settings flow through the same model metadata
+pipeline (compaction window, max output, effort, capabilities, reasoning key).
 
 ## Secondary models
 
@@ -191,8 +281,27 @@ candidate, and each attempt emits its own observer `pre/post_auxiliary_call` pai
 Auxiliary calls never fire main-loop hooks; SDK subscribers observe ephemeral
 `pre_auxiliary_call` / `post_auxiliary_call` events instead.
 
-## Reasoning effort
+## Reasoning effort and replay
 
 `effort` is `low`, `medium` or `high`. It is sent per request and can be changed with `/effort` or
-`--model` per session. Prompt caching is enabled where the wire supports it (Anthropic
-`cache_control`).
+`--model` per session. Per-model `thinking_effort` takes precedence over `[model].effort`. Prompt
+caching is enabled where the wire supports it (Anthropic `cache_control`).
+
+Reasoning blocks are replayed per wire:
+
+- **Anthropic** — signed thinking blocks are sent back with their `signature`; unsigned thinking
+  is dropped for Claude models (which reject unsigned blocks) but preserved for non-Claude
+  Anthropic-compatible backends. A concrete effort enables `thinking` with a `budget_tokens` (and
+  bumps `max_tokens` above the budget when needed); `adaptive_thinking = true` selects
+  `thinking: { type: "adaptive", display: "summarized" }`.
+- **OpenAI Chat** — thinking is replayed under `reasoning_key` when set, else under the dialect
+  observed from the peer (`reasoning_content`, `reasoning_details`, `reasoning`), else
+  `reasoning_content`. Inbound extraction accepts strings and OpenRouter array-shaped
+  `reasoning_details`. When history contains thinking and effort is unset, `reasoning_effort:
+  "medium"` is added automatically (unless effort is `off`).
+- **OpenAI Responses** — `reasoning` items (summary + `encrypted_content`) and opaque `compaction`
+  items are captured from stream events, persisted on `assistant_message` events and replayed
+  verbatim on later turns.
+- **Google GenAI / Vertex** — thought parts replay their `thoughtSignature`; the signature is
+  surfaced on the assembled response.
+

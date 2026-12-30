@@ -88,6 +88,7 @@ fn provider_config(id: &str, base_url: &str, keys: &[&str]) -> ProviderConfig {
         header: None,
         api_key: keys.first().map(|key| key.to_string()),
         api_keys: keys.iter().map(|key| key.to_string()).collect(),
+        custom_headers: Vec::new(),
     }
 }
 

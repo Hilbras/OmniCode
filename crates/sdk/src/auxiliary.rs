@@ -183,6 +183,7 @@ fn try_generate_title(handle: &SessionHandle, config: &Config) -> SdkResult<Opti
         ) else {
             continue;
         };
+        let provider = provider.with_model_info(resolved.runtime.model_info.clone());
         let request = ModelRequest {
             model: resolved.runtime.model.clone(),
             messages: vec![Message::user(format!(

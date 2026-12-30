@@ -21,11 +21,18 @@ use crate::session::SessionHandle;
 /// `<home>/cache/models-dev-capabilities.json` metadata cache first, then the
 /// built-in model-family metadata in `omnicode-providers`.
 pub fn capabilities_for(home: &Path, provider: &str, model: &str) -> ModelCapability {
-    cached_capability(home, provider, model)
-        .unwrap_or_else(|| omnicode_providers::model_capability(provider, model))
+    let config = omnicode_config::read_file(&home.join("config.toml"))
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    crate::model_metadata::resolve_for(&config, home, provider, model).capabilities
 }
 
-fn cached_capability(home: &Path, provider: &str, model: &str) -> Option<ModelCapability> {
+pub(crate) fn cached_media_capability(
+    home: &Path,
+    provider: &str,
+    model: &str,
+) -> Option<ModelCapability> {
     let path = home.join("cache").join("models-dev-capabilities.json");
     let text = std::fs::read_to_string(path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -307,7 +314,7 @@ pub(crate) fn attach_turn(
     handle: &SessionHandle,
     runtime: &crate::runtime_config::ResolvedRuntime,
 ) {
-    let capability = capabilities_for(handle.home(), &runtime.provider.id, &runtime.model);
+    let capability = runtime.model_info.capabilities;
     agent_config.media_port = Some(media_port(handle));
     agent_config.extra_facts.insert(
         "model_image_in".into(),

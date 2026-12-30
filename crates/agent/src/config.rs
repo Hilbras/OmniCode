@@ -39,6 +39,8 @@ pub struct AgentConfig {
     pub model: String,
     pub provider: String,
     pub effort: Option<String>,
+    /// Maximum output tokens for model requests (resolved model metadata).
+    pub max_tokens: Option<u32>,
     /// Cooperative cancellation shared with the host UI.
     pub cancel: CancelToken,
     /// Host callback for interactive questions (`AskUserQuestion`).
@@ -157,6 +159,7 @@ impl AgentConfig {
             model: model.into(),
             provider: String::new(),
             effort: None,
+            max_tokens: None,
             cancel: CancelToken::new(),
             ask_user: None,
             steer: None,

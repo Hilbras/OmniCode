@@ -23,7 +23,9 @@ pub use budgets::{
     ResolvedBudgetsConfig,
 };
 pub mod cron;
+pub mod env_model;
 pub use cron::{CronSection, ResolvedCronConfig};
+pub use env_model::{EnvModel, apply_env_model, env_model_configured, env_model_from_env};
 pub mod experimental;
 pub use experimental::{EXPERIMENTAL_MEMORY_ENV, ExperimentalSection};
 pub mod memory;
@@ -54,8 +56,10 @@ pub use identity::{
 };
 pub mod loop_control;
 pub mod merge;
+pub mod models;
 pub use loop_control::{LoopControlSection, ResolvedLoopControl};
 pub use merge::merge;
+pub use models::ModelOverrideSection;
 pub mod policy;
 pub use policy::{PolicyAction, PolicyEffect, PolicySection, PolicyStatement};
 pub mod sandbox;
@@ -87,6 +91,10 @@ pub struct Config {
     pub auxiliary: AuxiliarySection,
     pub loop_control: LoopControlSection,
     pub providers: BTreeMap<String, ProviderEntry>,
+    /// Per-model alias overrides (`[models.<alias>]`), keyed by
+    /// `provider/model` or a bare model id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub models: BTreeMap<String, ModelOverrideSection>,
     pub agents: AgentsSection,
     pub background: BackgroundSection,
     pub cron: CronSection,
@@ -124,6 +132,7 @@ impl Default for Config {
             auxiliary: AuxiliarySection::default(),
             loop_control: LoopControlSection::default(),
             providers: BTreeMap::new(),
+            models: BTreeMap::new(),
             agents: AgentsSection::default(),
             background: BackgroundSection::default(),
             cron: CronSection::default(),
@@ -171,6 +180,10 @@ pub struct ProviderEntry {
     /// Registry URL this provider was imported from (groups registry rows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
+    /// Extra HTTP headers attached to provider requests (lowest precedence;
+    /// auth headers still win).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_headers: BTreeMap<String, String>,
 }
 
 impl Default for ProviderEntry {
@@ -185,6 +198,7 @@ impl Default for ProviderEntry {
             wire: None,
             allow_private_network: false,
             source_url: None,
+            custom_headers: BTreeMap::new(),
         }
     }
 }

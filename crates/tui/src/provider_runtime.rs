@@ -117,6 +117,11 @@ pub fn provider_config(state: &AppState, id: &str, entry: &ProviderEntry) -> Pro
         auth: auth_for(id, entry),
         header: auth_header(id, entry),
         api_keys: api_key.iter().cloned().collect(),
+        custom_headers: entry
+            .custom_headers
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect(),
         api_key,
     }
 }

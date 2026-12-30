@@ -1,11 +1,12 @@
 # 0029 — Providers & auth: managed account device flow, token store, providers
 
-Status: **0029a implemented 2026-12-30** — new `crates/auth` (region endpoints,
-OAuth 2.0 device flow glue, 0600 atomic token store, managed account
+Status: **0029a and 0029b implemented 2026-12-30** — `crates/auth` (region
+endpoints, OAuth 2.0 device flow glue, 0600 atomic token store, managed account
 provisioning/API-key login/logout, userinfo/usage), egress form POST support,
 SDK managed-provider bearer resolution, CLI `login`/`logout`, TUI
-`/login`/`/logout`. Part **0029b (providers: Vertex, env models, headers,
-overrides, conformance, reasoning replay)** remains planned (W2-13).
+`/login`/`/logout`; plus Vertex AI wire, `OMNICODE_MODEL_*` env provider,
+`[models.<alias>]` overrides, custom headers, endpoint admission, per-wire
+conformance fixtures and reasoning replay across wires (W2-13).
 
 ## Requirements
 
@@ -112,6 +113,103 @@ overrides, conformance, reasoning replay)** remains planned (W2-13).
 
 ### 0029b — Providers: Vertex, env models, headers, overrides, conformance, reasoning replay
 
-Planned as W2-13 (Vertex AI adapter, `OMNICODE_MODEL_*` env provider, custom
-headers, `[models.<alias>]` overrides, endpoint admission, per-wire
-conformance fixtures, reasoning replay).
+Implemented as W2-13 (2026-12-30).
+
+- R11. Vertex AI wire (`crates/providers/src/vertex.rs`, `types.rs`,
+  `presets.rs`, `catalog.rs`, `models.rs`): `Wire::VertexAi` (`vertex-ai`),
+  preset `vertex` (aliases `vertexai`/`google-vertex`) using `VERTEXAI_API_KEY`
+  and `x-goog-api-key`, wire inference for `aiplatform` hosts/vertex ids and
+  catalog parsing. Project/location resolve from `GOOGLE_CLOUD_PROJECT` /
+  `GOOGLE_CLOUD_LOCATION` (fallbacks `VERTEX_PROJECT` / `VERTEX_LOCATION`,
+  location inferred from `{location}-aiplatform.googleapis.com`, default
+  `us-central1`); missing project is a typed config error. Streaming URL is
+  `/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:streamGenerateContent?alt=sse`
+  (full endpoint base URLs containing `:streamGenerateContent` pass through);
+  request body/SSE parsing share the Google GenAI path including
+  `thoughtSignature`; `/models` lists `publishers/google/models` ids.
+- R12. Model metadata (`crates/providers/src/model_info.rs`,
+  `crates/sdk/src/model_metadata.rs`): `ModelOverrides`,
+  `ModelCatalogEntry`, `ModelInfo { id, display_name, context_window,
+  max_output, capabilities, thinking, reasoning_key, adaptive_thinking,
+  thinking_effort }`; `resolve_model_info` merge order override > catalog >
+  preset/heuristic (media family metadata + thinking model markers). SDK
+  `resolve_for` reads `[models.<alias>]` (exact `provider/model` wins over bare
+  model id) plus the in-memory env overlay, local context-length/models.dev
+  caches (and legacy `[model].context_window` as fallback), passing resolved
+  metadata on `ResolvedRuntime.model_info` and provider instances. Context
+  window drives compaction (`compaction_runtime::window_tokens`), max output
+  flows to `AgentConfig.max_tokens`/request `max_tokens` (main and child
+  model calls), `thinking_effort` overrides runtime effort/request,
+  media capabilities drive `ReadMediaFile` gating and `model_image_in`/
+  `model_video_in` facts.
+- R13. `[models.<alias>]` config (`crates/config/src/models.rs`,
+  `src/lib.rs`, `src/merge.rs`): fields `max_context_size`,
+  `max_output_size`, `thinking_effort`, `capabilities`, `reasoning_key`,
+  `adaptive_thinking`, `display_name`; unknown fields rejected; global/project
+  layers merge field-wise per alias; managed replaces the whole map.
+- R14. `OMNICODE_MODEL_*` env provider (`crates/config/src/env_model.rs`,
+  `crates/sdk/src/runtime_turn.rs`, `harness.rs`): `OMNICODE_MODEL_NAME` is the
+  enable switch; `OMNICODE_MODEL_API_KEY` is required when set (startup error,
+  validated in `Harness::with_options`). Optional `OMNICODE_MODEL_PROVIDER_TYPE`
+  (`omnicode` default, `anthropic`, `openai`, `openai-responses`, `google`,
+  `vertex` + aliases), `_BASE_URL` (per-type default), `_MAX_CONTEXT_SIZE`
+  (positive int, default 262144), `_MAX_OUTPUT_SIZE`, `_CAPABILITIES`
+  (comma list, default `image_in,thinking`), `_DISPLAY_NAME`, `_REASONING_KEY`,
+  `_ADAPTIVE_THINKING` (bool), `_THINKING_EFFORT`. `apply_env_model` clones the
+  config in memory, inserts provider `__omnicode_env__`, model overrides keyed
+  `__omnicode_env__/<model>` and `__omnicode_env_model__`, and points
+  `[model]` at it; `config.toml` is never written. An explicit `-m`/session
+  model override bypasses the env overlay; env model alone marks a home
+  runtime-configured and is honored by prompt, compaction and `/btw` paths.
+- R15. Custom headers (`crates/providers/src/custom_headers.rs`,
+  `ProviderConfig::request_headers`, `[providers.<id>] custom_headers`):
+  `OMNICODE_CUSTOM_HEADERS` is newline-separated `Name: Value`; lines without
+  a colon/empty names/invalid header names or values are skipped; last
+  duplicate wins case-insensitively. Headers apply only to provider adapter
+  requests (chat + `/models`), not MCP/other egress. Precedence is env <
+  per-provider config headers < default `accept` (when not set) < auth
+  (`Authorization`/`x-api-key`/custom auth header always wins).
+- R16. Endpoint admission (`crates/sdk/src/runtime_config.rs`): every resolved
+  provider base URL is validated with `parse_base_url` — empty/invalid/
+  non-http(s)/credentials-in-URL rejected; public plain `http` rejected unless
+  `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP=1` (exact value); loopback/private/
+  `.local` hosts allowed. Local base URLs select the local egress policy.
+  `GOOGLE_VERTEX_BASE_URL`/`GOOGLE_GEMINI_BASE_URL` supply preset endpoint
+  overrides.
+- R17. Reasoning replay across wires (`types.rs`, `adapter.rs`,
+  `anthropic.rs`, `anthropic_body.rs`, `openai.rs`, `openai_responses.rs`,
+  `reasoning.rs`, agent `assistant_blocks`/`turn_emit`, SDK/subagent history):
+  `Block::Thinking` gains optional `signature`; `StreamEvent` adds
+  `ThinkingSignature` and `CompactionItem`; `ModelResponse` carries
+  `thinking_signature` and `compaction_items`; `assistant_message` events
+  persist both and history reconstruction restores them. Anthropic signed
+  thinking blocks replay with `signature`, unsigned thinking is dropped for
+  Claude ids but preserved for non-Claude Anthropic-compatible models, and
+  concrete effort maps to `thinking.budget_tokens` (max_tokens bumped above the
+  budget) while model `adaptive_thinking` emits `thinking.type = adaptive`.
+  OpenAI Chat serializes thinking under the explicit `reasoning_key`, the
+  dialect observed from the peer (shared across provider attempts), or
+  default `reasoning_content`; inbound scans `reasoning_content`,
+  `reasoning_details`, `reasoning` (string or OpenRouter array details); prior
+  thinking auto-enables `reasoning_effort: medium` unless effort is `off`.
+  Responses emits/replays `reasoning` items (`summary_text` +
+  `encrypted_content`) and opaque `compaction` items, capturing both from
+  response events. Google/Vertex replay `thoughtSignature` on thought parts.
+- R18. Per-wire conformance fixtures (`crates/providers/tests/fixtures/`,
+  `tests/conformance.rs`, `tests/vertex.rs`): exact request-body JSON fixtures
+  and SSE response fixtures for OpenAI Chat, OpenAI Responses, Anthropic,
+  Google GenAI and Vertex; each test fails on any body divergence and asserts
+  parsed text/thinking/signature/usage/stop. Vertex fixture also covers URL
+  construction, env coordinates, auth header, body shape and `/models`
+  listing.
+- R19. Tests: config `tests/models.rs` (3: parse/reject unknown, layer merge +
+  managed replace, env model parse/validation); providers unit tests
+  (model info precedence/heuristics, custom header parsing, reasoning
+  extraction, vertex helpers) and integration tests `conformance.rs` (4),
+  `vertex.rs` (1), `custom_headers.rs` (1), `reasoning_replay.rs` (4);
+  SDK tests `env_model.rs` (1: env runtime, `-m` precedence, no config write,
+  startup error), `model_overrides.rs` (1: override > cache/legacy metadata +
+  request max_tokens/effort + media capability gating + bare alias),
+  `endpoint_admission.rs` (1), `reasoning_persistence.rs` (2: Anthropic
+  signature round-trip, Responses reasoning/compaction round-trip). Existing
+  workspace tests remain green.

@@ -79,19 +79,26 @@ pub(super) fn push_assistant_message<H: TurnHooks>(
     partial: bool,
 ) -> String {
     let id = format!("m-{step}-{seq}");
+    let mut payload = json!({
+        "id": id,
+        "text": response.text,
+        "thinking": response.thinking,
+        "usage": response.usage,
+        "stop": response.stop,
+        "partial": partial,
+        "tool_calls": response.tool_calls.iter().map(|c| json!({
+            "id": c.id, "name": c.name, "args": c.args,
+        })).collect::<Vec<_>>(),
+    });
+    if let Some(signature) = &response.thinking_signature {
+        payload["thinking_signature"] = json!(signature);
+    }
+    if !response.compaction_items.is_empty() {
+        payload["compaction_items"] = json!(response.compaction_items);
+    }
     let event = AgentEvent {
         kind: "assistant_message".into(),
-        payload: json!({
-            "id": id,
-            "text": response.text,
-            "thinking": response.thinking,
-            "usage": response.usage,
-            "stop": response.stop,
-            "partial": partial,
-            "tool_calls": response.tool_calls.iter().map(|c| json!({
-                "id": c.id, "name": c.name, "args": c.args,
-            })).collect::<Vec<_>>(),
-        }),
+        payload,
     };
     hooks.on_event(&event);
     events.push(event);

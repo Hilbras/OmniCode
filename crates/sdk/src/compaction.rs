@@ -82,6 +82,9 @@ pub fn compact_session_request(
     config: &Config,
     request: &CompactRequest,
 ) -> SdkResult<SdkEvent> {
+    let env_config =
+        crate::runtime_config::env_overlay_config(config, handle.model_override().is_some())?;
+    let config = env_config.as_ref().unwrap_or(config);
     let events = handle.events().unwrap_or_default();
     let touched = crate::compaction_runtime::touched_files_from_events(&events);
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));

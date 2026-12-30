@@ -9,6 +9,7 @@ pub async fn list_models(provider: &Provider) -> Result<Vec<String>, ProviderErr
     match provider.config.wire {
         Wire::Anthropic => crate::anthropic::list_models(provider).await,
         Wire::GoogleGenAi => crate::google::list_models(provider).await,
+        Wire::VertexAi => crate::vertex::list_models(provider).await,
         Wire::OpenAiChat | Wire::OpenAiResponses => crate::openai::list_models(provider).await,
     }
 }

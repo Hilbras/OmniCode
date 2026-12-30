@@ -55,6 +55,7 @@ mod memory_port;
 mod memory_port_ops;
 mod memory_review_export;
 pub mod memory_runtime;
+pub mod model_metadata;
 pub mod orphan;
 pub mod plan;
 pub mod plugins_runtime;

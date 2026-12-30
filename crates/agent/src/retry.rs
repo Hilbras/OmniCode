@@ -68,7 +68,8 @@ impl RetryPolicy {
 pub fn has_partial_output(partial: &[StreamEvent]) -> bool {
     partial.iter().any(|event| match event {
         StreamEvent::TextDelta { text } | StreamEvent::ThinkingDelta { text } => !text.is_empty(),
-        StreamEvent::ToolCall { .. } => true,
+        StreamEvent::ThinkingSignature { signature } => !signature.is_empty(),
+        StreamEvent::CompactionItem { .. } | StreamEvent::ToolCall { .. } => true,
         _ => false,
     })
 }

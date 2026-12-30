@@ -42,7 +42,7 @@ event count and the resolved config summary (`provider`, permission `mode`, `san
 
 You have three ways to configure a model provider:
 
-1. **In the TUI** — run `omnicode` and type `/provider`. The picker lists 17 builtin presets
+1. **In the TUI** — run `omnicode` and type `/provider`. The picker lists 18 builtin presets
    (Anthropic, OpenAI, Gemini, Grok, Groq, Qwen, MiniMax, DeepSeek, Mistral, Hugging Face, Cline,
    OpenRouter, OpenCode Zen/Go, NVIDIA, NaraRouter, Token Harbor). Adding a provider stores the
    entry in `~/.omnicode/config.toml` and the API key in `~/.omnicode/credentials.json` (mode 0600).

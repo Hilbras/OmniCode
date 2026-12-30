@@ -48,10 +48,20 @@ impl ChildModel for ProviderChildModel {
             let alias = format!("{}/{}", binding.provider, binding.model);
             let runtime = crate::runtime_config::resolve_runtime(&config, &home, &alias)
                 .map_err(|e| e.message)?;
+            let model_info = runtime.model_info.clone();
             let provider = Provider::new(runtime.provider, runtime.policy)
                 .map_err(|e| e.to_string())?
+                .with_model_info(model_info.clone())
                 .scoped(format!("child:{child_id}"));
-            request.effort = binding.effort.clone();
+            request.effort = binding
+                .effort
+                .clone()
+                .or_else(|| (!runtime.effort.trim().is_empty()).then(|| runtime.effort.clone()));
+            if request.max_tokens.is_none() {
+                request.max_tokens = model_info
+                    .max_output
+                    .map(|tokens| tokens.min(u64::from(u32::MAX)) as u32);
+            }
             let mut collected: Vec<StreamEvent> = Vec::new();
             tokio::select! {
                 biased;
@@ -115,6 +125,17 @@ impl ChildModel for ProviderChildModel {
 
     fn streams_deltas_live(&self) -> bool {
         true
+    }
+
+    fn model_info(&self, provider: &str, model: &str) -> Option<omnicode_providers::ModelInfo> {
+        let config = omnicode_config::read_file(&self.home.join("config.toml"))
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let effective = omnicode_config::apply_env_model(&config).ok()?;
+        Some(crate::model_metadata::resolve_for(
+            &effective, &self.home, provider, model,
+        ))
     }
 
     fn on_event(&self, agent_id: &str, event: &AgentEvent) {

@@ -50,4 +50,11 @@ pub trait ChildModel: Send + Sync {
     fn streams_deltas_live(&self) -> bool {
         false
     }
+
+    /// Resolved model metadata for a child binding (capabilities, limits).
+    /// The default `None` keeps heuristic capability lookup for tests and
+    /// simple host implementations.
+    fn model_info(&self, _provider: &str, _model: &str) -> Option<omnicode_providers::ModelInfo> {
+        None
+    }
 }

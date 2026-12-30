@@ -69,12 +69,16 @@ where
     let events = handle.events()?;
     let mut history = crate::runtime_history::history_from_events(&events);
     history.push(Message::user(prompt));
+    let env_config =
+        crate::runtime_config::env_overlay_config(config, handle.model_override().is_some())?;
+    let config = env_config.as_ref().unwrap_or(config);
     let model_alias = handle
         .model_override()
         .unwrap_or_else(|| config.model.model.clone());
     let runtime = resolve_runtime(config, handle.home(), &model_alias)?;
     let provider = Provider::new(runtime.provider.clone(), runtime.policy.clone())
         .map_err(|e| crate::errors::SdkError::config(e.to_string()))?
+        .with_model_info(runtime.model_info.clone())
         .scoped("aux:btw");
     let registry = omnicode_tools::builtins::registry();
     let tools: Vec<omnicode_providers::ToolSpec> = BTW_READONLY_TOOLS

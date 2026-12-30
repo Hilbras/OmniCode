@@ -30,9 +30,35 @@ pub fn child_history(records: &[EventRecord]) -> Vec<Message> {
                     .and_then(|v| v.as_str())
                     .filter(|s| !s.is_empty())
                 {
+                    let signature = record
+                        .payload
+                        .get("thinking_signature")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string);
                     blocks.push(Block::Thinking {
                         text: thinking.to_string(),
+                        signature,
                     });
+                }
+                if let Some(items) = record
+                    .payload
+                    .get("compaction_items")
+                    .and_then(|v| v.as_array())
+                {
+                    for item in items {
+                        let id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                        let encrypted = item
+                            .get("encrypted_content")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("");
+                        if !encrypted.is_empty() {
+                            blocks.push(Block::Compaction {
+                                id: id.to_string(),
+                                encrypted_content: encrypted.to_string(),
+                            });
+                        }
+                    }
                 }
                 if let Some(text) = record
                     .payload

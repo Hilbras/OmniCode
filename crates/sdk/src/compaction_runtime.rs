@@ -88,16 +88,14 @@ pub fn request_projector(
     }))
 }
 
-/// The model window for compaction decisions: explicit config override >
-/// context-length cache (explicit entry > provider-confirmed > static table).
+/// The model window for compaction decisions: per-model override (including
+/// the in-memory env model) > legacy [model].context_window > context-length
+/// cache > builtin static table.
 pub fn window_tokens(config: &Config, home: &Path, model_alias: &str) -> u64 {
-    crate::context_lengths::resolve_for_alias_with_override(
-        home,
-        model_alias,
-        config.model.context_window,
-    )
-    .map(|resolved| resolved.tokens)
-    .unwrap_or(0)
+    let (provider, model) = crate::runtime_config::split_model_alias(model_alias, config);
+    crate::model_metadata::resolve_for(config, home, &provider, &model)
+        .context_window
+        .unwrap_or(0)
 }
 
 /// Whether auto-compaction is enabled (config `[compaction].auto`, default

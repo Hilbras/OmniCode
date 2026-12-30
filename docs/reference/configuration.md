@@ -25,7 +25,26 @@ overrides repo, and org/managed override both. `Layer::Org` carries policy state
 | `provider` | `"anthropic"` | Default provider id |
 | `model` | `""` | Default model id (empty = provider default) |
 | `effort` | `"medium"` | Reasoning effort: `low`, `medium`, `high` |
-| `context_window` | `0` | Context window in tokens (0 = unknown) |
+| `context_window` | `0` | Legacy context-window fallback in tokens (0 = unknown; `[models.<alias>].max_context_size` wins) |
+
+## `[models.<alias>]`
+
+Per-model metadata overrides, keyed by `provider/model` (exact key wins) or a bare model id.
+Merge order: override > catalog caches > preset/heuristic. Layers merge field-wise per alias;
+managed replaces the map wholesale.
+
+| Field | Meaning |
+| --- | --- |
+| `max_context_size` | Context window in tokens (drives compaction thresholds) |
+| `max_output_size` | Max output tokens sent on requests |
+| `thinking_effort` | Default reasoning effort override (`low`, `medium`, `high`, …) |
+| `capabilities` | Capability list (`image_in`, `video_in`, `thinking`, …) replacing heuristics and gating `ReadMediaFile` |
+| `reasoning_key` | OpenAI-compatible reasoning field (`reasoning_content`, `reasoning_details`, `reasoning`, or custom) |
+| `adaptive_thinking` | Anthropic adaptive thinking (`thinking: { type: "adaptive" }`) |
+| `display_name` | Human-readable display name |
+
+`[providers.<id>].custom_headers` attaches extra HTTP headers to provider requests (env
+`OMNICODE_CUSTOM_HEADERS` merges underneath; auth headers always win); `OMNICODE_MODEL_*` supplies an in-memory provider/model — see [Environment variables](environment.md#provider-parity).
 
 ## `[identity]`
 
@@ -35,7 +54,6 @@ overrides repo, and org/managed override both. `Layer::Org` carries policy state
 | `slug` | derived from name | Slug used in paths/identifiers |
 
 Env: `OMNICODE_IDENTITY_NAME`, `OMNICODE_IDENTITY_SLUG`.
-
 ## `[permissions]`
 
 | Field | Default | Meaning |
@@ -250,9 +268,12 @@ Env: `OMNICODE_MAX_STEPS`, `OMNICODE_RETRY_*`, `OMNICODE_STALL_*`, `OMNICODE_REP
 | `api_key_env` | preset | Environment variable for the key |
 | `api_key_envs` | `[]` | Additional env variables for an ordered key pool (values may be comma/newline lists; tried after `api_key_env`) |
 | `models` | `[]` | Known model ids |
-| `wire` | inferred | `openai-chat`, `openai-responses`, `anthropic`, `google-genai` |
+| `wire` | inferred | `openai-chat`, `openai-responses`, `anthropic`, `google-genai`, `vertex-ai` |
 | `allow_private_network` | `false` | Allow loopback/private targets and plain HTTP |
 | `source_url` | none | Registry URL imported from |
+| `custom_headers` | `{}` | Extra provider request headers (lowest precedence; auth wins) |
+
+Base URLs must be valid `http(s)` without embedded credentials; public plain `http` is rejected unless `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP=1`.
 
 ## `[agents]`
 

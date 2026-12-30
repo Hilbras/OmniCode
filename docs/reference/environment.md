@@ -17,7 +17,7 @@ ignored for typed overrides.
 | `OMNICODE_IDENTITY_SLUG` | Product slug override |
 | `OMNICODE_NOTIFY_USER` | Enable the `NotifyUser` tool when truthy |
 | `OMNICODE_DANGEROUS_COMMAND_GUARD` | `false` disables the dangerous-command guard |
-| `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow plain HTTP provider endpoints |
+| `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow public plain `http://` provider endpoints; only the exact value `1` enables it (loopback/private HTTP is always allowed) |
 
 ## Managed account & auth
 
@@ -26,6 +26,31 @@ ignored for typed overrides.
 | `OMNICODE_OAUTH_HOST` | Override the OAuth/device-flow host for `omnicode login` (also pins the region when it matches a profile host) |
 | `OMNICODE_AUTH_HOST` | Legacy alias of `OMNICODE_OAUTH_HOST` |
 | `OMNICODE_BASE_URL` | Override the managed API base URL (defaults per region: `.../coding/v1`) |
+
+## Provider parity
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_MODEL_NAME` | Enable an in-memory provider/model synthesized from env (never written to config); unset/blank disables |
+| `OMNICODE_MODEL_API_KEY` | Required key for the env model (startup error when `NAME` is set and the key is missing) |
+| `OMNICODE_MODEL_PROVIDER_TYPE` | `omnicode` (default), `anthropic`, `openai`, `openai-responses`, `google`, `vertex` (aliases accepted) |
+| `OMNICODE_MODEL_BASE_URL` | Env-model base URL override (per-type default otherwise) |
+| `OMNICODE_MODEL_MAX_CONTEXT_SIZE` | Env-model context window (positive integer; default `262144`) |
+| `OMNICODE_MODEL_MAX_OUTPUT_SIZE` | Env-model max output tokens |
+| `OMNICODE_MODEL_CAPABILITIES` | Comma-separated capabilities (default `image_in,thinking`) |
+| `OMNICODE_MODEL_DISPLAY_NAME` | Env-model display name |
+| `OMNICODE_MODEL_REASONING_KEY` | OpenAI-compatible reasoning field override |
+| `OMNICODE_MODEL_ADAPTIVE_THINKING` | Boolean adaptive-thinking opt-in |
+| `OMNICODE_MODEL_THINKING_EFFORT` | Default reasoning effort for the env model |
+| `OMNICODE_CUSTOM_HEADERS` | Newline-separated `Name: Value` headers applied only to provider requests (lowest precedence; auth wins) |
+| `GOOGLE_CLOUD_PROJECT` | Vertex AI project id (fallback `VERTEX_PROJECT`) |
+| `GOOGLE_CLOUD_LOCATION` | Vertex AI location (fallback `VERTEX_LOCATION`, regional host inference, then `us-central1`) |
+| `GOOGLE_VERTEX_BASE_URL` | Base URL override for the `vertex` preset |
+| `GOOGLE_GEMINI_BASE_URL` | Base URL override for the `gemini` preset |
+
+`OMNICODE_MODEL_*` settings are validated when the SDK harness opens (bad integers, booleans or an
+unknown provider type fail startup). An explicit `-m`/`--model` or session `/model` override wins
+over the env model.
 
 ## Memory & feature flags
 
@@ -108,8 +133,9 @@ ignored for typed overrides.
 ## Provider API keys
 
 Presets read their standard variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`,
-`XAI_API_KEY`, `GROQ_API_KEY`, `DASHSCOPE_API_KEY`, `MINIMAX_API_KEY`, `DEEPSEEK_API_KEY`,
-`MISTRAL_API_KEY`, `HUGGINGFACE_API_KEY`, `CLINE_API_KEY`, `OPENROUTER_API_KEY`,
-`OPENCODE_API_KEY`, `NVIDIA_API_KEY`, `NARA_API_KEY`, `TOKENHARBOR_API_KEY`). Custom provider
+`VERTEXAI_API_KEY`, `XAI_API_KEY`, `GROQ_API_KEY`, `DASHSCOPE_API_KEY`, `MINIMAX_API_KEY`,
+`DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `HUGGINGFACE_API_KEY`, `CLINE_API_KEY`,
+`OPENROUTER_API_KEY`, `OPENCODE_API_KEY`, `NVIDIA_API_KEY`, `NARA_API_KEY`,
+`TOKENHARBOR_API_KEY`). Custom provider
 entries can add `api_key_envs = ["KEY_SECONDARY", ...]` for a multi-key pool; each listed variable
 may also hold a comma/newline separated key list.

@@ -36,7 +36,7 @@ pub fn summarize(
             resolved.runtime.provider.clone(),
             resolved.runtime.policy.clone(),
         ) {
-            Ok(provider) => provider,
+            Ok(provider) => provider.with_model_info(resolved.runtime.model_info.clone()),
             Err(error) => {
                 last_error = Some(error.to_string());
                 continue;

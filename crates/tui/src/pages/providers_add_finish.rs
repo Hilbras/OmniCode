@@ -40,6 +40,7 @@ pub(crate) fn finish_builtin_add(
                     .unwrap_or(""),
             ),
             source_url: None,
+            custom_headers: Default::default(),
         },
     );
     state.save_config();

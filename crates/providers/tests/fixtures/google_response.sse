@@ -1,0 +1,6 @@
+data: {"candidates":[{"content":{"parts":[{"text":"hmm","thought":true,"thoughtSignature":"gsig"}]}}]}
+
+data: {"candidates":[{"content":{"parts":[{"text":"Gem"}]}}]}
+
+data: {"candidates":[{"content":{"parts":[{"text":"ini"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2}}
+

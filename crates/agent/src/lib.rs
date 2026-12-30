@@ -243,6 +243,13 @@ pub fn assistant_blocks(response: &ModelResponse) -> Vec<Block> {
     if !response.thinking.is_empty() {
         blocks.push(Block::Thinking {
             text: response.thinking.clone(),
+            signature: response.thinking_signature.clone(),
+        });
+    }
+    for item in &response.compaction_items {
+        blocks.push(Block::Compaction {
+            id: item.id.clone(),
+            encrypted_content: item.encrypted_content.clone(),
         });
     }
     if !response.text.is_empty() {
@@ -278,7 +285,7 @@ pub fn build_request(
         messages,
         tools: omnicode_providers::canonical_tool_specs(tools),
         system: config.system.clone(),
-        max_tokens: None,
+        max_tokens: config.max_tokens,
         effort: config.effort.clone(),
         tool_choice: None,
     }
