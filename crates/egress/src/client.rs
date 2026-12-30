@@ -100,6 +100,24 @@ impl EgressClient {
             .await
     }
 
+    /// POST a form-encoded body (`application/x-www-form-urlencoded`).
+    pub async fn post_form(
+        &self,
+        url: &str,
+        headers: &HeaderMap,
+        form: &[(&str, &str)],
+    ) -> Result<HttpResponse, EgressError> {
+        let mut headers = headers.clone();
+        set_header(
+            &mut headers,
+            "content-type",
+            "application/x-www-form-urlencoded",
+        )?;
+        let bytes = encode_form(form).into_bytes();
+        self.send(reqwest::Method::POST, url, &headers, Some(bytes))
+            .await
+    }
+
     /// POST a JSON body and stream Server-Sent Events.
     pub async fn post_sse(
         &self,
@@ -167,9 +185,10 @@ impl EgressClient {
                 req = req.headers(headers.clone());
             }
             if let Some(bytes) = &body {
-                req = req
-                    .header(reqwest::header::CONTENT_TYPE, "application/json")
-                    .body(bytes.clone());
+                if !headers.contains_key(reqwest::header::CONTENT_TYPE) {
+                    req = req.header(reqwest::header::CONTENT_TYPE, "application/json");
+                }
+                req = req.body(bytes.clone());
             }
             // Transient connect/send failures (flaky Wi-Fi, DNS hiccup, TLS
             // reset, HTTP/2 GOAWAY) are common on busy networks; retry twice
@@ -236,6 +255,32 @@ fn origin_of(url: &Url) -> String {
         url.host_str().unwrap_or(""),
         url.port_or_known_default().unwrap_or_default()
     )
+}
+
+fn percent_encode_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char);
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+fn encode_form(form: &[(&str, &str)]) -> String {
+    form.iter()
+        .map(|(key, value)| {
+            format!(
+                "{}={}",
+                percent_encode_component(key),
+                percent_encode_component(value)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 fn same_origin(origin: &str, url: &Url) -> bool {

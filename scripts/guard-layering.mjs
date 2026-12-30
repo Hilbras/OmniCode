@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const RANK = { prompt: 0, protocol: 1, kernel: 2, session: 3, sdk: 10, tui: 11 };
+const RANK = { prompt: 0, protocol: 1, kernel: 2, session: 3, auth: 4, sdk: 10, tui: 11 };
 const violations = [];
 
 const cratesDir = join(ROOT, 'crates');

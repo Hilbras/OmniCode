@@ -1719,6 +1719,7 @@ name = "omnicode"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "omnicode-auth",
  "omnicode-config",
  "omnicode-kernel",
  "omnicode-protocol",
@@ -1743,6 +1744,19 @@ dependencies = [
  "omnicode-shell-policy",
  "omnicode-skills",
  "omnicode-tools",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "omnicode-auth"
+version = "0.1.0"
+dependencies = [
+ "omnicode-config",
+ "omnicode-egress",
  "serde",
  "serde_json",
  "tempfile",
@@ -1922,6 +1936,7 @@ dependencies = [
  "blake3",
  "image",
  "omnicode-agent",
+ "omnicode-auth",
  "omnicode-config",
  "omnicode-cron",
  "omnicode-egress",
@@ -2058,6 +2073,7 @@ dependencies = [
 name = "omnicode-tui"
 version = "0.1.0"
 dependencies = [
+ "omnicode-auth",
  "omnicode-config",
  "omnicode-egress",
  "omnicode-providers",

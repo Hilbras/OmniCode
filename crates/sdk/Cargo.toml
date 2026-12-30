@@ -26,6 +26,7 @@ omnicode-mcp.workspace = true
 omnicode-config.workspace = true
 omnicode-egress.workspace = true
 omnicode-providers.workspace = true
+omnicode-auth.workspace = true
 omnicode-agent.workspace = true
 omnicode-sandbox.workspace = true
 omnicode-shell-policy.workspace = true

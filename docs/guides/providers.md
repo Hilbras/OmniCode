@@ -103,6 +103,26 @@ Keys are injected only by the egress broker; tool children never receive provide
 environment. `allow_private_network` is required for local model servers (loopback or private
 addresses, plain HTTP).
 
+## Managed OmniCode account
+
+`omnicode login` (or `/login` in the TUI) signs in to the managed OmniCode account with the OAuth
+2.0 device-code flow. The CLI prints the verification URL and user code to stderr and polls until
+the browser approval completes; `Ctrl-C` cancels the login. `omnicode login --api-key <KEY>`
+stores a platform API key instead of running the device flow. `--region mainland-cn` (default,
+omnicode.com) or `--region global` (omnicode.ai) selects the endpoint pair; `OMNICODE_OAUTH_HOST`
+(alias `OMNICODE_AUTH_HOST`) and `OMNICODE_BASE_URL` override the hosts, and a `<home>/region`
+marker file supplies the install-channel default.
+
+Login writes `[providers."managed:omnicode"]` with `auth = "bearer"`, `wire = "openai-chat"` and
+the region's API base URL, and makes it the default `[model].provider` when none was chosen.
+The OAuth token bundle lives in `<home>/credentials/omnicode.json` (mode 0600, atomic writes);
+API-key logins live in `credentials.json` under `managed:omnicode`. Runtime resolution prefers a
+stored API key, else loads the OAuth access token and refreshes it when within
+`max(300s, 50% of expires_in)` of expiry. Tokens are never logged or exposed in errors.
+`omnicode logout` (TUI `/logout` or `/disconnect`) clears the token, the API key, the provider
+entry and resets the default provider. `omnicode_auth::ManagedAccount` also exposes
+`fetch_userinfo()` (`/me`) and `fetch_usage()` (`/usages`) for managed quota/profile callers.
+
 ## Model aliases
 
 A model alias is `provider/model` (for example `openai/gpt-5` or `anthropic/claude-sonnet-4-5`).

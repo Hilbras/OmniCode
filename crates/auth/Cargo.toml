@@ -1,0 +1,19 @@
+[package]
+name = "omnicode-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode auth — OAuth device flow, token store, managed account and region endpoints"
+
+[dependencies]
+omnicode-config.workspace = true
+omnicode-egress.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

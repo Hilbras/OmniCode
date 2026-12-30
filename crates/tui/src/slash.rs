@@ -211,6 +211,8 @@ impl App {
                     format!("omnicode {}", self.state.version),
                 );
             }
+            "login" => self.handle_login_command(args),
+            "logout" => self.handle_logout_command(),
             "exit" | "quit" => self.exit = true,
             _ => self.add_transcript(
                 TranscriptKind::Info,

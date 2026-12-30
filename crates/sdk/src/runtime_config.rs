@@ -165,8 +165,23 @@ pub(crate) fn resolve_provider_runtime(
         env_names.push(p.api_key_env.to_string());
     }
     let api_keys = resolve_api_keys(provider_id, &env_names, Some(home));
-    let api_key = api_keys.first().cloned();
+    let mut api_key = api_keys.first().cloned();
+    let managed = omnicode_auth::is_managed_provider(provider_id);
+    if api_key.is_none() && managed {
+        // Managed account: API key (credential store) or stored OAuth token
+        // (refreshed when near expiry). The token lookup never logs values.
+        let account = omnicode_auth::ManagedAccount::new(home);
+        if let Ok(token) = crate::runtime_helpers::block_on(account.bearer()) {
+            api_key = Some(token);
+        }
+    }
     if api_key.is_none() && auth != AuthStyle::None && known_provider {
+        if managed {
+            return Err(SdkError::config(format!(
+                "missing credentials for managed provider '{provider_id}'; \
+                 run `omnicode login` or `/login`"
+            )));
+        }
         return Err(SdkError::config(format!(
             "missing API key for provider '{provider_id}'; run /provider and set the key \
              or export {}",
@@ -218,4 +233,9 @@ pub fn runtime_configured(config: &Config, home: &Path) -> bool {
         || creds.get("openai").is_some()
         || creds.get("gemini").is_some()
         || creds.get("google-gemini").is_some()
+        || omnicode_auth::TokenStorage::new(home)
+            .load(omnicode_auth::TOKEN_SLOT)
+            .ok()
+            .flatten()
+            .is_some()
 }

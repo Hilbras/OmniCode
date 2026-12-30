@@ -35,6 +35,22 @@ Prints the OmniCode version, protocol version and wire version.
 Checks the local environment and store health: home path, session count, FTS5 availability,
 indexed event count and the resolved config summary.
 
+### `login`
+
+`omnicode login [--region mainland-cn|global] [--api-key KEY]` authenticates with the managed
+OmniCode account. Without `--api-key` it runs the OAuth device-code flow: the verification URL
+and user code are printed to stderr, then the CLI polls until approval. `Ctrl-C` cancels the
+login (exit 1). On success the token is stored under `<home>/credentials/omnicode.json` (mode
+0600) and `[providers."managed:omnicode"]` is written to `config.toml` as the default provider.
+`--api-key` stores a platform API key in `credentials.json` instead. `--region` selects the
+`mainland-cn` (omnicode.com) or `global` (omnicode.ai) endpoints; `OMNICODE_OAUTH_HOST`,
+`OMNICODE_AUTH_HOST` and `OMNICODE_BASE_URL` override the hosts.
+
+### `logout`
+
+Removes the managed OAuth token, platform API key, `managed:omnicode` provider entry and resets
+the default model provider when it pointed at the managed account.
+
 ### `session`
 
 | Subcommand | Description |

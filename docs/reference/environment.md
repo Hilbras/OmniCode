@@ -19,6 +19,14 @@ ignored for typed overrides.
 | `OMNICODE_DANGEROUS_COMMAND_GUARD` | `false` disables the dangerous-command guard |
 | `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow plain HTTP provider endpoints |
 
+## Managed account & auth
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_OAUTH_HOST` | Override the OAuth/device-flow host for `omnicode login` (also pins the region when it matches a profile host) |
+| `OMNICODE_AUTH_HOST` | Legacy alias of `OMNICODE_OAUTH_HOST` |
+| `OMNICODE_BASE_URL` | Override the managed API base URL (defaults per region: `.../coding/v1`) |
+
 ## Memory & feature flags
 
 | Variable | Purpose |

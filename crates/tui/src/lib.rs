@@ -10,6 +10,7 @@ pub mod app;
 pub mod app_helpers;
 mod app_mode_keys;
 pub mod arg_completion;
+pub mod auth_cmds;
 pub mod background_agent_card;
 pub mod btw_panel;
 pub mod catalog;

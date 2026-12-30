@@ -225,6 +225,18 @@ pub const COMMANDS: &[SlashCommand] = &[
         description: "Add an additional workspace directory allowed by path policy (remembered per project)",
         argument_hint: "[path] | list",
     },
+    SlashCommand {
+        name: "login",
+        aliases: &[],
+        description: "Sign in to the managed OmniCode account (device flow)",
+        argument_hint: "[mainland-cn|global]",
+    },
+    SlashCommand {
+        name: "logout",
+        aliases: &["disconnect"],
+        description: "Sign out of the managed OmniCode account",
+        argument_hint: "",
+    },
 ];
 
 /// Resolve a command name or alias.

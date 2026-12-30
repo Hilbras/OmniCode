@@ -9,6 +9,7 @@ use omnicode_sdk::SessionStore;
 use serde::Serialize;
 
 mod agent_select;
+mod auth_cmd;
 mod cli_args;
 mod prompt;
 mod sdk_cmd;
@@ -91,6 +92,17 @@ enum Commands {
         #[arg(long)]
         session: Option<String>,
     },
+    /// Authenticate with the managed OmniCode account (device flow or API key).
+    Login {
+        /// Login region: "mainland-cn" (omnicode.com) or "global" (omnicode.ai).
+        #[arg(long)]
+        region: Option<String>,
+        /// Platform API-key login instead of the OAuth device flow.
+        #[arg(long = "api-key")]
+        api_key: Option<String>,
+    },
+    /// Remove the managed OmniCode credential and provider configuration.
+    Logout,
 }
 
 #[derive(Subcommand, Debug)]
@@ -268,6 +280,10 @@ fn run(cli: Cli) -> Result<(), String> {
             selection.as_ref(),
         ),
         Commands::Sdk { cmd } => sdk_cmd::run(cmd, &home),
+        Commands::Login { region, api_key } => {
+            auth_cmd::run_login(&home, region.as_deref(), api_key.as_deref())
+        }
+        Commands::Logout => auth_cmd::run_logout(&home),
     }
 }
 

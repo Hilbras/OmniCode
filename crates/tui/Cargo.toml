@@ -9,6 +9,7 @@ description = "OmniCode interactive terminal UI — welcome, transcript, editor,
 
 [dependencies]
 omnicode-config.workspace = true
+omnicode-auth.workspace = true
 omnicode-egress.workspace = true
 omnicode-providers.workspace = true
 tokio.workspace = true

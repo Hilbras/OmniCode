@@ -12,6 +12,8 @@ Everything lives under the OmniCode home directory (default `~/.omnicode`, overr
 <home>/
   config.toml              layered configuration
   credentials.json         provider API keys (mode 0600)
+  credentials/             managed OAuth tokens (dir 0700)
+    omnicode.json          managed account token (mode 0600, atomic writes)
   mcp.json                 MCP server definitions
   trust.json               trusted folders
   SOUL.md                  optional reply-style guide (≤ 4 KiB)
@@ -93,6 +95,16 @@ metadata, wires, plans and blobs. Debug ZIPs are diagnostics only and are not
 importable. Revert staging snapshots affected files into the shared CAS before
 restoring pre-images across the undone turns and records `session_undone`
 markers plus a `note {kind: "session_reverted"}` summary.
+
+## Credentials & managed tokens
+
+Provider API keys live in `credentials.json` (mode 0600). Managed OmniCode account tokens from
+`omnicode login` live separately under `credentials/<name>.json` (default `omnicode.json`, mode
+0600, parent directory 0700): each save writes a create-new temp file, fsyncs, tightens
+permissions and renames atomically; missing or corrupt JSON reads as "no token stored". The
+token bundle stores `access_token`, `refresh_token`, `expires_at`, `scope`, `token_type` and
+`expires_in`; refreshes re-save atomically. `logout` removes the token, the `managed:omnicode`
+API key and the managed provider config entry.
 
 ## Media payloads
 
