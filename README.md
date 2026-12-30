@@ -24,7 +24,7 @@ event-sourced wire log, the agent loop, tool scheduling, policy, shell parsing, 
 the terminal UI — is native Rust. Durable state is append-only and hash-chained, derived indexes are
 rebuildable, and every security decision is explicit.
 
-> **Status:** active development. Wave 0 and Wave 1 (runtime services, 16/16) are complete; Wave 2 (platform services) is 19/21 done:
+> **Status:** active development. Wave 0 and Wave 1 (runtime services, 16/16) are complete; Wave 2 (platform services) is 20/21 done (desktop stack spike decided on Rune; LSP pending):
 > **1323 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
 > snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
 

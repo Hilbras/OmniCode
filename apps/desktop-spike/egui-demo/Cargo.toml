@@ -1,0 +1,13 @@
+[package]
+name = "egui-demo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+spike-common = { path = "../common" }
+eframe = "=0.38.1"
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+
+[workspace]

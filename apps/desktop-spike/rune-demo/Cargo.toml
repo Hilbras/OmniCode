@@ -1,0 +1,17 @@
+[package]
+name = "rune-demo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+spike-common = { path = "../common" }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "81485f63ea61d5a818ba020873cd4478aef8242e", default-features = false, features = [
+    "full-runtime", "text-full", "text-edit", "text-selection", "embedded-fonts",
+    "virtual-list", "headless", "png", "x11", "accessibility", "a11y-tree",
+    "cpu-boot", "retained-paint", "json",
+] }
+
+[workspace]
