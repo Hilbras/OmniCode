@@ -1,13 +1,14 @@
 # Sandbox parity (0031)
 
 Status: **0031a implemented 2026-12-30** (`crates/sandbox`, `crates/config`,
-`crates/sdk`, `crates/tools`, `crates/tasks`); **0031b** (macOS Seatbelt, Windows
-AppContainer, cross-backend conformance) and **0031c** (egress broker + Docker
-egress/ownership) remain planned.
+`crates/sdk`, `crates/tools`, `crates/tasks`) and **0031b implemented 2026-12-30**
+(`crates/sandbox` Seatbelt profile/plan + probe, Windows AppContainer/Job Object
+builder + probe, selection/probe integration, cross-backend conformance suite);
+**0031c** (egress broker + Docker egress/ownership) remains planned.
 
 Old reference (behavior only): `packages/Kaos/src/sandbox/*` (`bwrap`, `seatbelt`,
 `windows`, `selection`, `availability`, `paths`, `execution`), `packages/Tools/src/os/bash/sandbox.ts`.
-Continuation: 0031b/0031c sections below.
+Continuation: 0031c section below.
 
 ## Requirements (0031)
 
@@ -17,8 +18,8 @@ Continuation: 0031b/0031c sections below.
 - R2: seccomp-bpf filter blocks a denied syscall in an enforced test (Linux, probe-gated); normal
   commands still run.
 - R3: Seatbelt profile allows workspace writes, denies outside and network when disabled (text/unit
-  tests; macOS integration gated) — **planned 0031b**.
-- R4: AppContainer/Job builder + typed unsupported off Windows (unit tests, cfg-gated) — **planned
+  tests; macOS integration gated) — **implemented 0031b**.
+- R4: AppContainer/Job builder + typed unsupported off Windows (unit tests, cfg-gated) — **implemented
   0031b**.
 - R5: `deny_read_paths` enforced on supporting backends; plain `bwrap` keeps its refusal.
 - R6: Egress broker enforces host allowlist, injects keys without exposing them in child env, refuses
@@ -39,10 +40,12 @@ Continuation: 0031b/0031c sections below.
 | `seccomp` | Classic seccomp-bpf deny-list returning `EPERM`, `no_new_privs` | Denied syscalls: ptrace/process_vm_*, mount/umount/pivot_root/chroot, modules/kexec, bpf, userfaultfd, perf_event_open, setns/unshare, keyctl/add_key/request_key, acct/swapon/swapoff/reboot/hostname, open_by_handle_at, etc. Does not isolate filesystem/network. |
 | `bwrap+landlock` | Bubblewrap namespaces + Landlock ruleset | Landlock is applied **inside** the sandbox by `omnicode-sandbox-exec` after bwrap mounts namespaces. Applying Landlock before `bwrap` makes its mount propagation (`mount(..., MS_PRIVATE)`) fail with `EPERM` on this kernel. Supports `deny_read_paths`. |
 
-Probes (`probe_linux`): `probe_bwrap`, `probe_landlock` (ABI version syscall), `probe_seccomp`
-(`PR_GET_SECCOMP`), `probe_cgroup` (writable v2 root + controllers), helper resolution for
-`bwrap+landlock`. Missing facilities are reported as unavailable with reasons; `SandboxProbe`
-exposes composed availability and `SandboxError::SandboxUnavailable` is used by builders.
+Probes (`probe_all`, with `probe_linux` as a backwards-compatible alias): `probe_bwrap`,
+`probe_landlock` (ABI version syscall), `probe_seccomp` (`PR_GET_SECCOMP`), `probe_cgroup`
+(writable v2 root + controllers), helper resolution for `bwrap+landlock`, plus the platform
+`probe_seatbelt`/`probe_sandbox_exec` and `probe_appcontainer` (0031b). Missing facilities are
+reported as unavailable with reasons; `SandboxProbe` exposes composed availability and
+`SandboxError::SandboxUnavailable` is used by builders.
 
 Selection order (`BACKEND_PREFERENCE`): `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`. With
 `deny_read_paths`, automatic selection only considers `bwrap+landlock` and `landlock`; an explicit
@@ -116,6 +119,66 @@ through `SandboxSettings` (SDK `shell_runtime`) into the Bash policy. Helper loo
   workspace/outside/`/etc` and `deny_read_paths` Bash cases.
 - `crates/config/src/sandbox.rs`: new config fields resolve.
 
+## 0031b implementation (macOS Seatbelt + Windows AppContainer + conformance)
+
+### macOS Seatbelt (`crates/sandbox/src/seatbelt.rs`)
+
+- `build_seatbelt_profile(policy)` is a pure SBPL builder: `(version 1)` + `(deny default)`,
+  process/signal/sysctl/mach-lookup/metadata allowances, read-only system paths (policy
+  `system_paths` plus macOS bases `/System`, `/Library`, `/private/etc`, `/private/var/db`,
+  `/dev`), tmpfs writable (`/tmp` and `/private/tmp`), workspace read/write (or read-only plus
+  `write_allowlist`), `(deny network*)` by default or `(allow network*)` when `share_network`,
+  and trailing `(deny file-read* (subpath ...))` rules for sorted/deduped `deny_read_paths`.
+- Paths are normalized via `paths.rs` (absolute, not `/`, no NUL/newline); profile paths reject
+  quotes, backslashes and control characters to prevent SBPL injection. Write-allowlist escapes
+  return `PathEscape`.
+- `build_seatbelt_plan` produces `sandbox-exec -p <profile> <shell> -c <command>` as a
+  `SandboxPlan` (`backend = "seatbelt"`). The pure builder is testable on every host.
+- `probe_seatbelt`/`probe_sandbox_exec` probes `sandbox-exec` (`-p` minimal profile + `/usr/bin/true`,
+  timeout) on macOS and reports typed unavailable on other OSes. `ensure_seatbelt_supported`
+  returns `SandboxError::UnsupportedOperation` off macOS. A probe-gated macOS integration test
+  (`#[cfg(target_os = "macos")]`) verifies workspace writes, outside denial, and `deny_read_paths`.
+
+### Windows AppContainer + Job Object (`crates/sandbox/src/windows.rs`)
+
+- Pure `AppContainerPlan` records container name (`OmniCode.Sandbox`), capability list
+  (`internetClient` only when `share_network`), shell command/args/cwd, normalized workspace,
+  workspace-writable flag + write allowlist, system/tmpfs paths, sorted/deduped `deny_read_paths`,
+  and `WindowsJobLimits` mapped from `CgroupLimits` (`memory_bytes`, `pids_max` → clamped
+  `active_processes`).
+- Path handling accepts POSIX absolute paths (cross-host conformance) and Windows drive/UNC paths
+  with lexical `.`/`..` normalization, case-insensitive containment, root rejection and
+  `PathEscape` on traversal/write-allowlist escape. `build_appcontainer_sandbox_plan` wraps the
+  pure plan in `SandboxPlan` (`backend = "appcontainer"`, `windows = Some(...)`).
+- `probe_appcontainer` checks for `userenv.dll` AppContainer exports and `kernel32.dll` Job Object
+  exports on Windows; off Windows it reports typed unavailable. `ensure_appcontainer_supported`
+  returns `SandboxError::UnsupportedOperation` off Windows and `SandboxUnavailable` when the APIs
+  are missing. `SandboxProbe`/selection include `seatbelt` and `appcontainer` (order appends them
+  after Linux backends; non-native OS probes are unavailable so the native backend is chosen).
+- `prepare` builds seatbelt plans on any host; `appcontainer` plans are produced by the pure
+  builder/conformance, and on Windows `prepare` refuses with a typed error until AppContainer
+  process/ACL/Job application is wired into the task launcher (no silent unsandboxed run).
+
+### Cross-backend conformance (`crates/sandbox/tests/conformance.rs`)
+
+Exercises the same cases across `bwrap`, `landlock`, `seccomp`, `seatbelt`, `appcontainer` (and
+`bwrap+landlock` for deny-read when the helper exists): invalid inputs (`EmptyCommand`,
+`InvalidRequest` for relative shell, `PathEscape` for cwd), shell wrapping + cwd, workspace/tmp
+and network reflection, write-allowlist containment/escape, `deny_read_paths` support/refusal
+matrix, selection/prepare of platform plans, and capability/probe shape.
+
+### Tests (0031b)
+
+- `crates/sandbox/tests/seatbelt.rs` (6 on Linux): default profile, network/write-allowlist
+  switches, deny-read ordering/dedupe, unsafe path rejection, `sandbox-exec` plan shape, typed
+  unsupported off macOS, plus the cfg-gated macOS integration test.
+- `crates/sandbox/tests/windows.rs` (5 on Linux): defaults/capabilities, write allowlist + Job
+  limit mapping, deny-read/validation, Windows drive/UNC path containment/escapes, typed
+  unsupported off Windows, cfg-gated Windows probe test.
+- `crates/sandbox/tests/conformance.rs` (6): cross-backend harness above.
+- `crates/sandbox/tests/linux_selection.rs`: fake probe now includes `seatbelt`/`appcontainer`
+  fields and verifies platform backends join selection and read-denial routing.
+
 ## Known gaps and limitations
 
 - Landlock network rules cover TCP bind/connect only (kernel Landlock API); UDP is not restricted
@@ -129,7 +192,14 @@ through `SandboxSettings` (SDK `shell_runtime`) into the Bash policy. Helper loo
   unavailable. `bwrap+landlock` requires `omnicode-sandbox-exec` (built by the workspace, found
   beside the current executable/ancestors or `PATH`, or via `OMNICODE_SANDBOX_HELPER`); if absent
   the composed backend probes unavailable and auto selection falls to `landlock`.
-- 0031b (macOS Seatbelt profile + `sandbox-exec` probe, Windows AppContainer/Job, cross-backend
-  conformance suite) and 0031c (egress broker host allowlist/credential injection/DNS pinning +
-  Docker egress/ownership) are not implemented yet. The exec-policy `hosts` amendment remains
-  fail-closed (refused) until 0031c.
+- Seatbelt uses Apple's `sandbox-exec`/SBPL (deprecated by Apple but still present on macOS);
+  profile generation and policy validation run everywhere, while enforcement/probe are macOS-only
+  and probe-gated. Seatbelt has no private `/tmp` namespace; `tmpfs_paths` are host paths made
+  writable in the profile.
+- Windows AppContainer/Job is implemented as a pure builder + capability probe; applying
+  AppContainer ACLs, `CreateProcess` with `SECURITY_CAPABILITIES`, and Job Object assignment is not
+  yet wired into the task launcher (`prepare` refuses on Windows rather than running unsandboxed),
+  and `deny_read_paths` is recorded in `AppContainerPlan` for the future ACL application.
+- 0031c (egress broker host allowlist/credential injection/DNS pinning + Docker
+  egress/ownership) is not implemented yet. The exec-policy `hosts` amendment remains fail-closed
+  (refused) until 0031c.

@@ -41,6 +41,18 @@ fn probe(bwrap: bool, landlock: bool, seccomp: bool) -> SandboxProbe {
         ),
         cgroup,
         helper: Some("/usr/bin/omnicode-sandbox-exec".into()),
+        seatbelt: SandboxAvailability::new(
+            "seatbelt",
+            false,
+            None,
+            Some("seatbelt requires macOS (host platform: linux)".into()),
+        ),
+        appcontainer: SandboxAvailability::new(
+            "appcontainer",
+            false,
+            None,
+            Some("Windows AppContainer requires Windows (host platform: linux)".into()),
+        ),
     }
 }
 
@@ -90,6 +102,28 @@ fn probe_selection_matrix_and_pinned_refusal() {
             .composed_availability("bwrap+landlock")
             .unwrap()
             .available
+    );
+
+    // Platform backends join selection when their probe reports available.
+    let mut mac = probe(false, false, false);
+    mac.seatbelt = SandboxAvailability::new("seatbelt", true, None, None);
+    assert_eq!(
+        select_backend_from_probe(SandboxMode::Auto, &mac, None).backend,
+        Some("seatbelt")
+    );
+    assert_eq!(
+        select_backend_from_probe_with(SandboxMode::Auto, &mac, None, true).backend,
+        Some("seatbelt")
+    );
+    let mut win = probe(false, false, false);
+    win.appcontainer = SandboxAvailability::new("appcontainer", true, None, None);
+    assert_eq!(
+        select_backend_from_probe(SandboxMode::Auto, &win, None).backend,
+        Some("appcontainer")
+    );
+    assert_eq!(
+        select_backend_from_probe_with(SandboxMode::Auto, &win, None, true).backend,
+        Some("appcontainer")
     );
 }
 

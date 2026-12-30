@@ -63,11 +63,14 @@ mount isolation with a private `/tmp`; Landlock (`landlock`) for filesystem read
 allow-listing (workspace rw or read-only plus `write_roots`, system paths read-only) and TCP denial
 unless `network_shared`; seccomp-bpf (`seccomp`) for denying privileged syscalls with `EPERM`; and
 `bwrap+landlock` for bubblewrap namespaces plus Landlock rules applied inside the sandbox by the
-`omnicode-sandbox-exec` helper. `deny_read_paths` is enforced by the Landlock backends (plain `bwrap`
-and `seccomp` refuse it). Optional cgroup v2 memory/pids limits apply when a writable delegated
-cgroup root is available. Modes: `off`, `auto`, `required`; auto chooses by
-`bwrap`, `bwrap+landlock`, `landlock`, `seccomp` order and a backend pin never substitutes another
-backend. Required mode refuses when no usable backend exists.
+`omnicode-sandbox-exec` helper. macOS uses Seatbelt (`sandbox-exec -p <profile>`) with the same
+workspace/system/`write_roots`/network/`deny_read_paths` policy; Windows has a pure AppContainer +
+Job Object plan builder and API capability probe. `deny_read_paths` is enforced by Landlock and
+Seatbelt (plain `bwrap` and `seccomp` refuse it; AppContainer models it in its plan). Optional
+cgroup v2 memory/pids limits apply when a writable delegated cgroup root is available. Modes:
+`off`, `auto`, `required`; auto chooses by `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`,
+`seatbelt`, `appcontainer` order (non-native probes unavailable) and a backend pin never
+substitutes another backend. Required mode refuses when no usable backend exists.
 
 ## Egress
 

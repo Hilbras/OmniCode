@@ -151,5 +151,6 @@ pub fn build_bwrap_plan(
         args,
         cwd,
         linux: None,
+        windows: None,
     })
 }

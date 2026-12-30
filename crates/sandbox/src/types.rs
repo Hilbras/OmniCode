@@ -131,6 +131,8 @@ pub struct SandboxPlan {
     /// In-process Linux enforcement applied in the child before `exec`
     /// (Landlock, seccomp-bpf, cgroup limits); `None` for plain `bwrap`.
     pub linux: Option<Box<crate::linux::SandboxLaunch>>,
+    /// Windows AppContainer + Job Object policy for the `appcontainer` backend.
+    pub windows: Option<Box<crate::windows::AppContainerPlan>>,
 }
 
 /// Result of probing the bubblewrap backend (old `SandboxAvailability`).

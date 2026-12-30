@@ -1,12 +1,19 @@
 //! Backend selection (old `Kaos/src/sandbox/selection.ts`): bwrap is the only
 //! Linux backend wired; a preferred backend pin never substitutes another.
 
-use crate::linux::SandboxProbe;
+use crate::probe::SandboxProbe;
 use crate::types::{SandboxAvailability, SandboxMode, SandboxSelection};
 
 /// Ordered auto-selection preference. `bwrap+landlock` is used alone when
 /// pinned or when `deny_read_paths` excludes plain `bwrap`/`seccomp`.
-pub const BACKEND_PREFERENCE: &[&str] = &["bwrap", "bwrap+landlock", "landlock", "seccomp"];
+pub const BACKEND_PREFERENCE: &[&str] = &[
+    "bwrap",
+    "bwrap+landlock",
+    "landlock",
+    "seccomp",
+    "seatbelt",
+    "appcontainer",
+];
 
 fn unavailable_message(mode: SandboxMode) -> String {
     match mode {

@@ -9,9 +9,7 @@ pub(crate) fn shell_argv(
     shell_path: &str,
 ) -> Result<Vec<String>, SandboxError> {
     if command_line.is_empty() {
-        return Err(SandboxError::InvalidRequest(
-            "command must be a non-empty string".into(),
-        ));
+        return Err(SandboxError::EmptyCommand);
     }
     if command_line.contains('\0') {
         return Err(SandboxError::InvalidRequest(

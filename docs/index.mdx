@@ -32,7 +32,7 @@ the terminal UI. There is no Node runtime in the hot path.
 | **Hooks** | 20 external hook events, stdin JSON, block/approve decisions, fail-open by default. Auxiliary model calls stay isolated with observer-only `pre/post_auxiliary_call` events. |
 | **Plugins** | Declarative manifests, atomic install/upgrade/uninstall, skills/agents/MCP/hooks/commands/instructions contributions, `/plugins` manager. |
 | **Durable inbox** | `inbox_enqueued`/`inbox_delivered` events, idempotent admission, steer/queue/control delivery boundaries, rebuildable projection. |
-| **Security** | Permission modes, ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards and legacy provider-list migration, composable policy algebra with case-aware path matching, hard-deny paths, tree-sitter-bash dangerous guard, exec policy, bubblewrap/Landlock/seccomp sandbox, rustls-only egress broker. |
+| **Security** | Permission modes, ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards and legacy provider-list migration, composable policy algebra with case-aware path matching, hard-deny paths, tree-sitter-bash dangerous guard, exec policy, bubblewrap/Landlock/seccomp/Seatbelt/AppContainer sandbox, rustls-only egress broker. |
 | **SDK** | Rust `Harness`/`SessionHandle` facade, JSON-RPC 2.0 over stdio, generated schema + TypeScript contract. |
 
 ## Quick taste

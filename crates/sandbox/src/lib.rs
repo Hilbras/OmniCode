@@ -6,33 +6,42 @@
 //!     Sandbox(plan) | Direct { reason } | Denied { message }
 //! ```
 //!
-//! Linux backends: bubblewrap (`bwrap`), Landlock (`landlock`), seccomp-bpf
-//! (`seccomp`) and the composed `bwrap+landlock`; plus optional cgroup v2
-//! memory/pids limits. `deny_read_paths` is enforced by Landlock; plain
-//! `bwrap` refuses it. macOS Seatbelt / Windows AppContainer follow in 0031b.
+//! Backends: Linux bubblewrap (`bwrap`), Landlock (`landlock`), seccomp-bpf
+//! (`seccomp`) and composed `bwrap+landlock` with optional cgroup v2 limits;
+//! macOS Seatbelt (`seatbelt`); Windows AppContainer + Job Object
+//! (`appcontainer`). `deny_read_paths` is enforced by Landlock and Seatbelt
+//! (and modelled by AppContainer); plain `bwrap`/`seccomp` refuse it.
 
 pub mod bwrap;
 mod command;
 pub mod linux;
 pub mod paths;
 pub mod probe;
+pub mod seatbelt;
 pub mod selection;
 pub mod settings;
 pub mod types;
+pub mod windows;
 
 pub use bwrap::{build_bwrap_args, build_bwrap_plan};
 pub use linux::{
     BpfInsn, CGROUP_ROOT_ENV, CgroupAvailability, LandlockPathRule, LandlockProbe,
     LandlockRulesetPlan, PreparedCgroup, PreparedLandlock, PreparedPathRule, PreparedSeccomp,
-    SandboxLaunch, SandboxProbe, SeccompArch, build_bwrap_landlock_plan, build_landlock_plan,
+    SandboxLaunch, SeccompArch, build_bwrap_landlock_plan, build_landlock_plan,
     build_landlock_ruleset, build_seccomp_filter, build_seccomp_plan, cgroup_availability_at,
-    fs_access_for_abi, probe_cgroup, probe_landlock, probe_linux, probe_seccomp,
+    fs_access_for_abi, probe_cgroup, probe_landlock, probe_seccomp,
 };
 pub use paths::{
     is_contained, normalize_mount_path, normalize_sandbox_root, resolve_plan_paths,
     resolve_sandbox_path,
 };
-pub use probe::probe_bwrap;
+pub use probe::{
+    SandboxProbe, probe_all, probe_appcontainer, probe_bwrap, probe_linux, probe_sandbox_exec,
+    probe_seatbelt,
+};
+pub use seatbelt::{
+    MACOS_SYSTEM_PATHS, build_seatbelt_plan, build_seatbelt_profile, ensure_seatbelt_supported,
+};
 pub use selection::{
     BACKEND_PREFERENCE, select_backend, select_backend_from_probe, select_backend_from_probe_with,
 };
@@ -41,6 +50,11 @@ pub use types::{
     CgroupLimits, DEFAULT_SYSTEM_PATHS, DEFAULT_TMPFS_PATHS, SandboxAvailability, SandboxError,
     SandboxMode, SandboxPlan, SandboxPolicy, SandboxPreparation, SandboxSelection,
     host_restriction_denial_message, sandbox_required_denial_message,
+};
+pub use windows::{
+    APP_CONTAINER_NAME, AppContainerPlan, INTERNET_CLIENT_CAPABILITY, WindowsJobLimits,
+    appcontainer_api_available, build_appcontainer_plan, build_appcontainer_sandbox_plan,
+    build_job_limits, ensure_appcontainer_supported,
 };
 
 /// Environment variable naming the sandbox mode (old `OMNICODE_SANDBOX_MODE`).
@@ -214,6 +228,21 @@ fn build_plan_for_backend(
         "seccomp" => build_seccomp_plan(command_line, shell_path, policy, cgroup),
         "bwrap+landlock" => {
             build_bwrap_landlock_plan(command_line, shell_path, policy, abi, cgroup)
+        }
+        "seatbelt" => crate::seatbelt::build_seatbelt_plan(command_line, shell_path, policy),
+        "appcontainer" => {
+            #[cfg(target_os = "windows")]
+            {
+                let _ = (command_line, shell_path, policy);
+                Err(SandboxError::UnsupportedOperation(
+                    "Windows AppContainer execution is not wired into the task launcher yet;                      refusing to run unsandboxed"
+                        .into(),
+                ))
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                crate::windows::build_appcontainer_sandbox_plan(command_line, shell_path, policy)
+            }
         }
         other => Err(SandboxError::UnsupportedOperation(format!(
             "unknown sandbox backend {other}"

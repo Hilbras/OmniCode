@@ -1,13 +1,11 @@
 //! Linux sandbox launch payload and kernel probes.
 
-use crate::probe::probe_bwrap;
-use crate::types::{CgroupLimits, SandboxAvailability, SandboxError};
+use crate::types::{CgroupLimits, SandboxError};
 
-use super::cgroup::{CgroupAvailability, PreparedCgroup, probe_cgroup};
-use super::helper::resolve_helper_path;
-use super::landlock::{LandlockProbe, LandlockRulesetPlan, probe_landlock};
+use super::cgroup::{CgroupAvailability, PreparedCgroup};
+use super::landlock::LandlockRulesetPlan;
 use super::landlock_apply::PreparedLandlock;
-use super::seccomp::{PreparedSeccomp, SeccompArch, probe_seccomp};
+use super::seccomp::{PreparedSeccomp, SeccompArch};
 use super::sys::set_no_new_privs_raw;
 
 /// Prebuilt enforcement applied in the child before `exec`. All data is
@@ -97,103 +95,5 @@ impl SandboxLaunch {
             seccomp.apply_raw()?;
         }
         Ok(())
-    }
-}
-
-/// Kernel availability facts for every Linux backend and composition.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SandboxProbe {
-    pub bwrap: SandboxAvailability,
-    pub landlock: SandboxAvailability,
-    pub landlock_abi: Option<u32>,
-    pub seccomp: SandboxAvailability,
-    pub cgroup: CgroupAvailability,
-    /// Path to the `omnicode-sandbox-exec` helper used by `bwrap+landlock`.
-    pub helper: Option<String>,
-}
-
-impl SandboxProbe {
-    pub fn composed_availability(&self, backend: &str) -> Option<SandboxAvailability> {
-        match backend {
-            "bwrap" => Some(self.bwrap.clone()),
-            "landlock" => Some(self.landlock.clone()),
-            "seccomp" => Some(self.seccomp.clone()),
-            "bwrap+landlock" => {
-                let helper_available = self.helper.is_some();
-                let available = self.bwrap.available && self.landlock.available && helper_available;
-                let version = if available {
-                    match (&self.bwrap.version, &self.landlock.version) {
-                        (Some(bwrap), Some(landlock)) => {
-                            Some(format!("bwrap {bwrap}, landlock {landlock}"))
-                        }
-                        (Some(bwrap), None) => Some(format!("bwrap {bwrap}")),
-                        (None, Some(landlock)) => Some(format!("landlock {landlock}")),
-                        (None, None) => None,
-                    }
-                } else {
-                    None
-                };
-                let reason = if available {
-                    None
-                } else {
-                    let bwrap_reason = self
-                        .bwrap
-                        .reason
-                        .clone()
-                        .unwrap_or_else(|| "unavailable".into());
-                    let landlock_reason = self
-                        .landlock
-                        .reason
-                        .clone()
-                        .unwrap_or_else(|| "unavailable".into());
-                    let helper_reason = if helper_available {
-                        "available".to_string()
-                    } else {
-                        "omnicode-sandbox-exec helper binary not found".to_string()
-                    };
-                    Some(format!(
-                        "bwrap+landlock requires both backends and the helper (bwrap: {bwrap_reason}; landlock: {landlock_reason}; helper: {helper_reason})"
-                    ))
-                };
-                Some(SandboxAvailability::new(
-                    "bwrap+landlock",
-                    available,
-                    version,
-                    reason,
-                ))
-            }
-            _ => None,
-        }
-    }
-
-    pub fn supports_read_denial(&self, backend: &str) -> bool {
-        matches!(backend, "landlock" | "bwrap+landlock")
-    }
-}
-
-/// Probe bubblewrap, Landlock, seccomp and cgroup v2 on this kernel.
-pub fn probe_linux(timeout_ms: u64) -> SandboxProbe {
-    let bwrap = probe_bwrap(timeout_ms);
-    let LandlockProbe {
-        available,
-        abi,
-        reason,
-    } = probe_landlock();
-    let landlock = SandboxAvailability::new(
-        "landlock",
-        available,
-        abi.map(|value| format!("abi {value}")),
-        reason,
-    );
-    let seccomp = probe_seccomp();
-    let cgroup = probe_cgroup();
-    let helper = resolve_helper_path().map(|path| path.to_string_lossy().to_string());
-    SandboxProbe {
-        bwrap,
-        landlock,
-        landlock_abi: abi,
-        seccomp,
-        cgroup,
-        helper,
     }
 }

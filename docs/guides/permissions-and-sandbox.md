@@ -98,11 +98,11 @@ Shell commands can run inside an OS sandbox. `[sandbox]` fields:
 | --- | --- | --- |
 | `enabled` | `true` | Enforce the sandbox when available |
 | `mode` | derived (`auto` when enabled) | `off`, `auto`, `required` |
-| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`); a pin never substitutes another backend |
+| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`, `seatbelt`, `appcontainer`); a pin never substitutes another backend |
 | `network_shared` | `false` (true when `net_allow` is non-empty) | Share the host network namespace |
 | `net_allow` | `[]` | Network allowlist for sandboxed processes |
 | `write_roots` | `[]` | Workspace write allowlist (rest read-only when set) |
-| `deny_read_paths` | `[]` | Paths that must not be readable (Landlock backends; `bwrap`/`seccomp` refuse) |
+| `deny_read_paths` | `[]` | Paths that must not be readable (Landlock and Seatbelt; `bwrap`/`seccomp` refuse) |
 | `cgroup_memory_mb` | none | Optional cgroup v2 `memory.max` limit (MiB) |
 | `cgroup_pids_max` | none | Optional cgroup v2 `pids.max` limit |
 
@@ -114,11 +114,17 @@ Linux backends:
 | `landlock` | Landlock ruleset: filesystem allow-list (read/write/exec) and TCP bind/connect denial (ABI v4+) unless `network_shared`; no private `/tmp`, host `/tmp` stayed denied; pre-exec. |
 | `seccomp` | seccomp-bpf deny-list of privileged syscalls (`ptrace`, `mount`, modules, `bpf`, `userfaultfd`, `unshare`, …) returning `EPERM`, with `no_new_privs`; normal commands still run. |
 | `bwrap+landlock` | Bubblewrap namespaces plus the Landlock ruleset applied inside the sandbox by `omnicode-sandbox-exec`; supports `deny_read_paths`. |
+| `seatbelt` (macOS) | `sandbox-exec -p <profile>` SBPL profile: deny default, read-only system paths, workspace rw (or ro + `write_roots`), tmp writable, network denied unless `network_shared`, trailing `deny file-read*` rules for `deny_read_paths`. |
+| `appcontainer` (Windows) | Pure AppContainer + Job Object plan builder and Win32 capability probe (`userenv.dll`/`kernel32` exports): capabilities (`internetClient` only with `network_shared`), workspace/allowlist paths, deny-read list, memory/pids → Job limits. |
 
-Automatic selection order is `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`. When
-`deny_read_paths` is non-empty, only `bwrap+landlock` and `landlock` are considered for auto
-selection; an explicit pin that is unavailable (or cannot enforce the policy) refuses instead of
-substituting. `bwrap+landlock` needs the `omnicode-sandbox-exec` helper beside the executable (or in
+Automatic selection order is `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`, `seatbelt`,
+`appcontainer`; non-native backends probe unavailable, so macOS selects `seatbelt` and Windows
+probes `appcontainer`. When `deny_read_paths` is non-empty, only `bwrap+landlock`, `landlock`,
+`seatbelt` and `appcontainer` are considered for auto selection; an explicit pin that is
+unavailable (or cannot enforce the policy) refuses instead of substituting. On Windows,
+`prepare` currently refuses the `appcontainer` backend (typed error) rather than running
+unsandboxed because AppContainer process/ACL/Job application is not yet wired into the task
+launcher; the pure builder and probe are available for tooling and conformance. `bwrap+landlock` needs the `omnicode-sandbox-exec` helper beside the executable (or in
 an ancestor, `PATH`, or `OMNICODE_SANDBOX_HELPER`); without it the composed backend probes
 unavailable and auto selection falls to `landlock`. `deny_read_paths` are enforced by splitting an
 allowed directory into create/remove rights on the parent plus explicit rules for non-denied

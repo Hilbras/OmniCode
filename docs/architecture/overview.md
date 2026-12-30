@@ -40,7 +40,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `egress` | Policy-checked HTTP/SSE client over rustls |
 | `auth` | Managed OmniCode account: OAuth device flow, 0600 atomic token store, region endpoints, provider provisioning, API-key login, userinfo/usage |
 | `providers` | 5 wire adapters (OpenAI Chat/Responses, Anthropic, Google GenAI, Vertex AI) + 18 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog, model metadata/capability resolution, custom headers and reasoning replay |
-| `sandbox` | Linux backends (bubblewrap, Landlock, seccomp-bpf, `bwrap+landlock` helper), optional cgroup v2 limits, per-kernel probes, backend selection and `deny_read_paths` |
+| `sandbox` | Linux backends (bubblewrap, Landlock, seccomp-bpf, `bwrap+landlock` helper, cgroup v2 limits), macOS Seatbelt profile/plan/probe, Windows AppContainer/Job builder/probe, per-backend probes, selection and `deny_read_paths` |
 | `shell-policy` | Tree-sitter-bash parsing, dangerous-command guard, exec policy |
 | `agent` | Turn state machine: prompt → model → tools → settle; policy algebra, statement gates + path case matching |
 | `subagent` | Profiles, agent files, discovery, model pool, runner |

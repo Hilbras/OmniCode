@@ -48,6 +48,7 @@ pub fn build_landlock_plan(
         args: argv,
         cwd,
         linux: Some(Box::new(launch)),
+        windows: None,
     })
 }
 
@@ -82,6 +83,7 @@ pub fn build_seccomp_plan(
         args: argv,
         cwd,
         linux: Some(Box::new(launch)),
+        windows: None,
     })
 }
 
@@ -175,5 +177,6 @@ pub fn build_bwrap_landlock_plan(
         args,
         cwd,
         linux: (!launch.is_empty()).then(|| Box::new(launch)),
+        windows: None,
     })
 }

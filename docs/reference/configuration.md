@@ -71,7 +71,7 @@ Env: `OMNICODE_IDENTITY_NAME`, `OMNICODE_IDENTITY_SLUG`.
 | `enabled` | `true` | Enforce the sandbox when available |
 | `net_allow` | `[]` | Network allowlist (empty = deny) |
 | `mode` | derived | `off`, `auto`, `required` |
-| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`) |
+| `backend` | none | Backend pin (`bwrap`, `bwrap+landlock`, `landlock`, `seccomp`, `seatbelt`, `appcontainer`) |
 | `network_shared` | `false` (or true when `net_allow` non-empty) | Share host network |
 | `write_roots` | `[]` | Workspace write allowlist |
 | `deny_read_paths` | `[]` | Paths never readable (Landlock; `bwrap`/`seccomp` refuse) |
