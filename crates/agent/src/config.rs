@@ -112,6 +112,9 @@ pub struct AgentConfig {
     pub swarm_port: Option<std::sync::Arc<dyn omnicode_tools::SwarmPort>>,
     /// Per-turn hard budget handed down by the host (spec 0023e).
     pub budget: Option<TurnBudget>,
+    /// Server-side credential injections for host-restricted Bash commands
+    /// forwarded through the local egress broker (spec 0031c).
+    pub egress_credentials: Vec<omnicode_egress::BrokerCredential>,
 }
 
 /// One hard-limit dimension enforced inside an agent turn.
@@ -198,6 +201,7 @@ impl AgentConfig {
             swarm_mode: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             swarm_port: None,
             budget: None,
+            egress_credentials: Vec::new(),
         }
     }
 }

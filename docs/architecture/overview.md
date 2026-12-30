@@ -37,7 +37,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
 | `skills` | SKILL.md parser, discovery, trust, catalog, activation, scan, lock |
 | `mcp` | MCP client, config, policy, naming, grants, stdio + Streamable HTTP + legacy SSE transports, pool with list_changed refresh, OAuth store, elicitation fail-closed policy, typed resources/prompts shapes |
-| `egress` | Policy-checked HTTP/SSE client over rustls |
+| `egress` | Policy-checked HTTP/SSE client over rustls, local per-run egress broker (token, host allowlist, server-side credential injection, DNS pinning), resolver abstraction |
 | `auth` | Managed OmniCode account: OAuth device flow, 0600 atomic token store, region endpoints, provider provisioning, API-key login, userinfo/usage |
 | `providers` | 5 wire adapters (OpenAI Chat/Responses, Anthropic, Google GenAI, Vertex AI) + 18 presets, wire inference, cache planning, auxiliary routes, credential pool, fallback ladder, stream watchdog, model metadata/capability resolution, custom headers and reasoning replay |
 | `sandbox` | Linux backends (bubblewrap, Landlock, seccomp-bpf, `bwrap+landlock` helper, cgroup v2 limits), macOS Seatbelt profile/plan/probe, Windows AppContainer/Job builder/probe, per-backend probes, selection and `deny_read_paths` |

@@ -18,6 +18,8 @@ pub(super) struct Prepared {
     pub args: Vec<String>,
     pub sandbox_reason: Option<String>,
     pub launch: Option<omnicode_sandbox::SandboxLaunch>,
+    pub env: Option<Vec<(String, String)>>,
+    pub keep_alive: Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 pub(super) fn foreground_result(
@@ -201,8 +203,49 @@ pub(super) fn format_timeout_label(ms: u64) -> String {
 }
 
 #[allow(clippy::result_large_err)]
-pub(super) fn prepare_command(ctx: &ToolContext, command: &str) -> Result<Prepared, ToolResult> {
-    match ctx.sandbox.as_deref() {
+pub(super) fn prepare_command(
+    ctx: &ToolContext,
+    command: &str,
+    allowed_hosts: Option<Vec<String>>,
+) -> Result<Prepared, ToolResult> {
+    let mut proxy_env: Option<Vec<(String, String)>> = None;
+    let mut keep_alive: Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> = None;
+    if let Some(hosts) = allowed_hosts.filter(|hosts| !hosts.is_empty()) {
+        if let Some(settings) = ctx.sandbox.as_deref()
+            && settings.is_enabled()
+            && !settings.network_shared
+        {
+            return Err(ToolResult::err(
+                omnicode_sandbox::host_restriction_denial_message(&hosts),
+            ));
+        }
+        let allow_private = hosts.iter().any(|raw| {
+            let host = omnicode_egress::normalize_host(raw);
+            host == "localhost"
+                || host.ends_with(".localhost")
+                || host
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(omnicode_egress::is_private_ip)
+        });
+        let mut config = omnicode_egress::BrokerConfig::new(hosts.clone())
+            .with_allow_private_network(allow_private);
+        for credential in &ctx.egress_credentials {
+            config = config.with_credential(credential.clone());
+        }
+        let broker = match omnicode_egress::RunningBroker::start(config) {
+            Ok(broker) => broker,
+            Err(_) => {
+                return Err(ToolResult::err(
+                    omnicode_sandbox::host_restriction_denial_message(&hosts),
+                ));
+            }
+        };
+        let env = broker.proxy_env();
+        let base: Vec<(String, String)> = std::env::vars().collect();
+        proxy_env = Some(omnicode_egress::child_env_with_proxy(&base, &env));
+        keep_alive = Some(std::sync::Arc::new(broker));
+    }
+    let mut prepared = match ctx.sandbox.as_deref() {
         Some(settings) if settings.is_enabled() => {
             let workspace = ctx
                 .path_policy
@@ -227,30 +270,39 @@ pub(super) fn prepare_command(ctx: &ToolContext, command: &str) -> Result<Prepar
                 probe: Some(&probe),
             });
             match prepared {
-                omnicode_sandbox::SandboxPreparation::Sandbox(plan) => Ok(Prepared {
+                omnicode_sandbox::SandboxPreparation::Sandbox(plan) => Prepared {
                     program: plan.command,
                     args: plan.args,
                     sandbox_reason: None,
                     launch: plan.linux.map(|launch| *launch),
-                }),
-                omnicode_sandbox::SandboxPreparation::Direct { reason } => Ok(Prepared {
+                    env: None,
+                    keep_alive: None,
+                },
+                omnicode_sandbox::SandboxPreparation::Direct { reason } => Prepared {
                     program: DEFAULT_SHELL.into(),
                     args: vec!["-c".into(), command.into()],
                     sandbox_reason: reason,
                     launch: None,
-                }),
+                    env: None,
+                    keep_alive: None,
+                },
                 omnicode_sandbox::SandboxPreparation::Denied { message } => {
-                    Err(ToolResult::err(message))
+                    return Err(ToolResult::err(message));
                 }
             }
         }
-        _ => Ok(Prepared {
+        _ => Prepared {
             program: DEFAULT_SHELL.into(),
             args: vec!["-c".into(), command.into()],
             sandbox_reason: None,
             launch: None,
-        }),
-    }
+            env: None,
+            keep_alive: None,
+        },
+    };
+    prepared.env = proxy_env;
+    prepared.keep_alive = keep_alive;
+    Ok(prepared)
 }
 
 pub(super) fn clip(s: &str) -> String {

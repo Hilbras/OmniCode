@@ -1,4 +1,4 @@
-pub use crate::context::ToolContext;
+pub use crate::context::{AllowedHostsResolver, ToolContext};
 pub use crate::schema::validate_against;
 
 use std::path::Path;

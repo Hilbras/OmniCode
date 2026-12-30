@@ -36,6 +36,10 @@ pub enum EgressError {
     Http(String),
     #[error("request failed: {0}")]
     Request(String),
+    #[error("host {0} is not allowed by the egress broker allowlist")]
+    HostNotAllowed(String),
+    #[error("broker error: {0}")]
+    Broker(String),
 }
 
 /// Egress policy knobs.

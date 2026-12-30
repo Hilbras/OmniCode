@@ -159,4 +159,4 @@ Old reference: `packages/Kaos/src/sandbox/*` (`types`, `paths`, `bwrap`,
   `windows.ts`) — follow-up in `specs/0031-sandbox-parity.md` (0031b).
 - Landlock/seccomp/cgroup and `deny_read_paths` were follow-ups; implemented
   for Linux in `specs/0031-sandbox-parity.md` (0031a). Plain `bwrap` still
-  refuses `deny_read_paths`; the egress broker remains 0031c.
+  refuses `deny_read_paths`; the egress broker is implemented in 0031c.

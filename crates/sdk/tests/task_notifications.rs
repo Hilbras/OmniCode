@@ -20,6 +20,8 @@ fn shell_task(command: &str) -> TaskSpec {
         output_path: None,
         detached: true,
         sandbox_launch: None,
+        env: None,
+        keep_alive: None,
     }
 }
 

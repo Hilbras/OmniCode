@@ -347,7 +347,9 @@ pub(crate) fn map_egress(error: EgressError) -> McpError {
         | EgressError::NoHost(_)
         | EgressError::PrivateNetwork(_)
         | EgressError::Unresolved(_)
-        | EgressError::TooManyRedirects(_) => McpError::Policy(error.to_string()),
+        | EgressError::TooManyRedirects(_)
+        | EgressError::HostNotAllowed(_)
+        | EgressError::Broker(_) => McpError::Policy(error.to_string()),
         EgressError::Http(text) => McpError::Http(text),
         EgressError::Request(text) => McpError::Protocol(format!("HTTP request failed: {text}")),
     }

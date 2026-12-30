@@ -87,11 +87,13 @@ impl Tool for BashTool {
         {
             return ToolResult::err(format!("command touches hard-denied path '{token}'"));
         }
-        if let Some(hosts) = &ctx.allowed_hosts
-            && !hosts.is_empty()
-        {
-            return ToolResult::err(omnicode_sandbox::host_restriction_denial_message(hosts));
-        }
+        let allowed_hosts = match &ctx.allowed_hosts {
+            Some(hosts) if !hosts.is_empty() => Some(hosts.clone()),
+            _ => ctx
+                .allowed_hosts_resolver
+                .as_ref()
+                .and_then(|resolver| resolver(command)),
+        };
         let cwd = match resolve_cwd(&args, ctx) {
             Ok(cwd) => cwd,
             Err(e) => return ToolResult::err(e),
@@ -116,7 +118,7 @@ impl Tool for BashTool {
             Ok(ms) => ms,
             Err(e) => return ToolResult::err(e),
         };
-        let prepared = match prepare_command(ctx, command) {
+        let prepared = match prepare_command(ctx, command, allowed_hosts) {
             Ok(prepared) => prepared,
             Err(error) => return error,
         };
@@ -142,6 +144,8 @@ impl Tool for BashTool {
                 output_path: None,
                 detached: true,
                 sandbox_launch: prepared.launch,
+                env: prepared.env,
+                keep_alive: prepared.keep_alive,
             };
             let task_id = match port.start(spec) {
                 Ok(id) => id,
@@ -204,6 +208,8 @@ async fn run_foreground(
         output_path: None,
         detached: false,
         sandbox_launch: prepared.launch,
+        env: prepared.env,
+        keep_alive: prepared.keep_alive,
     };
     let task_id = match port.start(spec) {
         Ok(id) => id,

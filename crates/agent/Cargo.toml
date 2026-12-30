@@ -13,6 +13,7 @@ omnicode-tools.workspace = true
 omnicode-sandbox.workspace = true
 omnicode-shell-policy.workspace = true
 omnicode-hooks.workspace = true
+omnicode-egress.workspace = true
 async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -22,4 +23,3 @@ tokio.workspace = true
 [dev-dependencies]
 omnicode-skills.workspace = true
 tempfile.workspace = true
-omnicode-egress.workspace = true

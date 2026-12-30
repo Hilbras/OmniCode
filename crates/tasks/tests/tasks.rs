@@ -10,7 +10,6 @@ use omnicode_tasks::{
 };
 use omnicode_tools::task_port::{TaskKind, TaskPort, TaskSpec, TaskStatus};
 use serde_json::Value;
-
 struct FakeClock {
     now: AtomicI64,
 }
@@ -46,6 +45,8 @@ fn sh_spec(command: &str) -> TaskSpec {
         output_path: None,
         detached: true,
         sandbox_launch: None,
+        env: None,
+        keep_alive: None,
     }
 }
 

@@ -141,7 +141,7 @@ Modes:
 
 ## Egress broker
 
-All outbound HTTP goes through `crates/egress`:
+All outbound HTTP from the core goes through `crates/egress`:
 
 - HTTPS only (plain HTTP only with `allow_private_network`).
 - Credentials embedded in URLs are rejected.
@@ -149,3 +149,30 @@ All outbound HTTP goes through `crates/egress`:
 - Every redirect hop is re-validated; redirects are followed manually.
 - Response body size and redirect count are bounded.
 - Provider keys are injected at request time and never exposed to tools or children.
+
+### Sandboxed Bash egress (exec-policy `hosts`)
+
+When an exec-policy rule matches with a `hosts` allowlist, Bash starts a per-run **local egress
+broker** on a loopback ephemeral port:
+
+- The proxy URL contains a random per-run token (`http://omnicode:<token>@127.0.0.1:<port>`);
+  requests without it get `407 Proxy Authentication Required`.
+- Only the listed hosts (exact, case-insensitive or `*.suffix`) are forwarded; disallowed hosts
+  get `403` with the same refusal copy used when no proxy path exists.
+- Plain HTTP requests have matching `BrokerCredential` headers injected server-side (client
+  `Proxy-Authorization` and the overridden header are stripped). HTTPS uses `CONNECT` with the
+  same allowlist and DNS pinning; the tunnel is not TLS-terminated, so encrypted payloads are not
+  header-injected.
+- Hostnames are resolved once through a DNS pinner, private/loopback/link-local/CGNAT answers are
+  rejected unless allowed, and the connection goes to the pinned address (DNS rebinding cannot
+  redirect a later request).
+- The child command runs with a minimal environment whitelist plus `HTTP_PROXY`/`HTTPS_PROXY`/
+  `ALL_PROXY` (upper and lower case) and empty `NO_PROXY`; provider/secret environment variables are
+  dropped. Credential values never enter the child environment.
+- A network-isolated sandbox has no path to the loopback proxy: a `hosts` amendment is refused
+  with the existing copy unless `network_shared = true` (or no sandbox is active), in which case the
+  command runs through the broker.
+- Docker/container exec backends (W5-16) keep `--network none` as the default; when a container
+  needs the broker, the exec backend makes the loopback proxy reachable via host networking or a
+  host-gateway forward and uses `proxy_url_for`/`proxy_env_for`. One broker/token is owned by one
+  run/container and its credentials stay host-side; the container receives only the proxy URL.

@@ -173,6 +173,13 @@ impl TaskPort for InlineTaskManager {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(env) = &spec.env {
+            command.env_clear();
+            for (key, value) in env {
+                command.env(key, value);
+            }
+        }
+        let keep_alive = spec.keep_alive.clone();
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -239,6 +246,7 @@ impl TaskPort for InlineTaskManager {
             self.arm_timeout(task.clone(), ms);
         }
         std::thread::spawn(move || {
+            let _keep_alive = keep_alive;
             let status = child.wait();
             let deadline = Instant::now() + Duration::from_millis(100);
             while active.load(Ordering::SeqCst) > 0 && Instant::now() < deadline {

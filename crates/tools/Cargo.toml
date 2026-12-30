@@ -22,6 +22,7 @@ ignore.workspace = true
 blake3.workspace = true
 omnicode-skills.workspace = true
 omnicode-sandbox.workspace = true
+omnicode-egress.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

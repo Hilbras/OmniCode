@@ -12,6 +12,10 @@ use crate::ports::{
     NotifyPort, PermissionPort, SearchPort, SubagentPort, SwarmPort, WebSearchPort,
 };
 
+/// Per-command exec-policy host allowlist resolver (used when the context has
+/// no explicit `allowed_hosts`).
+pub type AllowedHostsResolver = Arc<dyn Fn(&str) -> Option<Vec<String>> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct ToolContext {
     pub session_id: String,
@@ -30,8 +34,13 @@ pub struct ToolContext {
     pub path_policy: Option<Arc<crate::path_policy::PathPolicy>>,
     /// Resolved sandbox settings for shell commands (None → direct execution).
     pub sandbox: Option<Arc<omnicode_sandbox::SandboxSettings>>,
-    /// Exec-policy allowlist for one command (Bash refuses when set).
+    /// Exec-policy allowlist for one command (Bash enforces via local broker
+    /// or refuses when no proxy path exists).
     pub allowed_hosts: Option<Vec<String>>,
+    /// Per-command host allowlist resolver from the shell policy.
+    pub allowed_hosts_resolver: Option<AllowedHostsResolver>,
+    /// Server-side credential injections for broker-forwarded requests.
+    pub egress_credentials: Vec<omnicode_egress::BrokerCredential>,
     pub hint_cache: Option<Arc<crate::hints::HintCache>>,
     pub file_cache: Arc<crate::file_cache::FileReadCache>,
     /// Managed spill directory for tools that spill their own output.
@@ -70,6 +79,8 @@ impl ToolContext {
             path_policy: None,
             sandbox: None,
             allowed_hosts: None,
+            allowed_hosts_resolver: None,
+            egress_credentials: Vec::new(),
             hint_cache: None,
             file_cache: Arc::new(crate::file_cache::FileReadCache::new()),
             spill_dir: None,
@@ -183,6 +194,21 @@ impl ToolContext {
 
     pub fn with_sandbox(mut self, settings: Arc<omnicode_sandbox::SandboxSettings>) -> Self {
         self.sandbox = Some(settings);
+        self
+    }
+
+    pub fn with_allowed_hosts(mut self, hosts: Option<Vec<String>>) -> Self {
+        self.allowed_hosts = hosts;
+        self
+    }
+
+    pub fn with_allowed_hosts_resolver(mut self, resolver: AllowedHostsResolver) -> Self {
+        self.allowed_hosts_resolver = Some(resolver);
+        self
+    }
+
+    pub fn with_egress_credential(mut self, credential: omnicode_egress::BrokerCredential) -> Self {
+        self.egress_credentials.push(credential);
         self
     }
 

@@ -81,6 +81,12 @@ All outbound HTTP uses `crates/egress` over rustls:
 - private/loopback targets refused unless allowed;
 - each redirect hop re-validated, redirects bounded;
 - response body and redirect counts bounded.
+- **Sandboxed Bash egress**: exec-policy `hosts` amendments run through a per-run loopback proxy
+  with a random token, host allowlist (exact/`*.suffix`), server-side credential header injection
+  for plain HTTP, DNS pinning with private-address refusal, and a minimal proxy-only child
+  environment (secret env vars dropped). HTTPS `CONNECT` tunnels are allowlisted and DNS-pinned but
+  not TLS-terminated. Without a proxy path (network-isolated sandbox and no explicit
+  `network_shared`) the command is refused with the existing hosts copy.
 
 ## Secrets
 

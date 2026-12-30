@@ -38,8 +38,8 @@ pub mod truncate;
 
 pub use contract::Spill;
 pub use contract::{
-    CallRequest, Disclosure, SideEffect, Tool, ToolAccess, ToolAccesses, ToolContext, ToolMeta,
-    ToolOutput, ToolResult, ToolSource, ToolUpdate, ToolUpdateCallback,
+    AllowedHostsResolver, CallRequest, Disclosure, SideEffect, Tool, ToolAccess, ToolAccesses,
+    ToolContext, ToolMeta, ToolOutput, ToolResult, ToolSource, ToolUpdate, ToolUpdateCallback,
 };
 pub use execution::{AfterToolHook, METADATA_MAX_BYTES, ToolCallInfo};
 pub use file_cache::{FileReadCache, FileStamp};

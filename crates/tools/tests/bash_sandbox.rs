@@ -87,11 +87,22 @@ async fn auto_mode_falls_back_to_direct_with_sandbox_note() {
 }
 
 #[tokio::test]
-async fn hosts_amendment_refuses_the_command() {
+async fn hosts_amendment_refuses_the_command_without_proxy_path() {
     let dir = tempfile::tempdir().unwrap();
     let r = registry();
     let sched = Scheduler::new();
-    let mut ctx = ToolContext::new(dir.path());
+    // Network-isolated sandbox cannot reach the loopback broker -> old refusal.
+    let mut ctx = ctx_with(
+        dir.path(),
+        SandboxSettings {
+            mode: SandboxMode::Auto,
+            backend: None,
+            network_shared: false,
+            write_roots: None,
+            deny_read_paths: Vec::new(),
+            cgroup_limits: Default::default(),
+        },
+    );
     ctx.allowed_hosts = Some(vec!["api.example.com".into()]);
     let res = sched
         .run_one(
@@ -108,6 +119,32 @@ async fn hosts_amendment_refuses_the_command() {
     assert!(res.content.contains("Command not run"), "{}", res.content);
     assert!(res.content.contains("api.example.com"), "{}", res.content);
     assert!(!res.content.contains("should-not-run"), "{}", res.content);
+}
+
+#[tokio::test]
+async fn hosts_amendment_runs_through_broker_when_proxy_path_available() {
+    let dir = tempfile::tempdir().unwrap();
+    let r = registry();
+    let sched = Scheduler::new();
+    let mut ctx = ToolContext::new(dir.path());
+    ctx.allowed_hosts = Some(vec!["api.example.com".into()]);
+    let res = sched
+        .run_one(
+            &r,
+            &CallRequest {
+                call_id: "1".into(),
+                name: "Bash".into(),
+                args: json!({"command": "printf '%s' \"$HTTPS_PROXY\""}),
+            },
+            &ctx,
+        )
+        .await;
+    assert!(!res.is_error, "{}", res.content);
+    assert!(
+        res.content.contains("http://omnicode:") && res.content.contains("@127.0.0.1:"),
+        "{}",
+        res.content
+    );
 }
 
 #[tokio::test]

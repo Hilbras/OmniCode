@@ -94,6 +94,8 @@ timeout = 5
             output_path: None,
             detached: true,
             sandbox_launch: None,
+            env: None,
+            keep_alive: None,
         })
         .unwrap();
     let _ = manager.wait(&id, 3_000);

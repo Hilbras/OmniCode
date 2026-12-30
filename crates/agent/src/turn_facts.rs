@@ -61,6 +61,12 @@ pub(crate) fn context_facts(
         path_policy: Some(path_policy.clone()),
         sandbox: config.shell_policy.as_ref().and_then(|s| s.sandbox.clone()),
         allowed_hosts: None,
+        allowed_hosts_resolver: config.shell_policy.as_ref().map(|policy| {
+            let policy = policy.clone();
+            Arc::new(move |command: &str| policy.allowed_hosts_for(command))
+                as omnicode_tools::context::AllowedHostsResolver
+        }),
+        egress_credentials: config.egress_credentials.clone(),
         hint_cache: config.hint_cache.clone(),
         file_cache: config.file_cache.clone(),
         spill_dir: config.spill_dir.clone(),

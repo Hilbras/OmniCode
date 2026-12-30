@@ -77,6 +77,13 @@ impl ManagedTask {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(env) = &spec.env {
+            command.env_clear();
+            for (key, value) in env {
+                command.env(key, value);
+            }
+        }
+        let keep_alive = spec.keep_alive.clone();
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -162,6 +169,7 @@ impl ManagedTask {
         let wait_task = task.clone();
         let done_tx = spec.done_tx;
         std::thread::spawn(move || {
+            let _keep_alive = keep_alive;
             let status = child.wait();
             let deadline = Instant::now() + Duration::from_millis(100);
             while active.load(Ordering::SeqCst) > 0 && Instant::now() < deadline {

@@ -296,7 +296,9 @@ fn classify_egress(err: &EgressError) -> RetryClass {
         | EgressError::NoHost(_)
         | EgressError::PrivateNetwork(_)
         | EgressError::TooManyRedirects(_)
-        | EgressError::BodyTooLarge { .. } => RetryClass::InvalidRequest,
+        | EgressError::BodyTooLarge { .. }
+        | EgressError::HostNotAllowed(_)
+        | EgressError::Broker(_) => RetryClass::InvalidRequest,
     }
 }
 
@@ -317,6 +319,8 @@ fn redact_egress(err: &EgressError, keys: &[String]) -> EgressError {
         },
         EgressError::Http(text) => EgressError::Http(redact_keys(text, keys)),
         EgressError::Request(text) => EgressError::Request(redact_keys(text, keys)),
+        EgressError::HostNotAllowed(text) => EgressError::HostNotAllowed(redact_keys(text, keys)),
+        EgressError::Broker(text) => EgressError::Broker(redact_keys(text, keys)),
     }
 }
 

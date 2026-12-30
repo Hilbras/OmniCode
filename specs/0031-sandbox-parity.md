@@ -1,14 +1,15 @@
 # Sandbox parity (0031)
 
 Status: **0031a implemented 2026-12-30** (`crates/sandbox`, `crates/config`,
-`crates/sdk`, `crates/tools`, `crates/tasks`) and **0031b implemented 2026-12-30**
+`crates/sdk`, `crates/tools`, `crates/tasks`), **0031b implemented 2026-12-30**
 (`crates/sandbox` Seatbelt profile/plan + probe, Windows AppContainer/Job Object
-builder + probe, selection/probe integration, cross-backend conformance suite);
-**0031c** (egress broker + Docker egress/ownership) remains planned.
+builder + probe, selection/probe integration, cross-backend conformance suite), and
+**0031c implemented 2026-12-30** (`crates/egress` local broker + DNS pinning,
+`crates/tools` Bash proxy env/child-env sanitization, `crates/agent` host resolver
+and hosts gate, Docker egress/ownership semantics). Spec 0031 is complete.
 
 Old reference (behavior only): `packages/Kaos/src/sandbox/*` (`bwrap`, `seatbelt`,
 `windows`, `selection`, `availability`, `paths`, `execution`), `packages/Tools/src/os/bash/sandbox.ts`.
-Continuation: 0031c section below.
 
 ## Requirements (0031)
 
@@ -23,11 +24,11 @@ Continuation: 0031c section below.
   0031b**.
 - R5: `deny_read_paths` enforced on supporting backends; plain `bwrap` keeps its refusal.
 - R6: Egress broker enforces host allowlist, injects keys without exposing them in child env, refuses
-  disallowed hosts with the existing copy; DNS pinning unit tests — **planned 0031c**.
+  disallowed hosts with the existing copy; DNS pinning unit tests — **implemented 0031c**.
 - R7: Bash with a sandbox plan still writes the workspace, cannot write the host tempdir, and `/etc`
   stays read-only; extended with landlock/seatbelt coverage.
-- R8: Hosts amendment refuses when no proxy path exists; explicit network shared passes — refusal
-  exists today; proxy path lands in 0031c.
+- R8: Hosts amendment refuses when no proxy path exists; explicit network shared passes —
+  **implemented 0031c** (network-isolated sandbox has no proxy path; shared/unconfigured network does).
 
 ## 0031a implementation (Linux)
 
@@ -179,6 +180,93 @@ matrix, selection/prepare of platform plans, and capability/probe shape.
 - `crates/sandbox/tests/linux_selection.rs`: fake probe now includes `seatbelt`/`appcontainer`
   fields and verifies platform backends join selection and read-denial routing.
 
+## 0031c implementation (egress broker + Docker egress/ownership)
+
+### Egress broker (`crates/egress/src/{broker.rs,broker_server.rs,broker_request.rs,broker_http.rs,dns.rs}`)
+
+- `RunningBroker::start(BrokerConfig)` binds a loopback-only ephemeral port and runs a
+  thread-per-connection forward proxy. `RunningBroker::start_on` refuses non-loopback addresses.
+- **Per-run auth**: a 128-bit random token (`getrandom`) is embedded in the proxy URL
+  (`http://omnicode:<hex>@127.0.0.1:<port>`); every request must present
+  `Proxy-Authorization: Basic base64(omnicode:<token>)` (Bearer token accepted as an alias).
+  Missing/wrong auth returns `407` with `Proxy-Authenticate: Basic realm="omnicode"`; tokens are
+  redacted in `Debug` output.
+- **Host allowlist**: exact case-insensitive hosts, trailing-dot normalization and `*.suffix`
+  wildcards (`host_allowed`). Plain HTTP absolute-URI requests and HTTPS `CONNECT host:port` both
+  enforce the allowlist; disallowed hosts get `403` with the allowed hosts and the exact old
+  `host_restriction_denial_copy` (mirrors `omnicode_sandbox::host_restriction_denial_message`).
+- **Credential injection**: `BrokerCredential { host, header, value }` rules inject/replace headers
+  server-side for matching hosts on forwarded plain HTTP requests; client `Authorization` for that
+  header and `Proxy-Authorization` are stripped before upstream. Values are redacted in `Debug`
+  and never placed in the proxy URL or child env.
+- **HTTP forwarding**: origin-form rewrite, hop-by-hop header stripping, `Host`/`Content-Length`
+  normalization, request body cap (`max_body_bytes`, default 8 MiB, `413` over cap; chunked
+  request bodies return `501`), raw upstream response forwarding with `Connection: close`.
+- **CONNECT tunneling**: allowlist + DNS pinning, then raw bidirectional byte tunnel (no TLS
+  termination, so encrypted tunnel payloads are not header-injected).
+- **DNS pinning**: `DnsPinner` resolves each host once through an injectable `HostResolver`
+  (`SystemResolver` via `ToSocketAddrs` today; hickory-dns can implement the trait), rejects
+  private/loopback/link-local/CGNAT/IPv4-mapped results unless `allow_private_network`, caches the
+  pinned addresses for the broker lifetime (rebinding answers are never consulted), and connects
+  directly to the pinned `SocketAddr`. Literal IPs skip DNS and use the same private check.
+- **Child env**: `RunningBroker::proxy_env()` emits upper/lower `HTTP_PROXY`/`HTTPS_PROXY`/
+  `ALL_PROXY` + `NO_PROXY`; `child_env_with_proxy` keeps only a minimal safe whitelist (`PATH`,
+  `HOME`, `TERM`, locale, `TMPDIR`, …) plus those proxy vars, so provider/secret env vars are
+  not exposed. `RunningBroker::proxy_url_for(host)`/`proxy_env_for(host)` are the hooks for an
+  exec backend that needs a gateway hostname instead of loopback.
+
+### Hosts amendment + Bash wiring
+
+- `ShellPolicy::allowed_hosts_for(command)` returns the matched allow rule's `hosts`;
+  `ShellPolicy::proxy_path_available()` is true when no sandbox is active or the sandbox settings
+  explicitly enable `network_shared`. `verdict` returns `Allow` when a proxy path exists and keeps
+  the old `host_restriction_denial_message` refusal when the sandbox network is isolated.
+- `AgentConfig.egress_credentials` / `ToolContext.egress_credentials` carry credential injection
+  rules; `turn_facts` installs an `AllowedHostsResolver` from the shell policy and passes
+  credentials to tool contexts.
+- Bash `prepare_command` resolves per-command hosts (explicit `allowed_hosts` or resolver), refuses
+  with the old copy if a network-isolated sandbox or broker startup failure leaves no proxy path,
+  starts a per-run broker (credentials from context; private literals in the allowlist enable local
+  upstream resolution), builds the sanitized proxy env, and passes `keep_alive` through
+  `TaskSpec` so the broker lives until the foreground/background process exits. Both task spawners
+  apply `TaskSpec.env` (clear + set) and hold `keep_alive` in the wait thread.
+- The sandbox plan runs with `network_shared` set as configured, so `bwrap`/`landlock`/`seatbelt`
+  can reach the loopback proxy only when the operator explicitly shares the network; otherwise the
+  hosts amendment refuses (R8).
+
+### Tests (0031c)
+
+- `crates/egress/tests/broker.rs` (6): proxy auth 407, mock upstream allow/injection/POST body,
+  host-specific credentials and redaction, disallowed host 403 with old copy, CONNECT tunnel
+  allow/deny, private DNS refusal + 413, config validation/loopback-only binding.
+- `crates/egress/tests/dns_pin.rs` (4): resolve-once/rebinding cache, private resolution
+  refusal/allow, literal IP checks/unresolved/empty, host normalization.
+- `crates/tools/tests/bash_broker.rs` (2): child env has proxy vars and no secret env names/values;
+  end-to-end curl through Bash/broker to a mock upstream verifies allow, header injection, and
+  disallowed-host refusal.
+- `crates/tools/tests/bash_sandbox.rs`: hosts amendment refusal without proxy path (network-
+  isolated sandbox) and broker proxy path when available.
+- `crates/agent/tests/shell_policy.rs`: hosts amendment refuses without proxy path and passes with
+  explicit `network_shared = true` (Bash runs through broker).
+
+### Docker egress/ownership semantics (hook for W5-16 exec backend)
+
+- Sandboxes without host networking (e.g. Docker `--network none`) are the default and match
+  `network_shared = false`: no network, no broker path, host-limited commands refuse.
+- To use the broker with a container, the Docker exec backend (W5-16) must make the loopback
+  listener reachable from the container (host network, or bridge + host-gateway/port-forward) and
+  call `proxy_env_for(gateway_host)`/`proxy_url_for(gateway_host)`. The broker itself stays
+  loopback-only; W5-16 owns the gateway forward and must not bind it publicly without its own ACL.
+- Ownership: one broker + random token per run/command; the token is injected only into that
+  child's env (`TaskSpec.env` + `keep_alive` lifetime), never into the container environment of
+  other runs or into image/config files. Credentials stay host-side in the broker process and are
+  injected after allowlist/DNS checks; the container receives only the proxy URL and token.
+- `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` (upper+lower) are set; `NO_PROXY`/`no_proxy` are empty so
+  container tools must use the proxy for every host; the allowlist is the only egress policy.
+- Container lifecycle owns broker teardown via `keep_alive` (broker stops when the exec'd process
+  exits); W5-16 must pass `RunningBroker` into its run scope and call `proxy_url_for` only for
+  that container's gateway address.
+
 ## Known gaps and limitations
 
 - Landlock network rules cover TCP bind/connect only (kernel Landlock API); UDP is not restricted
@@ -200,6 +288,13 @@ matrix, selection/prepare of platform plans, and capability/probe shape.
   AppContainer ACLs, `CreateProcess` with `SECURITY_CAPABILITIES`, and Job Object assignment is not
   yet wired into the task launcher (`prepare` refuses on Windows rather than running unsandboxed),
   and `deny_read_paths` is recorded in `AppContainerPlan` for the future ACL application.
-- 0031c (egress broker host allowlist/credential injection/DNS pinning + Docker
-  egress/ownership) is not implemented yet. The exec-policy `hosts` amendment remains fail-closed
-  (refused) until 0031c.
+- Egress broker credential injection applies to forwarded plain HTTP requests; HTTPS `CONNECT`
+  tunnels are allowlisted and DNS-pinned but not TLS-terminated, so encrypted payloads are not
+  header-injected. DNS pinning uses the injectable `HostResolver` trait with the OS resolver
+  (`SystemResolver`); a hickory-dns resolver can be plugged in without changing broker code.
+  Request bodies must use `Content-Length` (chunked request bodies return 501). The broker binds
+  loopback only; Docker's W5-16 exec backend must arrange container reachability (host network or
+  gateway forward) as documented above.
+- Exec-policy `hosts` rules are only enforced when a proxy path exists (no sandbox, explicit
+  `network_shared = true`, or broker startup); otherwise the existing fail-closed refusal copy is
+  returned.

@@ -309,15 +309,29 @@ async fn exec_policy_prompt_asks_and_session_approval_satisfies_it() {
     assert_eq!(events_of(&result, "tool_result").len(), 2);
 }
 
+fn sandbox(network_shared: bool) -> omnicode_sandbox::SandboxSettings {
+    omnicode_sandbox::SandboxSettings {
+        mode: omnicode_sandbox::SandboxMode::Auto,
+        backend: None,
+        network_shared,
+        write_roots: None,
+        deny_read_paths: Vec::new(),
+        cgroup_limits: Default::default(),
+    }
+}
+
 #[tokio::test]
 async fn exec_policy_hosts_amendment_refuses_the_command() {
     let dir = tempfile::tempdir().unwrap();
     let mut cfg = AgentConfig::new(dir.path(), "test-model");
     cfg.permission_mode = "yolo".into();
-    cfg.shell_policy = Some(policy(Some(exec(serde_json::json!({
+    let mut shell = policy(Some(exec(serde_json::json!({
         "version": 1,
         "rules": [{"decision": "allow", "prefix": "curl", "hosts": ["api.example.com"]}]
-    })))));
+    }))));
+    // Network-isolated sandbox: loopback proxy is unreachable -> old refusal.
+    shell.sandbox = Some(Arc::new(sandbox(false)));
+    cfg.shell_policy = Some(shell);
     let hooks = Scripted::new(vec![
         bash_step("b1", "curl https://api.example.com/x"),
         final_step(),
@@ -331,6 +345,28 @@ async fn exec_policy_hosts_amendment_refuses_the_command() {
     let out = tr[0].payload["output"].as_str().unwrap();
     assert!(out.contains("api.example.com"), "{out}");
     assert!(out.contains("Command not run"), "{out}");
+}
+
+#[tokio::test]
+async fn exec_policy_hosts_amendment_passes_with_explicit_network_shared() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = AgentConfig::new(dir.path(), "test-model");
+    cfg.permission_mode = "yolo".into();
+    let mut shell = policy(Some(exec(serde_json::json!({
+        "version": 1,
+        "rules": [{"decision": "allow", "prefix": "printf", "hosts": ["api.example.com"]}]
+    }))));
+    shell.sandbox = Some(Arc::new(sandbox(true)));
+    cfg.shell_policy = Some(shell);
+    let hooks = Scripted::new(vec![bash_step("b1", "printf broker-ok"), final_step()]);
+    let registry = Arc::new(registry());
+    let mut history = vec![omnicode_providers::Message::user("printf")];
+    let mut emits = Vec::new();
+    let result = run_turn(&cfg, registry, &hooks, &mut history, &mut emits).await;
+    let tr = events_of(&result, "tool_result");
+    assert_eq!(tr[0].payload["is_error"], false, "{:?}", tr[0].payload);
+    let out = tr[0].payload["output"].as_str().unwrap();
+    assert!(out.contains("broker-ok"), "{out}");
 }
 
 #[tokio::test]

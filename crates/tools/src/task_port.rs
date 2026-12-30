@@ -106,6 +106,12 @@ pub struct TaskSpec {
     pub detached: bool,
     /// Optional Linux sandbox enforcement applied in the child before `exec`.
     pub sandbox_launch: Option<omnicode_sandbox::SandboxLaunch>,
+    /// When set, the child gets a cleared environment containing only these
+    /// variables (used for broker-proxied, credential-filtered commands).
+    pub env: Option<Vec<(String, String)>>,
+    /// Keeps a resource (e.g. the per-run egress broker) alive until the
+    /// spawned process exits.
+    pub keep_alive: Option<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 pub trait TaskPort: Send + Sync {

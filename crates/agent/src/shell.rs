@@ -46,11 +46,39 @@ impl ShellPolicy {
         Self::default()
     }
 
+    /// Whether a command with an exec-policy `hosts` amendment has a proxy
+    /// path to enforce it: without a sandbox, or with an explicitly shared
+    /// sandbox network (so the loopback broker is reachable). A network-isolated
+    /// sandbox has no proxy path and the amendment must refuse.
+    pub fn proxy_path_available(&self) -> bool {
+        match &self.sandbox {
+            Some(settings) if settings.is_enabled() => settings.network_shared,
+            _ => true,
+        }
+    }
+
+    /// Hosts allowlist attached to the matched allow rule for `command`, if any.
+    pub fn allowed_hosts_for(&self, command: &str) -> Option<Vec<String>> {
+        let exec = self.exec.as_ref()?;
+        let matched = match_exec_policy(command, exec, true);
+        if matched.decision != ExecDecision::Allow {
+            return None;
+        }
+        let hosts = matched
+            .rule
+            .as_ref()
+            .map(|rule| rule.hosts.clone())
+            .unwrap_or_default();
+        (!hosts.is_empty()).then_some(hosts)
+    }
+
     /// Verdict pass, run early in the chain (before session approvals):
     /// - dangerous guard: `dangerous` asks in every mode (including yolo);
     ///   `unanalyzable` asks outside yolo.
-    /// - exec policy: `forbidden` denies, `allow` approves (and a `hosts`
-    ///   amendment denies because network cannot be confined to hosts).
+    /// - exec policy: `forbidden` denies, `allow` approves; a `hosts`
+    ///   amendment passes when a proxy path exists (Bash runs the command
+    ///   through the local egress broker) and refuses with the old copy when
+    ///   the sandbox network is isolated.
     pub fn verdict(&self, mode: &str, command: &str) -> Option<ShellVerdict> {
         if self.dangerous_guard {
             match analyze_command_line(command) {
@@ -88,7 +116,7 @@ impl ShellPolicy {
                     .as_ref()
                     .map(|r| r.hosts.clone())
                     .unwrap_or_default();
-                if hosts.is_empty() {
+                if hosts.is_empty() || self.proxy_path_available() {
                     Some(ShellVerdict::Allow)
                 } else {
                     Some(ShellVerdict::Deny(
