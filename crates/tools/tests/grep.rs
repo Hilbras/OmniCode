@@ -194,7 +194,20 @@ async fn grep_content_flags_context_and_filters() {
         negative.content
     );
     let no_match = grep(&sched, &registry, &ctx, json!({"pattern": "zzzz"})).await;
-    assert_eq!(no_match.content, "(no matches)");
+    assert!(
+        no_match.content.contains("No non-sensitive matches found"),
+        "{}",
+        no_match.content
+    );
+    // The filtered notice is reported without correlating to the pattern (no
+    // sensitive-file content oracle).
+    assert!(
+        no_match
+            .content
+            .contains("Filtered 1 sensitive file(s): .env"),
+        "{}",
+        no_match.content
+    );
 }
 
 #[tokio::test]

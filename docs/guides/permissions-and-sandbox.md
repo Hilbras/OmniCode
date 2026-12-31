@@ -141,7 +141,8 @@ Modes:
 - `off` — never wrap commands.
 - `auto` — wrap when a backend is available; otherwise run directly and record the reason (a
   probed backend that fails to build, or a configured `deny_read_paths`, still refuses).
-- `required` — refuse to run when no backend is available.
+- `required` — refuse to run when no backend is available. Background Bash tasks strip bwrap's
+  `--die-with-parent` so detached tasks are not killed when the spawning turn thread exits.
 
 ## Egress broker
 

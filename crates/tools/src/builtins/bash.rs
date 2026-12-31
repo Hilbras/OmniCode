@@ -118,10 +118,16 @@ impl Tool for BashTool {
             Ok(ms) => ms,
             Err(e) => return ToolResult::err(e),
         };
-        let prepared = match prepare_command(ctx, command, allowed_hosts) {
+        let mut prepared = match prepare_command(ctx, command, allowed_hosts) {
             Ok(prepared) => prepared,
             Err(error) => return error,
         };
+        if run_in_background {
+            // Background tasks are detached and outlive the spawning turn.
+            // bwrap's --die-with-parent is tied to the spawning thread and
+            // would kill the task as soon as that thread exits.
+            prepared.args.retain(|arg| arg != "--die-with-parent");
+        }
         let port: Arc<dyn TaskPort> = match &ctx.task_port {
             Some(port) => port.clone(),
             None => InlineTaskManager::global(),

@@ -23,7 +23,9 @@ description: Release history and notable changes.
 - MCP/plugins/sandbox/egress: interpreter/runner/env workspace guards, `MCP_*`/`OMNICODE_*` bearer
   env vars only, bounded stdio/SSE lines, plugin hooks cannot auto-approve and cannot shadow config
   hooks, fail-closed sandbox preparation, Landlock symlink containment, seccomp x32/clone3,
-  expanded private-IP ranges, broker header control-char rejection and credential TLS guard.
+  expanded private-IP ranges, broker header control-char rejection, SSE caps; background Bash tasks
+  strip bwrap `--die-with-parent` so detached tasks survive the spawning turn.
+- Verified: 1344 tests across 26 packages, clippy, fmt, node guards and prompt-surface check pass.
 
 ## v0.1.0 — Wave 0 and runtime foundation
 

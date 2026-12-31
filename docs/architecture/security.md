@@ -105,9 +105,12 @@ All outbound HTTP uses `crates/egress` over rustls:
   process without an isolated network namespace.
 - Private-address checks also reject NAT64 (`64:ff9b::/32`), 6to4 (`2002::/16`), Teredo
   (`2001::/32`), multicast, site-local, `0.0.0.0/8`, multicast and reserved IPv4 ranges.
-- The broker rejects control characters in header names/values (no bare CR/LF smuggling), refuses
-  plaintext `http://` requests for hosts with injected credentials (use `CONNECT`), and SSE/stdio
-  MCP streams are size-bounded.
+- The broker rejects control characters in header names/values (no bare CR/LF smuggling), and
+  SSE/stdio MCP streams are size-bounded.
+- Known limitation: because credential injection happens on plain HTTP proxy requests (HTTPS
+  `CONNECT` tunnels are not terminated), a configured credential host reached over plain `http://`
+  in the broker receives its credential in cleartext; the broker accepts any port for allowed
+  hosts.
 
 ## Secrets
 

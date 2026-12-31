@@ -94,11 +94,12 @@ pub(crate) fn tool_allowed(profile: &AgentProfile, name: &str, role: AgentRole) 
     if DELEGATE_BLOCKED_TOOLS.contains(&name) {
         return false;
     }
-    if DELEGATE_LEAF_BLOCKED_TOOLS.contains(&name) && role != AgentRole::Orchestrator {
-        return false;
+    if DELEGATE_LEAF_BLOCKED_TOOLS.contains(&name) {
+        return role == AgentRole::Orchestrator || name != "Agent";
     }
-    // The profile allowlist/disallowedTools always applies, including for
-    // orchestrator-role children.
+    if name == "Agent" && role == AgentRole::Orchestrator {
+        return true;
+    }
     profile.tool_allowed(name)
 }
 

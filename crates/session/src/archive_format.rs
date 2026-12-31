@@ -181,8 +181,8 @@ pub fn validate_wire_bytes(
         .map_err(|_| SessionTransferError::InvalidArchive("wire log is not UTF-8".into()))?;
     let mut records = Vec::new();
     let mut prev = String::new();
-    let mut next_seq = 1u64;
     for (line_idx, line) in text.lines().enumerate() {
+        let next_seq = line_idx as u64 + 1;
         if line.trim().is_empty() {
             return Err(SessionTransferError::InvalidArchive(format!(
                 "wire line {} is blank",
@@ -216,7 +216,6 @@ pub fn validate_wire_bytes(
             )));
         }
         prev = record.hash.clone();
-        next_seq += 1;
         records.push(record);
     }
     Ok(records)

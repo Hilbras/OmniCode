@@ -108,12 +108,18 @@ impl SessionHandle {
             if affected.is_empty() {
                 note = Some("no recorded file-history turns in the reverted range".into());
             } else {
+                let meta = self.meta();
+                let workspace_root = if meta.work_dir.trim().is_empty() {
+                    self.options.cwd.clone()
+                } else {
+                    std::path::PathBuf::from(&meta.work_dir)
+                };
                 apply_composite_restore(
                     &store,
                     &affected,
                     restore_turn,
                     request.force,
-                    &self.options.cwd,
+                    &workspace_root,
                     &mut snapshots,
                     &mut restored,
                     &mut deleted,

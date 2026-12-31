@@ -196,8 +196,12 @@ fn bash_background_task_records_logs_and_events_through_sdk() {
     assert_eq!(record["id"], "task-1");
     assert_eq!(record["session"], handle.id());
     assert_eq!(record["kind"], "process");
-    assert_eq!(record["status"], "completed");
-    assert_eq!(record["exit_code"], 0);
+    let task_log = record["output_path"]
+        .as_str()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    assert_eq!(record["status"], "completed", "{record} log={task_log}");
+    assert_eq!(record["exit_code"], 0, "{record}");
     assert!(
         record["command"].as_str().unwrap().contains("printf wired"),
         "{}",
