@@ -18,6 +18,7 @@ pub mod openapi;
 pub mod openapi_routes;
 pub mod openapi_routes_actions;
 pub mod openapi_routes_settings;
+pub mod openapi_routes_surfaces;
 pub mod routes;
 pub mod schema;
 pub mod service;

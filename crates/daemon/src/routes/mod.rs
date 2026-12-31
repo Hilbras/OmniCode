@@ -31,6 +31,7 @@ pub mod questions;
 pub mod search;
 pub mod sessions;
 pub mod skills;
+pub mod surfaces;
 pub mod tools;
 pub mod uploads;
 pub mod workspaces;
@@ -118,6 +119,36 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/skills/{name}/activate", post(skills::activate))
         .route("/tools", get(tools::list))
         .route("/search", get(search::search))
+        .route("/sessions/{id}/memory", get(surfaces::memory_list))
+        .route("/sessions/{id}/memory/{memory}", get(surfaces::memory_get))
+        .route(
+            "/sessions/{id}/memory/{memory}/confirm",
+            post(surfaces::memory_confirm),
+        )
+        .route(
+            "/sessions/{id}/memory/{memory}/forget",
+            post(surfaces::memory_forget),
+        )
+        .route("/sessions/{id}/tasks", get(surfaces::task_list))
+        .route(
+            "/sessions/{id}/tasks/{task}/stop",
+            post(surfaces::task_stop),
+        )
+        .route(
+            "/sessions/{id}/cron",
+            get(surfaces::cron_list).post(surfaces::cron_add),
+        )
+        .route(
+            "/sessions/{id}/cron/{job}",
+            axum::routing::delete(surfaces::cron_remove),
+        )
+        .route("/sessions/{id}/history", get(surfaces::history))
+        .route("/sessions/{id}/history/{turn}", get(surfaces::history_turn))
+        .route(
+            "/sessions/{id}/history/{turn}/restore",
+            post(surfaces::history_restore),
+        )
+        .route("/sessions/{id}/runtime", get(surfaces::runtime))
         .route(
             "/sessions/{id}/workspaces",
             get(workspaces::list)

@@ -151,3 +151,48 @@ pub struct SearchResponse {
     /// Unindexed live-tail hits merged from open sessions.
     pub live_tail: usize,
 }
+
+/// `GET /api/v1/sessions/{id}/memory` query.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryListQuery {
+    pub scope: Option<String>,
+    pub status: Option<String>,
+    pub limit: Option<usize>,
+}
+
+/// Confirm/forget bodies.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryConfirmBody {}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryForgetBody {
+    pub reason: Option<String>,
+}
+
+/// `GET /api/v1/sessions/{id}/tasks` query.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskQuery {
+    pub active_only: Option<bool>,
+    pub limit: Option<usize>,
+}
+
+/// `POST /api/v1/sessions/{id}/cron`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CronAddBody {
+    pub schedule: String,
+    pub prompt: String,
+    #[serde(default)]
+    pub recurring: Option<bool>,
+}
+
+/// `GET /api/v1/sessions/{id}/history` query.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryQuery {
+    pub limit: Option<usize>,
+}

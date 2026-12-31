@@ -146,6 +146,19 @@ id, so re-sending identical bytes is idempotent.
 | `POST /api/v1/sessions/{id}/uploads` | interactive | `{name, data_base64}`; basename only; decoded ≤ `min(8 MiB, 3/4·(max_body_bytes−4 KiB))`; `409` at 200 uploads |
 | `GET /api/v1/sessions/{id}/uploads` | read | Stored uploads (`id`, `name`, `bytes`, `path`) |
 | `GET /api/v1/sessions/{id}/uploads/{upload}` | read | Raw bytes (`application/octet-stream`, `Content-Disposition`) |
+| `GET /api/v1/sessions/{id}/memory?scope=&status=&limit=` | read | `{enabled, records, truncated}` for the session's workspace and session scope |
+| `GET /api/v1/sessions/{id}/memory/{memory}` | read | One visible memory (`404` when missing or out of scope) |
+| `POST /api/v1/sessions/{id}/memory/{memory}/confirm` | interactive | `unverified` → `trusted` (`confirmed`/`unchanged`/`not_active`) |
+| `POST /api/v1/sessions/{id}/memory/{memory}/forget` | interactive | `{reason?}`; invalidates the memory (`forgotten`/`not_active`) |
+| `GET /api/v1/sessions/{id}/tasks?active_only=&limit=` | read | Background tasks from the shared task manager |
+| `POST /api/v1/sessions/{id}/tasks/{task}/stop` | interactive | `{stopped}` (idempotent) |
+| `GET /api/v1/sessions/{id}/cron` | read | `{jobs, next_fire_at}` |
+| `POST /api/v1/sessions/{id}/cron` | interactive | `{schedule, prompt, recurring?}`; rejected schedules `400` |
+| `DELETE /api/v1/sessions/{id}/cron/{job}` | interactive | Remove a job (`404` when unknown) |
+| `GET /api/v1/sessions/{id}/history?limit=` | read | `{turns, total, status}` |
+| `GET /api/v1/sessions/{id}/history/{turn}` | read | The turn's diff |
+| `POST /api/v1/sessions/{id}/history/{turn}/restore` | interactive | Restore the turn's files; `400` unless the experimental file-restore flag is on |
+| `GET /api/v1/sessions/{id}/runtime` | read | `{session_id, prompt_running, permission_mode, plan_mode, last_seq}` |
 | `GET /api/v2/mcp` | read | Configured MCP servers with transport, enabled, target, auth, OAuth status, `pending` |
 | `POST /api/v2/mcp` | admin | `{name, config}` in the `mcpServers` shape; `409 conflict` |
 | `PATCH /api/v2/mcp/{name}` | admin | `{enabled?, config?}` |

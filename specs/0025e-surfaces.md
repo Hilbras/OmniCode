@@ -49,6 +49,35 @@ with them.
   the index-only `Harness` search. Unknown sessions answer `404 not_found`
   (`search_finds_indexed_and_live_tail_events`).
 
+### 0025e-2 — Memory, tasks, cron, history, runtime
+
+- R46. Memory (`routes/surfaces.rs`, `service/surfaces.rs`): `GET
+  /api/v1/sessions/{id}/memory?scope=&status=&limit=` returns `{enabled, records, truncated}`
+  from `sdk::memory_control::list_memories` for the session's workspace and session id (the
+  store is on by default and the flag comes from the layered config, so disabling it through
+  `PUT /api/v1/config` is honoured on the next request); `GET …/memory/{id}` returns one
+  visible memory (`404` when missing or out of scope); `POST …/memory/{id}/confirm` raises an
+  unverified memory to `trusted` (`confirmed`, `unchanged` with the reason, or `not_active`);
+  `POST …/memory/{id}/forget` `{reason?}` invalidates it (`forgotten`/`not_active`). Memory
+  writes belong to the tools; the daemon only lists, confirms and forgets. All three memory
+  mutations are the SDK helpers the `/memory` TUI commands use, including their durable
+  session events.
+- R47. Tasks: `GET /api/v1/sessions/{id}/tasks?active_only=&limit=` lists the session's
+  background tasks from the same shared `TaskManager` the tools use (empty list when none);
+  `POST …/tasks/{task}/stop` stops one (`{stopped: false}` for unknown ids, matching the tool's
+  idempotent stop).
+- R48. Cron: `GET /api/v1/sessions/{id}/cron` returns `{jobs, next_fire_at}` (the closest of the
+  job `next_fire_at` values) from the session's `CronPort`; `POST …/cron`
+  `{schedule, prompt, recurring?}` validates through the same schedule parser the `CronCreate`
+  tool uses and answers the job view (`400` for a rejected schedule); `DELETE …/cron/{job}`
+  removes one (`404` for unknown ids).
+- R49. History: `GET /api/v1/sessions/{id}/history?limit=` returns the recorded turns (most
+  recent `limit`), their total and the store status; `GET …/history/{turn}` returns that turn's
+  diff; `POST …/history/{turn}/restore` restores the turn's files but is refused with `400`
+  unless the experimental file-restore flag is on (the same message the `RestoreFile` tool
+  uses). `GET /api/v1/sessions/{id}/runtime` reports `{session_id, prompt_running,
+  permission_mode, plan_mode, last_seq}` for a client that only needs the live flags.
+
 ## Tests
 
 - `crates/daemon/src/service/{fs,uploads}.rs` unit tests (5): policy verdicts and display paths,
@@ -57,3 +86,7 @@ with them.
   `sensitive`, `hard_denied`), workspace add/list/remove and the new root taking effect, upload
   bounds/listing/download/traversal, and search over indexed plus live-tail events with filters,
   a 404 for an unknown session and the read grant.
+- `crates/daemon/tests/surfaces_routes.rs` (3): memory list/confirm/forget with the enabled flag,
+  the disable-then-enable path and the read grant; tasks list/stop, cron list/create/reject/
+  delete and the runtime flags with `404`s for unknown sessions; history turns/diff and the
+  file-restore gate.

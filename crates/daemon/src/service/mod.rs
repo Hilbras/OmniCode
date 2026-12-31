@@ -12,6 +12,7 @@ pub mod providers_view;
 pub mod sessions;
 pub mod sessions_actions;
 pub mod settings;
+pub mod surfaces;
 pub mod uploads;
 pub mod workspaces;
 

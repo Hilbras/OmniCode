@@ -5,6 +5,18 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon memory, tasks, cron, history (W3-05 part 2)
+
+- Memory routes per session (`GET /memory`, `GET /memory/{id}`, `POST …/confirm`,
+  `POST …/forget`) over the same `sdk::memory_control` helpers the `/memory` TUI uses, so
+  confirm/forget keep their durable session events; the list reports `enabled` from the layered
+  config and a disable takes effect on the next request.
+- Tasks (`GET /tasks`, `POST /tasks/{task}/stop`) over the shared task manager, cron
+  (`GET|POST /cron`, `DELETE /cron/{job}`) over the `CronPort` schedule parser, history
+  (`GET /history`, `GET /history/{turn}`, `POST /history/{turn}/restore` gated by the
+  file-restore flag) and `GET /runtime` for the live session flags.
+- Tests: daemon +3 (`tests/surfaces_routes.rs`); contracts regenerated.
+
 ## Unreleased — daemon FS, workspaces, uploads, search (W3-05 part 1)
 
 - Filesystem routes under the agent's own `PathPolicy`: `GET /sessions/{id}/fs`,

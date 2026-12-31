@@ -8,6 +8,7 @@ use crate::models::*;
 use crate::openapi::{Access, Register, RouteSpec, register};
 use crate::openapi_routes_actions::ACTION_ROUTES;
 use crate::openapi_routes_settings::SETTINGS_ROUTES;
+use crate::openapi_routes_surfaces::SURFACE_ROUTES;
 use crate::routes::auth::ExchangeBody;
 use crate::routes::sessions::{CreateBody, ForkBody, ListQuery, PatchBody};
 use schemars::JsonSchema;
@@ -324,5 +325,9 @@ pub static ROUTES: &[RouteSpec] = &[
 
 /// Every route, in table order.
 pub fn routes() -> impl Iterator<Item = &'static RouteSpec> {
-    ROUTES.iter().chain(ACTION_ROUTES).chain(SETTINGS_ROUTES)
+    ROUTES
+        .iter()
+        .chain(ACTION_ROUTES)
+        .chain(SETTINGS_ROUTES)
+        .chain(SURFACE_ROUTES)
 }
