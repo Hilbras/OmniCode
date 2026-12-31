@@ -373,16 +373,17 @@ async fn debug_routes_are_gated_off_by_default_and_admin_only_when_enabled() {
     )
     .await;
     assert_error(&denied, 403, "forbidden_grant");
-}
 
-#[tokio::test]
-async fn debug_routes_follow_the_environment_flag() {
-    // SAFETY: this integration test binary runs a single test; the variable
-    // is set before the daemon starts and never removed.
+    // The environment flag enables debug routes too. `cargo test` runs the
+    // tests of one binary in threads of one process, so this check runs last
+    // inside this test: a separate test would race on the process
+    // environment with the gate checks above.
+    // SAFETY: no other test in this binary reads OMNICODE_DAEMON_DEBUG; the
+    // variable is set once here and never removed.
     unsafe {
         std::env::set_var("OMNICODE_DAEMON_DEBUG", "1");
     }
-    let td = start_with(|_| {}).await;
-    let subsystems = send(&td, get_path(&td, "/api/v1/debug/subsystems")).await;
+    let env_td = start_with(|_| {}).await;
+    let subsystems = send(&env_td, get_path(&env_td, "/api/v1/debug/subsystems")).await;
     assert_ok(&subsystems, 200);
 }
