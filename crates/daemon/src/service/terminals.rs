@@ -103,7 +103,10 @@ impl TerminalService {
     pub fn issue_ticket(&self, id: &str, role: Role) -> Result<(String, u64), ApiError> {
         // The terminal must exist.
         self.pty.snapshot(id).map_err(map_pty)?;
-        let ticket = self.tickets.issue(id, role, TICKET_TTL_MS, now_ms());
+        let ticket = self
+            .tickets
+            .issue(id, role, TICKET_TTL_MS, now_ms())
+            .map_err(map_pty)?;
         Ok((ticket, TICKET_TTL_MS))
     }
 

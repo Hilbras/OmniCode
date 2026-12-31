@@ -29,14 +29,17 @@ pub struct AttachTickets {
     tickets: Mutex<HashMap<String, Ticket>>,
 }
 
-fn random_ticket() -> String {
+/// A 32-byte random ticket. Fails closed: a RNG error is an error, never an
+/// all-zero (predictable) ticket.
+fn random_ticket() -> Result<String, crate::error::PtyError> {
     let mut bytes = [0u8; 32];
-    let _ = getrandom::getrandom(&mut bytes);
+    getrandom::getrandom(&mut bytes)
+        .map_err(|error| crate::error::PtyError::Io(format!("ticket RNG failed: {error}")))?;
     let mut out = String::with_capacity(64);
     for byte in bytes {
         out.push_str(&format!("{byte:02x}"));
     }
-    out
+    Ok(out)
 }
 
 impl AttachTickets {
@@ -45,19 +48,27 @@ impl AttachTickets {
     }
 
     /// Issue a ticket for `terminal_id` and `role`, valid for `ttl_ms`.
-    pub fn issue(&self, terminal_id: &str, role: Role, ttl_ms: u64, now_ms: i64) -> String {
-        let ticket = random_ticket();
-        if let Ok(mut tickets) = self.tickets.lock() {
-            tickets.insert(
-                ticket.clone(),
-                Ticket {
-                    terminal_id: terminal_id.to_string(),
-                    role,
-                    expires_at_ms: now_ms + ttl_ms as i64,
-                },
-            );
-        }
-        ticket
+    pub fn issue(
+        &self,
+        terminal_id: &str,
+        role: Role,
+        ttl_ms: u64,
+        now_ms: i64,
+    ) -> Result<String, crate::error::PtyError> {
+        let ticket = random_ticket()?;
+        let mut tickets = self
+            .tickets
+            .lock()
+            .map_err(|_| crate::error::PtyError::Io("ticket table poisoned".into()))?;
+        tickets.insert(
+            ticket.clone(),
+            Ticket {
+                terminal_id: terminal_id.to_string(),
+                role,
+                expires_at_ms: now_ms + ttl_ms as i64,
+            },
+        );
+        Ok(ticket)
     }
 
     /// Consume a ticket: `None` when unknown, already used or expired.
@@ -99,8 +110,12 @@ mod tests {
     #[test]
     fn tickets_are_single_use_expiring_and_opaque() {
         let tickets = AttachTickets::new();
-        let first = tickets.issue("term-1", Role::Observer, 30_000, 1_000);
-        let second = tickets.issue("term-1", Role::Controller, 30_000, 1_000);
+        let first = tickets
+            .issue("term-1", Role::Observer, 30_000, 1_000)
+            .expect("ticket");
+        let second = tickets
+            .issue("term-1", Role::Controller, 30_000, 1_000)
+            .expect("ticket");
         assert_eq!(first.len(), 64);
         assert_ne!(first, second);
 
@@ -113,8 +128,12 @@ mod tests {
         assert!(tickets.consume(&second, 31_000).is_none());
         assert!(tickets.consume("bogus", 2_000).is_none());
 
-        tickets.issue("term-2", Role::Observer, 1_000, 0);
-        tickets.issue("term-3", Role::Observer, 10_000, 0);
+        tickets
+            .issue("term-2", Role::Observer, 1_000, 0)
+            .expect("ticket");
+        tickets
+            .issue("term-3", Role::Observer, 10_000, 0)
+            .expect("ticket");
         assert_eq!(tickets.purge(5_000), 1);
         assert_eq!(tickets.len(), 1);
     }

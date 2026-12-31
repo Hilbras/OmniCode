@@ -30,8 +30,8 @@ impl Roles {
     /// controller demotes the newcomer to observer (use [`promote`] to take
     /// over). Returns the role actually granted.
     pub fn attach(&mut self, client: &str, role: Role) -> Role {
-        if self.role_of(client).is_some() {
-            return self.role_of(client).expect("checked");
+        if let Some(role) = self.role_of(client) {
+            return role;
         }
         match role {
             Role::Controller if self.controller.is_none() => {

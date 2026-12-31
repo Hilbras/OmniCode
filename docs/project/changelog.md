@@ -7,6 +7,10 @@ description: Release history and notable changes.
 
 ## Unreleased — WS binary terminal frames (W3-07 / 0054b part 2)
 
+- Fixed: attach tickets now fail closed when the RNG fails (previously a RNG error
+  would have produced an all-zero, predictable ticket); `crates/pty` added to the README
+  crate list.
+
 - `/ws` now carries terminals: JSON `terminal_attach` (single-use ticket) replies
   `terminal_attached {terminal_id, role, snapshot}` and replays the raw tail from `offset` as a
   binary frame (`seq 0`), then forwards live PTY events as binary frames; `terminal_detach` /

@@ -93,6 +93,7 @@ crates/media        image decode/resize/region crop/budget compression and video
 crates/lsp          stdio LSP client pool, server defaults/.omnicode/lsp.toml, code-intelligence formatting
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
 crates/daemon       local daemon: axum over UDS + loopback, auth grants, admission, error envelope, shutdown
+crates/pty          persistent PTY service core: actor/reader/writer threads, bounded queues, VT state, replay, snapshots
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; web/daemon, session, tools, skills, sdk, prompt
 apps/web            Vue 3 web renderer scaffold
