@@ -56,6 +56,7 @@ pub use image::{
     IMAGE_MAX_EDGE_PX_ENV, IMAGE_READ_BYTE_BUDGET_ENV, ImageSection, ResolvedImageConfig,
 };
 pub mod identity;
+pub mod layered;
 pub use identity::{
     DEFAULT_NAME, IDENTITY_NAME_ENV, IDENTITY_SLUG_ENV, IdentitySection, ResolvedIdentity,
 };

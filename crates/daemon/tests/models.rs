@@ -1,5 +1,5 @@
 //! Response models are the OpenAPI schema source; every typed model must
-//! deserialize the live response of its route (spec 0025c R32).
+//! deserialize the live response of its route (spec 0025c R32, 0025d R41).
 
 mod common;
 
@@ -158,4 +158,136 @@ async fn typed_response_models_match_live_responses() {
     )
     .await;
     let _: SessionResponse = model(&fork, 200, "fork");
+}
+
+/// Settings, provider, skill, tool and MCP models against live responses.
+#[tokio::test]
+async fn settings_models_match_live_responses() {
+    let td = start_daemon().await;
+    let token = td.token();
+    let get = |path: &str| HttpRequest::new("GET", path).bearer(token);
+
+    let _: ConfigResponse = model(&send(&td, get("/api/v1/config")).await, 200, "config");
+    let _: ProvidersResponse = model(&send(&td, get("/api/v1/providers")).await, 200, "providers");
+    let _: ModelsCatalog = model(&send(&td, get("/api/v1/models")).await, 200, "models");
+    let _: DiscoveredModels = model(
+        &send(&td, get("/api/v1/providers/anthropic/models")).await,
+        200,
+        "known models",
+    );
+    let added = send(
+        &td,
+        client_request("POST", "/api/v1/providers", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(
+                serde_json::to_vec(&json!({
+                    "id": "acme",
+                    "base_url": "https://api.acme.test/v1",
+                    "models": ["a-1"],
+                }))
+                .unwrap(),
+            ),
+    )
+    .await;
+    let _: ProviderView = model(&added, 200, "add provider");
+    let checked = send(
+        &td,
+        client_request("POST", "/api/v1/providers/acme/check", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(b"{}".to_vec()),
+    )
+    .await;
+    let _: ProviderCheck = model(&checked, 200, "provider check");
+    let _: DiscoveredModels = model(
+        &send(&td, get("/api/v1/providers/acme/models")).await,
+        200,
+        "provider models",
+    );
+    let patched = send(
+        &td,
+        client_request("PATCH", "/api/v1/providers/acme", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(b"{\"models\":[\"a-2\"]}".to_vec()),
+    )
+    .await;
+    let _: ProviderView = model(&patched, 200, "patch provider");
+    let removed = send(
+        &td,
+        client_request("DELETE", "/api/v1/providers/acme", token, "web"),
+    )
+    .await;
+    let _: DeletedResponse = model(&removed, 200, "remove provider");
+
+    let _: SkillsResponse = model(&send(&td, get("/api/v1/skills")).await, 200, "skills");
+    let skill_dir = td.home_dir().join("skills").join("demo");
+    std::fs::create_dir_all(&skill_dir).expect("skill dir");
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: demo\ndescription: Demo\n---\nBody.\n",
+    )
+    .expect("skill");
+    let _: SkillDetail = model(
+        &send(&td, get("/api/v1/skills/demo")).await,
+        200,
+        "skill detail",
+    );
+    let activated = send(
+        &td,
+        client_request("POST", "/api/v1/skills/demo/activate", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(b"{\"args\":\"\"}".to_vec()),
+    )
+    .await;
+    let _: SkillActivation = model(&activated, 200, "skill activation");
+    let _: ToolsResponse = model(&send(&td, get("/api/v1/tools")).await, 200, "tools");
+
+    let _: McpServersResponse = model(&send(&td, get("/api/v2/mcp")).await, 200, "mcp servers");
+    let mcp_added = send(
+        &td,
+        client_request("POST", "/api/v2/mcp", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(
+                serde_json::to_vec(&json!({
+                    "name": "remote",
+                    "config": { "url": "https://mcp.example.test/mcp", "auth": "oauth" },
+                }))
+                .unwrap(),
+            ),
+    )
+    .await;
+    let _: McpServerView = model(&mcp_added, 200, "add mcp");
+    let mcp_patched = send(
+        &td,
+        client_request("PATCH", "/api/v2/mcp/remote", token, "web")
+            .header("content-type", "application/json")
+            .raw_body(b"{\"enabled\":false}".to_vec()),
+    )
+    .await;
+    let _: McpServerView = model(&mcp_patched, 200, "patch mcp");
+    let _: McpAuthStatus = model(
+        &send(&td, get("/api/v2/mcp/remote/auth")).await,
+        200,
+        "mcp auth status",
+    );
+    let _: McpAuthStatus = model(
+        &send(
+            &td,
+            client_request("DELETE", "/api/v2/mcp/remote/auth", token, "web"),
+        )
+        .await,
+        200,
+        "mcp auth revoke",
+    );
+    let tested = send(
+        &td,
+        client_request("POST", "/api/v2/mcp/remote/test", token, "web"),
+    )
+    .await;
+    let _: McpTestResult = model(&tested, 200, "mcp test");
+    let mcp_removed = send(
+        &td,
+        client_request("DELETE", "/api/v2/mcp/remote", token, "web"),
+    )
+    .await;
+    let _: McpDeletedResponse = model(&mcp_removed, 200, "remove mcp");
 }

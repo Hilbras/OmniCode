@@ -160,8 +160,7 @@ impl Harness {
             .map_err(SdkError::from)?;
         let options = self.options_for_meta(&meta);
         let handle = SessionHandle::new(self.store.clone(), meta.clone(), options);
-        if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
-        {
+        if let Ok(Some(config)) = omnicode_config::layered::read_layered(&self.options.home) {
             let cwd = if work_dir.is_empty() {
                 self.options.cwd.as_path()
             } else {
@@ -183,8 +182,7 @@ impl Harness {
     /// reason `archive` when the session exists).
     pub fn delete_session(&self, id: &str) -> SdkResult<()> {
         if let Ok(handle) = self.get_session(id)
-            && let Ok(Some(config)) =
-                omnicode_config::read_file(&self.options.home.join("config.toml"))
+            && let Ok(Some(config)) = omnicode_config::layered::read_layered(&self.options.home)
         {
             crate::hooks_runtime::session_end(&handle, &config, &self.options.cwd, "archive");
         }
@@ -206,8 +204,7 @@ impl Harness {
             .map_err(SdkError::from)?;
         let options = self.options_for_meta(&meta);
         let handle = SessionHandle::new(self.store.clone(), meta.clone(), options);
-        if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
-        {
+        if let Ok(Some(config)) = omnicode_config::layered::read_layered(&self.options.home) {
             crate::hooks_runtime::session_start_for(
                 Some(&handle),
                 &config,
@@ -287,7 +284,7 @@ impl Harness {
 
     /// Discover skills for `cwd` (user + project roots).
     pub fn skills_catalog(&self, cwd: &std::path::Path) -> SdkResult<omnicode_skills::Catalog> {
-        let config = omnicode_config::read_file(&self.options.home.join("config.toml"))
+        let config = omnicode_config::layered::read_layered(&self.options.home)
             .ok()
             .flatten()
             .unwrap_or_default();

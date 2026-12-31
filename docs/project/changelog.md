@@ -5,6 +5,37 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon settings, providers, models, skills, tools, MCP (W3-04)
+
+- Layered config (`crates/config/src/layered.rs`): `read_layered` merges the user
+  `config.toml` with a managed document (`OMNICODE_MANAGED_CONFIG`, default
+  `/etc/omnicode/config.toml` when present); a section the managed document mentions replaces
+  the user's wholesale, managed policy statements append after the user's, `write_toml_atomic`
+  writes 0600 via rename. The SDK's effective reads (`SessionHandle::prompt`, `Harness`,
+  `attach_servers`) and the CLI's `[daemon]` section load through it, so the managed tier is
+  enforced at runtime, not only displayed.
+- Settings routes: `GET /api/v1/config` (effective sections, secrets `[redacted]`, locked
+  `managed` sections, paths) and `PUT /api/v1/config` (admin `{set?, unset?}` over the user
+  document; unknown sections `400`, managed sections `403 managed_policy` — new pinned error
+  code); typed models in `settings_models.rs`.
+- Providers/models: `GET /api/v1/providers`, `POST /api/v1/providers`, `PATCH`/`DELETE
+  /api/v1/providers/{id}`, `GET`/`POST /api/v1/providers/{id}/models` (offline / live discovery),
+  `POST /api/v1/providers/{id}/check` (SDK runtime resolution, key-free errors),
+  `GET /api/v1/models` (offline catalog), `POST /api/v1/models/refresh`. Keys go only to the
+  credential store, never `config.toml` or a response body.
+- Skills/tools: `GET /api/v1/skills?cwd=`, `GET /api/v1/skills/{name}`, `POST
+  /api/v1/skills/{name}/activate` (user-slash rendering, via `Harness::skills_catalog`),
+  `GET /api/v1/tools` (builtin registry with parameter schemas).
+- MCP (`/api/v2/mcp`, `mcp_models.rs`): `GET`/`POST /mcp`, `PATCH`/`DELETE /mcp/{name}`,
+  `POST /mcp/{name}/test` (always 200 `{ok, error?, tools, latency_ms, oauth?}`, 20 s),
+  `GET`/`POST`/`DELETE /mcp/{name}/auth` (loopback OAuth login with background token storage,
+  409 while pending). `mcp.json` now has one shared atomic 0600 reader/writer
+  (`omnicode_mcp::config_file`) used by the CLI too.
+- Contracts/tests: routes joined `openapi_routes_settings.rs` (`SETTINGS_ROUTES`), `specs/daemon/*`
+  regenerated; daemon 80 tests (16 unit + 64 integration, incl. `tests/settings.rs`,
+  `settings_managed.rs`, `catalog.rs`, `mcp_routes.rs` and a second `models.rs` test),
+  config 76, mcp 41, CLI 13, SDK 238, tools 152.
+
 ## Unreleased — daemon event feed, generated contracts, cassette harness (W3-03)
 
 - Encode-once event feed (`crates/daemon/src/feed.rs`): every session publishes through one

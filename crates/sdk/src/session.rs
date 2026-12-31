@@ -249,7 +249,7 @@ impl SessionHandle {
     pub fn prompt(&self, text: &str) -> SdkResult<Turn> {
         let id = self.id();
         let lease = crate::execution::global().begin(&id);
-        let mut config = omnicode_config::read_file(&self.options.home.join("config.toml"))
+        let mut config = omnicode_config::layered::read_layered(&self.options.home)
             .map_err(|e| SdkError::config(e.to_string()))?
             .unwrap_or_default();
         if let Some(mode) = self.permission_mode()

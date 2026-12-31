@@ -29,7 +29,7 @@
             }
           }
         },
-        "description": "Error envelope: forbidden_grant, host_not_allowed, origin_not_allowed"
+        "description": "Error envelope: forbidden_grant, host_not_allowed, origin_not_allowed, managed_policy"
       },
       "Internal": {
         "content": {
@@ -253,6 +253,20 @@
         ],
         "type": "object"
       },
+      "CheckBody": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/providers/{id}/check` body.",
+        "properties": {
+          "model": {
+            "description": "Defaults to the entry's first model.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ClientIdentity": {
         "description": "Calling client identity (from `x-omnicode-client-*` headers).",
         "properties": {
@@ -285,6 +299,55 @@
         ],
         "type": "string"
       },
+      "ConfigPatch": {
+        "additionalProperties": false,
+        "description": "`PUT /api/v1/config`.",
+        "properties": {
+          "set": {
+            "description": "`{ section: { field: value } }`; tables merge, anything else replaces."
+          },
+          "unset": {
+            "default": [],
+            "description": "Dotted paths to remove (e.g. `model.model`).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ConfigResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/config`: the effective document, redacted.",
+        "properties": {
+          "managed": {
+            "description": "Top-level sections locked by the managed document.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "managed_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sections": {
+            "description": "Every section as JSON (`[providers.x]` becomes `providers.x`)."
+          },
+          "user_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sections",
+          "managed",
+          "user_path"
+        ],
+        "type": "object"
+      },
       "CreateBody": {
         "additionalProperties": false,
         "properties": {
@@ -305,6 +368,19 @@
         },
         "type": "object"
       },
+      "CwdQuery": {
+        "additionalProperties": false,
+        "description": "`?cwd=` of the skills routes (defaults to the daemon home).",
+        "properties": {
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DeletedResponse": {
         "additionalProperties": false,
         "description": "`DELETE /api/v1/sessions/{id}`.",
@@ -315,6 +391,38 @@
         },
         "required": [
           "deleted"
+        ],
+        "type": "object"
+      },
+      "DiscoveredModels": {
+        "additionalProperties": false,
+        "description": "`GET|POST /api/v1/providers/{id}/models(/refresh)`.",
+        "properties": {
+          "added": {
+            "description": "Models the discovery added to the entry (empty unless saved).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "models",
+          "added",
+          "saved"
         ],
         "type": "object"
       },
@@ -591,6 +699,187 @@
         ],
         "type": "object"
       },
+      "McpAuthStart": {
+        "additionalProperties": false,
+        "description": "`POST /api/v2/mcp/{name}/auth`: the URL to open in a browser.",
+        "properties": {
+          "authorization_url": {
+            "type": "string"
+          },
+          "expires_in_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "authorization_url",
+          "expires_in_ms"
+        ],
+        "type": "object"
+      },
+      "McpAuthStatus": {
+        "additionalProperties": false,
+        "description": "`GET /api/v2/mcp/{name}/auth`.",
+        "properties": {
+          "configured": {
+            "description": "The server uses OAuth.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oauth": true,
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "configured",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "McpDeletedResponse": {
+        "additionalProperties": false,
+        "description": "`DELETE /api/v2/mcp/{name}`.",
+        "properties": {
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "McpPatchBody": {
+        "additionalProperties": false,
+        "description": "`PATCH /api/v2/mcp/{name}`.",
+        "properties": {
+          "config": {
+            "description": "Replaces the server entry when present."
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "McpServerBody": {
+        "additionalProperties": false,
+        "description": "`POST /api/v2/mcp`: a server entry in the `mcp.json` shape.",
+        "properties": {
+          "config": {
+            "description": "Same JSON as one `mcpServers.<name>` entry."
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "config"
+        ],
+        "type": "object"
+      },
+      "McpServerView": {
+        "additionalProperties": false,
+        "description": "One server of `<home>/mcp.json`.",
+        "properties": {
+          "auth": {
+            "description": "`oauth` when the server authenticates that way.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oauth": {
+            "description": "Token status for remote servers (`has_tokens`, `expired`, …)."
+          },
+          "pending": {
+            "description": "A login is waiting for the browser callback.",
+            "type": "boolean"
+          },
+          "target": {
+            "description": "Command with arguments, or the URL.",
+            "type": "string"
+          },
+          "transport": {
+            "description": "`stdio` | `http` | `sse`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "transport",
+          "enabled",
+          "target",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "McpServersResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v2/mcp`.",
+        "properties": {
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/McpServerView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "servers"
+        ],
+        "type": "object"
+      },
+      "McpTestResult": {
+        "additionalProperties": false,
+        "description": "`POST /api/v2/mcp/{name}/test`: never an HTTP error; `ok` carries the result.",
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oauth": true,
+          "ok": {
+            "type": "boolean"
+          },
+          "tools": {
+            "items": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "tools",
+          "latency_ms"
+        ],
+        "type": "object"
+      },
       "MessagesQuery": {
         "additionalProperties": false,
         "properties": {
@@ -704,6 +993,46 @@
         ],
         "type": "object"
       },
+      "ModelRef": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "description": "`provider/model` alias usable as `[model].model`.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alias"
+        ],
+        "type": "object"
+      },
+      "ModelsCatalog": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/models`: the offline catalog (presets + configured entries).",
+        "properties": {
+          "default": {
+            "description": "`provider/model`; unset when `[model].model` is empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderModels"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
       "PatchBody": {
         "additionalProperties": false,
         "properties": {
@@ -796,6 +1125,294 @@
         },
         "required": [
           "turn"
+        ],
+        "type": "object"
+      },
+      "ProviderBody": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/providers`.",
+        "properties": {
+          "allow_private_network": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "api_key": {
+            "description": "Stored in the credential store, never in `config.toml`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_key_env": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auth": {
+            "description": "`api_key` | `bearer` | `custom_header` | `none`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "header": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Defaults to a id derived from the base URL.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wire": {
+            "description": "`openai-chat` | `openai-responses` | `anthropic` | `google-genai` | `vertex-ai`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "base_url"
+        ],
+        "type": "object"
+      },
+      "ProviderCheck": {
+        "additionalProperties": false,
+        "description": "Result of resolving a provider exactly as a turn would.",
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_key": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ok",
+          "has_key"
+        ],
+        "type": "object"
+      },
+      "ProviderFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "error"
+        ],
+        "type": "object"
+      },
+      "ProviderModels": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "models"
+        ],
+        "type": "object"
+      },
+      "ProviderPatch": {
+        "additionalProperties": false,
+        "description": "`PATCH /api/v1/providers/{id}`: only the present fields change; an empty\n`api_key` removes the stored credential.",
+        "properties": {
+          "allow_private_network": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "api_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_key_env": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auth": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "header": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "wire": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProviderView": {
+        "additionalProperties": false,
+        "description": "One vendor preset or configured `[providers.<id>]` entry.",
+        "properties": {
+          "api_key_env": {
+            "description": "Environment variable naming the API key (the key itself never appears).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "auth": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "configured": {
+            "description": "The user document has a `[providers.<id>]` entry.",
+            "type": "boolean"
+          },
+          "denied": {
+            "description": "`provider.use` is denied by policy.",
+            "type": "boolean"
+          },
+          "has_key": {
+            "description": "A credential resolves (environment or credential store).",
+            "type": "boolean"
+          },
+          "header": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "preset": {
+            "description": "A vendor preset exists for this id.",
+            "type": "boolean"
+          },
+          "wire": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "base_url",
+          "wire",
+          "auth",
+          "models",
+          "preset",
+          "configured",
+          "has_key",
+          "denied"
+        ],
+        "type": "object"
+      },
+      "ProvidersResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/providers`.",
+        "properties": {
+          "managed": {
+            "description": "The whole `providers` section is locked by the managed document.",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers",
+          "managed"
         ],
         "type": "object"
       },
@@ -957,6 +1574,29 @@
         "required": [
           "session_id",
           "admission"
+        ],
+        "type": "object"
+      },
+      "RefreshSummary": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/models/refresh`.",
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderFailure"
+            },
+            "type": "array"
+          },
+          "refreshed": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredModels"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "refreshed",
+          "failed"
         ],
         "type": "object"
       },
@@ -1272,6 +1912,114 @@
         ],
         "type": "object"
       },
+      "SkillActivateBody": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/skills/{name}/activate`.",
+        "properties": {
+          "args": {
+            "default": "",
+            "type": "string"
+          },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SkillActivation": {
+        "additionalProperties": false,
+        "description": "Rendered activation (the durable `skill_activated` record plus its block).",
+        "properties": {
+          "activation": true,
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "activation",
+          "text"
+        ],
+        "type": "object"
+      },
+      "SkillDetail": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/skills/{name}`.",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillView"
+          }
+        },
+        "required": [
+          "skill",
+          "body"
+        ],
+        "type": "object"
+      },
+      "SkillView": {
+        "additionalProperties": false,
+        "description": "One skill of the catalog.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "disable_model_invocation": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "trust": {
+            "type": "string"
+          },
+          "when_to_use": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "source",
+          "trust",
+          "path",
+          "disable_model_invocation"
+        ],
+        "type": "object"
+      },
+      "SkillsResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/skills`.",
+        "properties": {
+          "cwd": {
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills",
+          "cwd"
+        ],
+        "type": "object"
+      },
       "TextBody": {
         "additionalProperties": false,
         "properties": {
@@ -1300,6 +2048,57 @@
         "required": [
           "ticket",
           "expires_in_ms"
+        ],
+        "type": "object"
+      },
+      "ToolView": {
+        "additionalProperties": false,
+        "description": "One builtin tool.",
+        "properties": {
+          "concurrent_safe": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "destructive": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parameters": true,
+          "read_only": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "parameters",
+          "read_only",
+          "destructive",
+          "concurrent_safe",
+          "source"
+        ],
+        "type": "object"
+      },
+      "ToolsResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/tools`.",
+        "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
         ],
         "type": "object"
       },
@@ -1716,6 +2515,122 @@
         "x-required-grant": "read"
       }
     },
+    "/api/v1/config": {
+      "get": {
+        "operationId": "GET_api_v1_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConfigResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Effective layered config (secrets redacted) with managed sections",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      },
+      "put": {
+        "operationId": "PUT_api_v1_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConfigResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Patch the user config document (managed sections answer 403 managed_policy)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "GET_api_v1_health",
@@ -1810,6 +2725,575 @@
           "meta"
         ],
         "x-required-grant": "read"
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "operationId": "GET_api_v1_models",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ModelsCatalog"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Offline model catalog (presets and configured providers)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/models/refresh": {
+      "post": {
+        "operationId": "POST_api_v1_models_refresh",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefreshSummary"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Discover and persist models for every configured provider",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "operationId": "GET_api_v1_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ProvidersResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Vendor presets and configured providers",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v1_providers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ProviderView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Add a custom provider (api_key goes to the credential store)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v1/providers/{id}": {
+      "delete": {
+        "operationId": "DELETE_api_v1_providers__id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Remove a configured provider and its credential",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      },
+      "patch": {
+        "operationId": "PATCH_api_v1_providers__id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ProviderView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Update the given fields of a provider",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v1/providers/{id}/check": {
+      "post": {
+        "operationId": "POST_api_v1_providers__id__check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ProviderCheck"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Resolve a provider like a turn would (never returns a key)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/providers/{id}/models": {
+      "get": {
+        "operationId": "GET_api_v1_providers__id__models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DiscoveredModels"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Known models of one provider (offline)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v1_providers__id__models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DiscoveredModels"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Live /models discovery for one provider (not saved)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
       }
     },
     "/api/v1/questions": {
@@ -3452,6 +4936,266 @@
         "x-required-grant": "admin"
       }
     },
+    "/api/v1/skills": {
+      "get": {
+        "operationId": "GET_api_v1_skills",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cwd",
+            "required": false,
+            "schema": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SkillsResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Policy-filtered skill catalog for a working directory",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/skills/{name}": {
+      "get": {
+        "operationId": "GET_api_v1_skills__name_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cwd",
+            "required": false,
+            "schema": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SkillDetail"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "One skill with its body",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/skills/{name}/activate": {
+      "post": {
+        "operationId": "POST_api_v1_skills__name__activate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillActivateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SkillActivation"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Render a user-slash skill activation",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/tools": {
+      "get": {
+        "operationId": "GET_api_v1_tools",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ToolsResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Builtin tool catalog with parameter schemas",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
     "/api/v1/version": {
       "get": {
         "operationId": "GET_api_v1_version",
@@ -3552,6 +5296,522 @@
           "websocket"
         ],
         "x-required-grant": "read"
+      }
+    },
+    "/api/v2/mcp": {
+      "get": {
+        "operationId": "GET_api_v2_mcp",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpServersResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Configured MCP servers with token status",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v2_mcp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpServerBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpServerView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Add an MCP server entry",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v2/mcp/{name}": {
+      "delete": {
+        "operationId": "DELETE_api_v2_mcp__name_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpDeletedResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Remove an MCP server entry",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      },
+      "patch": {
+        "operationId": "PATCH_api_v2_mcp__name_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpServerView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Replace an MCP server entry and/or its enabled flag",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v2/mcp/{name}/auth": {
+      "delete": {
+        "operationId": "DELETE_api_v2_mcp__name__auth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpAuthStatus"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Revoke the stored OAuth tokens of an MCP server",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      },
+      "get": {
+        "operationId": "GET_api_v2_mcp__name__auth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpAuthStatus"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "OAuth token status of an MCP server",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v2_mcp__name__auth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpAuthStart"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Start an OAuth login; the daemon waits for the callback",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
+      }
+    },
+    "/api/v2/mcp/{name}/test": {
+      "post": {
+        "operationId": "POST_api_v2_mcp__name__test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpTestResult"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Connect, list tools and ping (200 with ok=false on failure)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "admin"
       }
     },
     "/api/v2/meta": {
@@ -3911,6 +6171,9 @@
     },
     "invalid_request": {
       "status": 400
+    },
+    "managed_policy": {
+      "status": 403
     },
     "method_not_allowed": {
       "status": 405

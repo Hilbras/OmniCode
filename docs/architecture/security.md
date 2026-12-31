@@ -149,7 +149,15 @@ contract (unknown keys rejected with the offending key's JSON pointer), live eve
 once into a server-scoped feed and offered non-blockingly to per-connection bounded queues
 (4,096 frames) so a slow or malicious reader is evicted alone (`subscriber_overflow`) without
 stalling the agent or other clients, and the REST/WS contract is generated from Rust types with
-a drift gate (`omnicode daemon schema --check`).
+a drift gate (`omnicode daemon schema --check`). Settings routes never return secrets: `GET
+/api/v1/config` redacts key-like values (`api_key`, `token`, `custom_headers` values, …),
+provider entries store only env-var names (`api_key_env`) and keys live in the 0600 credential
+store, and `POST /providers/{id}/check` reports the SDK's own key-free error text. Config and
+provider edits are admin-only; the MCP document (`mcp.json`) is written atomically (0600) and a
+managed config document (`OMNICODE_MANAGED_CONFIG`, default `/etc/omnicode/config.toml`) locks
+the sections it sets (`403 managed_policy`) and is enforced by the SDK runtime config, not only
+displayed by the API. MCP stdio commands pass the workspace command policy, and OAuth tokens
+live in `<home>/oauth/mcp.json` (0600).
 
 ## Durable integrity
 

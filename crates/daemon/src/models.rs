@@ -12,6 +12,9 @@ use serde_json::Value;
 use crate::identity::ClientIdentity;
 use crate::service::{ApprovalView, QuestionView, WriterLease};
 
+pub use crate::mcp_models::*;
+pub use crate::settings_models::*;
+
 /// `GET /healthz`, `GET /api/v1/health`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

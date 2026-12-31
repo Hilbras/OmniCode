@@ -18,6 +18,7 @@ ignored for typed overrides.
 | `OMNICODE_NOTIFY_USER` | Enable the `NotifyUser` tool when truthy |
 | `OMNICODE_DANGEROUS_COMMAND_GUARD` | `false` disables the dangerous-command guard |
 | `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow public plain `http://` provider endpoints; only the exact value `1` enables it (loopback/private HTTP is always allowed) |
+| `OMNICODE_MANAGED_CONFIG` | Path of the managed config document; wins sections and policy statements over the user file. Default when unset: `/etc/omnicode/config.toml` if it exists |
 
 ## Managed account & auth
 

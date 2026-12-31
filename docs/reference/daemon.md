@@ -74,6 +74,7 @@ Success is `{ok: true, data, request_id}`; errors are
 | `method_not_allowed` | 405 | Unsupported method |
 | `conflict` | 409 | Already resolved, session exists, or lease held by another client |
 | `session_busy` | 409 | Writer lease or active prompt belongs to another writer |
+| `managed_policy` | 403 | The config section is locked by the managed document |
 | `internal` | 500 | Internal failure |
 
 ## Routes
@@ -111,6 +112,29 @@ Success is `{ok: true, data, request_id}`; errors are
 | `POST /api/v1/questions/{id}` | interactive | `{answers?: {q: a}, dismissed?: true}` (first wins) |
 | `POST /api/v1/ws/ticket` | read | Single-use 30 s WebSocket ticket → `{ticket, expires_in_ms}` |
 | `GET /ws` | ticket/bearer/cookie | WebSocket upgrade (see below) |
+| `GET /api/v1/config` | read | Effective layered config as sections (secrets `[redacted]`), `managed` locked sections, `user_path`, `managed_path` |
+| `PUT /api/v1/config` | admin | `{set?: {section: {…}}, unset?: ["dotted.path"]}` over the user document; merges tables, validates as a whole `Config`, `403 managed_policy` on locked sections |
+| `GET /api/v1/providers` | read | Presets and configured entries (`base_url`, `wire`, `auth`, `models`, `has_key`, `denied`, …) |
+| `POST /api/v1/providers` | admin | `{id?, base_url, wire?, auth?, header?, api_key?, api_key_env?, models?, allow_private_network?}`; `api_key` → credential store; `409 conflict` |
+| `PATCH /api/v1/providers/{id}` | admin | Partial update (presets materialize defaults); empty `api_key` removes the stored credential |
+| `DELETE /api/v1/providers/{id}` | admin | Remove entry and credential |
+| `GET /api/v1/providers/{id}/models` | read | Known models (offline) |
+| `POST /api/v1/providers/{id}/models` | admin | Live `/models` discovery (25 s), not saved |
+| `POST /api/v1/providers/{id}/check` | read | `{ok, model, effort, has_key, error?}` resolved like a turn would |
+| `GET /api/v1/models` | read | Offline catalog: `default` alias + presets/entries |
+| `POST /api/v1/models/refresh` | admin | Discover and persist models per configured provider → `{refreshed, failed}` |
+| `GET /api/v1/skills?cwd=` | read | Policy-filtered skill catalog (default cwd: home) |
+| `GET /api/v1/skills/{name}?cwd=` | read | `{skill, body}` |
+| `POST /api/v1/skills/{name}/activate` | interactive | `{cwd?, args?}` → `{activation, text}` (user-slash trigger, nothing persisted) |
+| `GET /api/v1/tools` | read | Builtin tool catalog with parameter schemas |
+| `GET /api/v2/mcp` | read | Configured MCP servers with transport, enabled, target, auth, OAuth status, `pending` |
+| `POST /api/v2/mcp` | admin | `{name, config}` in the `mcpServers` shape; `409 conflict` |
+| `PATCH /api/v2/mcp/{name}` | admin | `{enabled?, config?}` |
+| `DELETE /api/v2/mcp/{name}` | admin | Remove an entry |
+| `POST /api/v2/mcp/{name}/test` | admin | Connect, list tools, ping → always `200 {ok, error?, tools, latency_ms, oauth?}` |
+| `GET /api/v2/mcp/{name}/auth` | read | `{configured, oauth, pending}` |
+| `POST /api/v2/mcp/{name}/auth` | admin | Start OAuth login → `{authorization_url, expires_in_ms}`; tokens stored in the background; `409 conflict` while pending |
+| `DELETE /api/v2/mcp/{name}/auth` | admin | Revoke stored tokens |
 | `GET /api/v2/sessions` | read | v2 session list (same filtering) |
 | `POST /api/v2/sessions/{id}/archive` / `restore` | interactive | v2 archive/restore aliases |
 
@@ -174,5 +198,6 @@ is the workspace `schemars` derive, the two JSON documents are exempt from the 4
 guard, and `tests/models.rs` deserializes every live response into its model so the OpenAPI
 document cannot drift from the daemon.
 
-Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c
-(`specs/0025-daemon.md`); config/provider/FS/terminal routes remain 0025d–0025e.
+Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c,
+settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS/terminal
+routes remain 0025e.

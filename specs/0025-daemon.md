@@ -1,11 +1,12 @@
 # 0025 — Local daemon (axum over UDS + loopback)
 
-Status: **0025a–0025c implemented 2026-12-31** (`crates/daemon`, `crates/config/src/daemon.rs`,
-`apps/cli/src/daemon_cmd.rs`, `crates/sdk/src/{harness.rs,session_archive.rs,session_log.rs}`,
-generated `specs/daemon/*`) — skeleton, auth, admission, envelope, shutdown,
-sessions/messages/prompts, WS event stream, multi-client writer lease, approvals/questions,
-encode-once event feed, generated contracts and the cassette harness are complete. 0025d–0025e
-(config/models/providers/skills/tools/MCP, FS/terminals) remain TODO.
+Status: **0025a–0025d implemented 2026-12-31** (`crates/daemon`, `crates/config/src/{daemon.rs,layered.rs}`,
+`crates/mcp/src/config_file.rs`, `apps/cli/src/daemon_cmd.rs`,
+`crates/sdk/src/{harness.rs,session_archive.rs,session_log.rs}`, generated `specs/daemon/*`) —
+skeleton, auth, admission, envelope, shutdown, sessions/messages/prompts, WS event stream,
+multi-client writer lease, approvals/questions, encode-once event feed, generated contracts,
+cassette harness, layered config, providers/models, skills, tools and MCP routes are complete.
+0025e (FS/terminals) remains TODO.
 
 Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics (rewritten, not ported).
 
@@ -103,9 +104,9 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   `request_id_validation`).
 - R14. Envelope and routes: success is `{ok: true, data, request_id}`, error is `{ok: false,
   error: {code, message, details?}, request_id}` with the pinned code/status table in
-  `ApiErrorCode` (unauthorized 401; forbidden_grant/host_not_allowed/origin_not_allowed 403;
-  rate_limited 429; body_too_large 413; invalid_request/invalid_json 400; not_found 404;
-  method_not_allowed 405; internal 500). Public health is available at `/healthz` and
+  `ApiErrorCode` (unauthorized 401; forbidden_grant/host_not_allowed/origin_not_allowed and
+  `managed_policy` 403; rate_limited 429; body_too_large 413; invalid_request/invalid_json 400;
+  not_found 404; method_not_allowed 405; conflict/session_busy 409; internal 500). Public health is available at `/healthz` and
   `/api/v1/health` (`{status: "ok", service: "omnicode-daemon"}`); `/api/v1/version` returns
   `{package, protocol, wire}`; `/api/v1/meta` returns version, `{api: {v1: true, v2: true}}`,
   home, identity, grant, credential and `started_at_ms`; `/api/v2/meta` is the v2 routing
@@ -278,6 +279,10 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   (`prompt_flow_cassette_replays_exactly`, `cassette_drift_names_the_first_diverging_step`,
   `redactor_hides_tokens_ids_and_clocks`).
 
+
+Part 0025d (layered config, models, providers, skills, tools, MCP routes) requirements live in
+`specs/0025d-settings-providers.md` (continuation of this file).
+
 ## Tests
 
 - `crates/daemon/src/{auth,admission,error,shutdown}.rs` unit tests (7): constant-time compare,
@@ -316,7 +321,21 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
 - `crates/daemon/tests/contract.rs` (7): generated files current, OpenAPI routes/error table,
   AsyncAPI + TypeScript coverage, key table vs struct schemas, client frame parsing/paths,
   server frame shapes, unknown-key rejection over a live socket.
-- `crates/daemon/tests/models.rs` (1): every live response deserializes into its typed model.
+- `crates/daemon/tests/models.rs` (2): every live response (sessions, then settings/providers/
+  skills/tools/MCP) deserializes into its typed model.
+- `crates/config/src/layered.rs` unit tests (5): managed sections replace wholesale and are
+  reported, no-managed passthrough, managed policy precedence, managed path resolution, atomic
+  0600 writes.
+- `crates/mcp/src/config_file.rs` unit tests (2): missing file empty + round trip 0600,
+  malformed document names the path.
+- `crates/daemon/src/service/{settings,providers_view,providers_edit,mcp}.rs` unit tests (9):
+  redaction, patch merge/managed/unknown sections, unset/invalid values, catalog aliases,
+  wire/auth validation, provider add/update/remove without key leakage, bad bodies, MCP entry
+  round trip, invalid entries and OAuth on stdio.
+- `crates/daemon/tests/settings.rs` (2), `settings_managed.rs` (1), `catalog.rs` (2),
+  `mcp_routes.rs` (1): config get/redact/patch/grants, provider CRUD/catalog/check/grants,
+  managed tier lock + effective values + policy denial, skills catalog/detail/activation,
+  tools catalog, MCP CRUD/test/auth status.
 - `crates/daemon/tests/cassette.rs` (4): cassette replay, drift reporting, redaction and live
   slow-subscriber eviction.
 - `crates/sdk` tests (238): unchanged suite covers session-approval fingerprints, permission
@@ -324,8 +343,8 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
 
 ## Out of scope
 
-- 0025d–e: config/providers/skills/tools/MCP routes, FS/terminals/uploads/debug routes, terminal
-  binary WS frames. SSE transport for the feed (WebSocket only for now).
+- 0025e: FS/terminals/uploads/debug routes, terminal binary WS frames. SSE transport for the
+  feed (WebSocket only for now).
 - TLS termination, remote (non-loopback) exposure policy and mDNS discovery; the server speaks
   plaintext HTTP and is loopback-only by default.
 - Durable session storage for browser sessions (sessions are per-daemon in memory); explicit

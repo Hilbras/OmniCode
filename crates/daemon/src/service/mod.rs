@@ -3,8 +3,14 @@
 pub mod broker;
 mod broker_respond;
 mod broker_wait;
+pub mod mcp;
+pub mod mcp_auth;
+pub mod providers;
+pub mod providers_edit;
+pub mod providers_view;
 pub mod sessions;
 pub mod sessions_actions;
+pub mod settings;
 
 pub use broker::{ApprovalView, Broker, QuestionView, RespondError, parse_answers};
 pub use sessions::{SessionRuntime, SessionService, ask_question_recorded, map_sdk_error};

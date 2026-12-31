@@ -61,15 +61,18 @@ Current test suite: **1341 tests** across the workspace.
 
 ## Wave 3 — surfaces (in progress)
 
-- Daemon: 0025a–c done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
+- Daemon: 0025a–d done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
   exact Host/Origin/CORS admission, structured envelope, rate/body limits, graceful shutdown;
   session CRUD/patch/fork/undo/export/import + archive/restore (v1/v2), paged transcript/events,
   prompt/steer/cancel/queue, WS `/ws` ticket handshake with seq reconnect, multi-client
   observer + exclusive writer lease, approval/question broker; encode-once event feed with
   bounded queues and slow-subscriber eviction; typed `extra = forbid` frame contract; generated
   OpenAPI/AsyncAPI/TypeScript contracts with a drift gate (`omnicode daemon schema --check`);
-  recorded HTTP/WS cassette replay harness; `omnicode web` / hidden `omnicode daemon`).
-  Planned (0025d–e): config/provider/skills/tools/MCP and FS/terminal routes.
+  recorded HTTP/WS cassette replay harness; layered config with a managed tier
+  (`OMNICODE_MANAGED_CONFIG`) enforced by the SDK runtime, redacted `GET/PUT /config`, provider
+  CRUD + offline catalog + live discovery + runtime check, skills catalog/detail/activation,
+  tools catalog, `/api/v2/mcp` CRUD/test/OAuth; `omnicode web` / hidden `omnicode daemon`).
+  Planned (0025e): FS/terminal routes.
 - Persistent PTY service and terminal attach.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.

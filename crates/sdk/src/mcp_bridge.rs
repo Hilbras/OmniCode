@@ -157,7 +157,7 @@ pub async fn attach_servers(
     cwd: &std::path::Path,
     registry: &mut Registry,
 ) -> SdkResult<McpConnections> {
-    let config = omnicode_config::read_file(&home.join("config.toml"))
+    let config = omnicode_config::layered::read_layered(home)
         .ok()
         .flatten()
         .unwrap_or_default();

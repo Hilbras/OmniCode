@@ -12,7 +12,7 @@ fn daemon_section(
     host: Option<&str>,
     port: Option<u16>,
 ) -> Result<DaemonSection, String> {
-    let cfg = omnicode_config::read_file(&home.join("config.toml"))
+    let cfg = omnicode_config::layered::read_layered(home)
         .map_err(|error| error.to_string())?
         .unwrap_or_default();
     let mut section = cfg.daemon;

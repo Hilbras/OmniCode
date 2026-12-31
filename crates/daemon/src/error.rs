@@ -19,6 +19,7 @@ pub enum ApiErrorCode {
     MethodNotAllowed,
     Conflict,
     SessionBusy,
+    ManagedPolicy,
     Internal,
 }
 
@@ -37,6 +38,7 @@ impl ApiErrorCode {
         ApiErrorCode::MethodNotAllowed,
         ApiErrorCode::Conflict,
         ApiErrorCode::SessionBusy,
+        ApiErrorCode::ManagedPolicy,
         ApiErrorCode::Internal,
     ];
 
@@ -54,6 +56,7 @@ impl ApiErrorCode {
             ApiErrorCode::MethodNotAllowed => "method_not_allowed",
             ApiErrorCode::Conflict => "conflict",
             ApiErrorCode::SessionBusy => "session_busy",
+            ApiErrorCode::ManagedPolicy => "managed_policy",
             ApiErrorCode::Internal => "internal",
         }
     }
@@ -70,6 +73,7 @@ impl ApiErrorCode {
             ApiErrorCode::NotFound => StatusCode::NOT_FOUND,
             ApiErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ApiErrorCode::Conflict | ApiErrorCode::SessionBusy => StatusCode::CONFLICT,
+            ApiErrorCode::ManagedPolicy => StatusCode::FORBIDDEN,
             ApiErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -162,6 +166,7 @@ mod tests {
             (ApiErrorCode::MethodNotAllowed, "method_not_allowed", 405),
             (ApiErrorCode::Conflict, "conflict", 409),
             (ApiErrorCode::SessionBusy, "session_busy", 409),
+            (ApiErrorCode::ManagedPolicy, "managed_policy", 403),
             (ApiErrorCode::Internal, "internal", 500),
         ];
         assert_eq!(ApiErrorCode::ALL.len(), expected.len());

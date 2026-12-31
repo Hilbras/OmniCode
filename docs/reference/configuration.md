@@ -7,7 +7,7 @@ description: Every configuration section and field in config.toml.
 
 OmniCode reads TOML configuration from `~/.omnicode/config.toml` (or `<home>/config.toml`). Sections reject unknown fields (`deny_unknown_fields`). Environment variables override config values where noted.
 
-Ordinary settings merge across config layers (by layer order, managed winning wholesale). The config model supports layered merging — **managed > project > global** — for policy and deployment scenarios. The TUI and CLI load the home `config.toml`; managed/org policy tiers are applied by hosts using `omnicode_config::merge`.
+Ordinary settings merge across config layers (by layer order, managed winning wholesale). Hosts load through `omnicode_config::layered::read_layered` (the daemon, the SDK session runtime and the CLI): the user's `<home>/config.toml` merges with the managed document named by `OMNICODE_MANAGED_CONFIG` (or `/etc/omnicode/config.toml` when present). A section set by the managed document replaces the user's wholesale and cannot be written through the daemon's `PUT /api/v1/config` (`403 managed_policy`); policy statements always rank below.
 
 Policy statements always assemble lowest to highest precedence: **repository/project → user/global
 → organization → managed**, regardless of layer array order. Later matching statements win; user

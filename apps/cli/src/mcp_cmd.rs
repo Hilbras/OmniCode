@@ -1,15 +1,12 @@
 //! `omnicode mcp` administration: add/list/remove/test/enable/disable servers
 //! in `<home>/mcp.json` (spec 0030c).
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use clap::Subcommand;
 use omnicode_sdk::mcp::McpClient;
-use omnicode_sdk::mcp::config::{
-    CommonConfig, RemoteConfig, ServerConfig, StdioConfig, parse_servers,
-};
-use serde_json::{Value, json};
+use omnicode_sdk::mcp::config::{CommonConfig, RemoteConfig, ServerConfig, StdioConfig};
+use omnicode_sdk::mcp::config_file::{load, save};
 
 #[derive(Subcommand, Debug, Clone)]
 pub enum McpCmd {
@@ -61,37 +58,6 @@ pub enum McpCmd {
         /// Server name.
         name: String,
     },
-}
-
-fn config_path(home: &Path) -> std::path::PathBuf {
-    home.join("mcp.json")
-}
-
-fn load(home: &Path) -> Result<BTreeMap<String, ServerConfig>, String> {
-    let path = config_path(home);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
-    let value: Value =
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    parse_servers(&value)
-}
-
-fn save(home: &Path, servers: &BTreeMap<String, ServerConfig>) -> Result<(), String> {
-    let mut map = serde_json::Map::new();
-    for (name, config) in servers {
-        map.insert(name.clone(), config.to_json());
-    }
-    let document = json!({ "mcpServers": map });
-    let path = config_path(home);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|error| format!("{}: {error}", parent.display()))?;
-    }
-    let text = serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())?;
-    std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn transport_name(config: &ServerConfig) -> &'static str {

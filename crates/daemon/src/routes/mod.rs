@@ -7,7 +7,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{DefaultBodyLimit, Query};
 use axum::middleware;
 use axum::response::Response;
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Extension, Router};
 use serde::de::DeserializeOwned;
 
@@ -19,12 +19,17 @@ use crate::state::DaemonState;
 pub mod approvals;
 pub mod auth;
 pub mod bootstrap;
+pub mod config;
 pub mod events;
+pub mod mcp;
 pub mod messages;
 pub mod meta;
 pub mod prompts;
+pub mod providers;
 pub mod questions;
 pub mod sessions;
+pub mod skills;
+pub mod tools;
 pub mod ws;
 mod ws_actions;
 
@@ -90,12 +95,38 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/approvals/{id}", post(approvals::respond))
         .route("/questions", get(questions::list))
         .route("/questions/{id}", post(questions::respond))
-        .route("/ws/ticket", post(ws::ticket));
+        .route("/ws/ticket", post(ws::ticket))
+        .route("/config", get(config::get).put(config::put))
+        .route("/models", get(providers::models))
+        .route("/models/refresh", post(providers::refresh))
+        .route("/providers", get(providers::list).post(providers::add))
+        .route(
+            "/providers/{id}",
+            patch(providers::update).delete(providers::remove),
+        )
+        .route(
+            "/providers/{id}/models",
+            get(providers::known_models).post(providers::discover),
+        )
+        .route("/providers/{id}/check", post(providers::check))
+        .route("/skills", get(skills::list))
+        .route("/skills/{name}", get(skills::detail))
+        .route("/skills/{name}/activate", post(skills::activate))
+        .route("/tools", get(tools::list));
     let v2 = Router::new()
         .route("/meta", get(meta::meta_v2))
         .route("/sessions", get(sessions::list))
         .route("/sessions/{id}/archive", post(sessions::archive))
-        .route("/sessions/{id}/restore", post(sessions::restore));
+        .route("/sessions/{id}/restore", post(sessions::restore))
+        .route("/mcp", get(mcp::list).post(mcp::add))
+        .route("/mcp/{name}", patch(mcp::update).delete(mcp::remove))
+        .route("/mcp/{name}/test", post(mcp::test))
+        .route(
+            "/mcp/{name}/auth",
+            get(mcp::auth_status)
+                .post(mcp::auth_start)
+                .delete(mcp::auth_revoke),
+        );
     let body_limit = state.max_body_bytes;
     Router::new()
         .route("/", get(bootstrap::root))
