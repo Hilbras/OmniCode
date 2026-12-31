@@ -5,7 +5,7 @@ description: Crate map, layering, data flow and durability model.
 
 # Architecture overview
 
-OmniCode is a Cargo workspace with 25 crates and a thin CLI binary. Layering is enforced by
+OmniCode is a Cargo workspace with 26 crates and a thin CLI binary. Layering is enforced by
 `scripts/guard-layering.mjs`.
 
 ## Crate map
@@ -52,6 +52,7 @@ Lower layers never import higher ones. Leaf crates (`prompt`, `protocol`, `confi
 | `media` | Image decode/resize/region crop/budget compression, media type sniffing, video limits and first-frame extraction fallback |
 | `lsp` | Language-server stdio JSON-RPC client and per-workspace pool, server defaults + `.omnicode/lsp.toml` overrides, code-intelligence formatting and bounds |
 | `sdk` | Harness/Session facade, event cursor, approvals, JSON-RPC, compaction, auxiliary routes and observer hooks, history wiring, session search + live tail + summary, LSP pool/port wiring, archive/transfer/revert staging, usage accounting/budget stops, fresh-window context control, schema |
+| `daemon` | Local axum server over UDS + loopback: per-start token/password auth, `read`/`interactive`/`admin` grants, session cookies, Host/Origin/CORS admission, body/rate limits, structured envelope, health/meta/version routes, graceful shutdown |
 | `tui` | Interactive terminal UI (ratatui) |
 
 ## Data flow

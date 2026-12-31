@@ -36,6 +36,8 @@ omnicode-plugins = { path = "crates/plugins" }
 omnicode-history = { path = "crates/history" }
 omnicode-media = { path = "crates/media" }
 omnicode-lsp = { path = "crates/lsp" }
+# --- daemon (local API server) ---
+omnicode-daemon = { path = "crates/daemon" }
 # --- auth (managed account / OAuth) ---
 omnicode-auth = { path = "crates/auth" }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
@@ -66,12 +68,14 @@ zip = { version = "2.6.1", default-features = false, features = ["deflate"] }
 chacha20poly1305 = "0.10"
 argon2 = "0.5.3"
 getrandom = "0.2"
+axum = "0.8.9"
+utoipa = "6.0.0"
 
 # M1+ crates are added per phase as they are adopted (see .tmp/STACK.md):
-# axum, tokio-tungstenite, rustls, quinn, hickory-dns, landlock, seccompiler,
+# tokio-tungstenite, rustls, quinn, hickory-dns, landlock, seccompiler,
 # portable-pty, tree-sitter, rmcp, tantivy, argon2, chacha20poly1305,
 # ed25519-dalek, ratatui, crossterm, rayon, notify,
-# tracing-subscriber, utoipa.
+# tracing-subscriber.
 
 # --- dev ---
 tempfile = "3.27"

@@ -59,9 +59,12 @@ Current test suite: **1341 tests** across the workspace.
 - **Desktop stack spike (0032A)** — complete: Rune (`anomalyco/rune`, MIT, pinned rev) selected over GPUI 0.3.0 and egui/eframe 0.38.1 on the same Linux/Xvfb demo (Rune 52 ms cold / 49 ms first frame / 54.6 MB idle / 81.2 MB active RssAnon / 40.2 fps software; egui 246/239 ms, 40.0/41.1 MB, 52.8 fps; GPUI 295/289 ms, 47.4/48.2 MB, 21.3 fps). Hardware GPU 60 fps, Wayland/macOS/Windows builds and live a11y/IME remain W4-01/W4-04 gates. See `specs/0032A-desktop-stack.md`, `specs/0032-desktop.md`, `apps/desktop-spike/` and `scripts/desktop-spike-report.mjs`.
 - **Language-server code intelligence (0021g)** — complete: new leaf `crates/lsp` with a stdio JSON-RPC client (Content-Length framing, `initialize`/`initialized`, server-request auto-responses, full-text `didOpen`/`didChange`, timeout + `$/cancelRequest`, graceful `shutdown`/`exit`) and per-workspace pool (lazy server per server/root, dead-client eviction); defaults for rust-analyzer, typescript-language-server (`--stdio`) and pyright-langserver (`--stdio`) with `.omnicode/lsp.toml` overrides and typed unavailable errors; `Lsp` builtin (`diagnostics`, `hover`, `definition`, `references`, `document_symbols`, `workspace_symbols`) with 1-based→0-based positions, path/sensitive guards, 200-item bounds and 256 KiB output; async `LspPort` host seam wired per session through SDK `AgentConfig`/subagents; fake-server tests in `crates/lsp`, `crates/tools` and `crates/sdk`. See `specs/0021g-lsp.md`.
 
-## Wave 3 — surfaces (planned)
+## Wave 3 — surfaces (in progress)
 
-- Daemon (axum over UDS/loopback), sessions/events/prompts over WS, multi-client.
+- Daemon: 0025a done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
+  exact Host/Origin/CORS admission, structured envelope, rate/body limits, graceful shutdown;
+  `omnicode web` / hidden `omnicode daemon`). Planned: sessions/events/prompts over WS,
+  contracts/event feed, config/provider/FS/terminal routes, multi-client.
 - Persistent PTY service and terminal attach.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.

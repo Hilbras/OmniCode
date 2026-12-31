@@ -131,6 +131,17 @@ Agent-authored memories start `unverified` and cannot promote themselves. Only t
 to `trusted`; evidence verification or the host can promote higher. Only trusted-or-higher, active,
 non-secret records auto-inject into prompts.
 
+## Local daemon
+
+The local daemon binds `<home>/daemon.sock` (0600) and loopback TCP (ephemeral port by default).
+A per-start 32-byte token in `<home>/daemon.token` (0600) and optional `OMNICODE_PASSWORD` are
+compared constant-time; the browser bootstrap moves the token out of a URL fragment into an
+HttpOnly, SameSite=Strict session cookie with `read`/`interactive` grants (never `admin`; `admin`
+is limited to root secrets). Admission enforces exact Host and Origin allowlists, exact CORS,
+body-size limits, per-credential token-bucket rate limits, request ids and a structured error
+envelope. Shutdown is admin-only and removes the socket, pid and per-start token files; only one
+daemon may run per home (`daemon.lock` flock).
+
 ## Durable integrity
 
 Every event is hash-chained with BLAKE3. Corruption is repaired to the valid prefix with a typed

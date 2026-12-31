@@ -1,0 +1,24 @@
+[package]
+name = "omnicode-daemon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "OmniCode local daemon — axum server over UDS + loopback, auth, admission, routes"
+
+[dependencies]
+axum.workspace = true
+utoipa.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+getrandom.workspace = true
+libc.workspace = true
+blake3.workspace = true
+omnicode-config.workspace = true
+omnicode-protocol.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

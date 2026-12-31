@@ -51,6 +51,22 @@ login (exit 1). On success the token is stored under `<home>/credentials/omnicod
 Removes the managed OAuth token, platform API key, `managed:omnicode` provider entry and resets
 the default model provider when it pointed at the managed account.
 
+### `web`
+
+`omnicode web [--host <HOST>] [--port <PORT>] [--no-open]` starts the local daemon (or attaches to
+the running instance for the same `--home`) and opens the browser at the bootstrap URL
+`http://<host>:<port>/#token=<token>`. When attaching, the token is read from
+`<home>/daemon.token`; the URL fragment is exchanged once for an HttpOnly session cookie.
+`--no-open` (or `OMNICODE_NO_BROWSER=1`) only prints the URLs. When this command starts the daemon
+it runs in the foreground until SIGINT/SIGTERM; when attaching it returns after opening the browser.
+
+### `daemon` (hidden)
+
+`omnicode daemon [--host <HOST>] [--port <PORT>]` runs the local daemon in the foreground without
+opening a browser. It serves the same API on `<home>/daemon.sock` (0600) and the loopback listener
+(ephemeral port by default), prints `http`, `socket` and `token_file`, and shuts down cleanly on
+SIGINT/SIGTERM or `POST /api/v1/shutdown` (admin grant). Only one daemon may run per home.
+
 ### `session`
 
 | Subcommand | Description |

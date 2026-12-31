@@ -92,8 +92,9 @@ crates/history      content-addressed file snapshots, bounded diffs, restore, re
 crates/media        image decode/resize/region crop/budget compression and video frame limits
 crates/lsp          stdio LSP client pool, server defaults/.omnicode/lsp.toml, code-intelligence formatting
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
+crates/daemon       local daemon: axum over UDS + loopback, auth grants, admission, error envelope, shutdown
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
-apps/cli            `omnicode` binary — TUI by default; session, tools, skills, sdk, prompt
+apps/cli            `omnicode` binary — TUI by default; web/daemon, session, tools, skills, sdk, prompt
 apps/web            Vue 3 web renderer scaffold
 apps/site           Astro 7 + Starlight docs/marketing site (consumes docs/)
 scripts/            guards (file size, legacy naming, layering) + prompt-surface gate
@@ -116,6 +117,7 @@ docs/               documentation source (rendered by apps/site)
 - [Architecture](docs/architecture/overview.md) — crate map, data flow, durability model
 - [Security model](docs/architecture/security.md) — permissions, sandbox, egress, secrets
 - [Configuration](docs/reference/configuration.md) — every config section
+- [Local daemon](docs/reference/daemon.md) — `[daemon]`, auth grants, admission and HTTP API skeleton
 - [Roadmap](docs/project/roadmap.md) — what is shipped and what comes next
 
 ## Development

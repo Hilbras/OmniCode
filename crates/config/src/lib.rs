@@ -23,6 +23,11 @@ pub use budgets::{
     ResolvedBudgetsConfig,
 };
 pub mod cron;
+pub mod daemon;
+pub use daemon::{
+    DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT, DEFAULT_MAX_BODY_BYTES, DEFAULT_RATE_LIMIT_BURST,
+    DEFAULT_RATE_LIMIT_PER_SECOND, DaemonSection,
+};
 pub mod env_model;
 pub use cron::{CronSection, ResolvedCronConfig};
 pub use env_model::{EnvModel, apply_env_model, env_model_configured, env_model_from_env};
@@ -108,6 +113,8 @@ pub struct Config {
     pub plugins: PluginsSection,
     pub policy: PolicySection,
     pub workspace: WorkspaceSection,
+    #[serde(default, skip_serializing_if = "DaemonSection::is_default")]
+    pub daemon: DaemonSection,
     #[serde(default, skip_serializing_if = "ImageSection::is_empty")]
     pub image: ImageSection,
     #[serde(default, skip_serializing_if = "BudgetsSection::is_empty")]
@@ -146,6 +153,7 @@ impl Default for Config {
             plugins: PluginsSection::default(),
             policy: PolicySection::default(),
             workspace: WorkspaceSection::default(),
+            daemon: DaemonSection::default(),
             image: ImageSection::default(),
             budgets: BudgetsSection::default(),
             enabled_providers: None,

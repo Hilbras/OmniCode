@@ -5,6 +5,24 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — local daemon (W3-01)
+
+- New `crates/daemon` (0025a): axum 0.8 server serving the same router on
+  `<home>/daemon.sock` (0600) and loopback TCP (ephemeral port by default), single-instance
+  `flock` with `daemon.pid`, per-start token file (0600, 32 random bytes hex), optional
+  `OMNICODE_PASSWORD`, constant-time secret comparison, `#token=` bootstrap page and
+  `read`/`interactive`/`admin` grants with HttpOnly session cookies.
+- Admission: exact Host/Origin allowlists, exact CORS with preflight, structured success/error
+  envelope with pinned error-code table and request ids, body-size limit (declared and streaming),
+  per-credential token-bucket rate limiting, health/meta/version/`/api/v2` skeleton routes,
+  admin shutdown endpoint and signal-driven graceful shutdown with socket/pid/token cleanup.
+- Config `[daemon]` section (host, port, socket, allowed_hosts, allowed_origins, max_body_bytes,
+  rate limits) with layered merge and managed override; CLI hidden `omnicode daemon` and
+  `omnicode web [--no-open]` bootstrap/attach flow; docs and `specs/0025-daemon.md`.
+- Verified: daemon crate 25 tests (7 unit, 18 integration), config `[daemon]` 2 tests, CLI 12
+  tests (including 2 daemon/web), clippy on touched crates, fmt, node guards and prompt-surface
+  check pass.
+
 ## Unreleased — security hardening
 
 - Trust-gated project integrations: `.omnicode/lsp.toml` server overrides and `.omnicode/local.toml`

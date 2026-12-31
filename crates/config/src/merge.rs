@@ -104,6 +104,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.hooks.merge_from(&cfg.hooks);
                 out.plugins.merge_from(&cfg.plugins);
                 out.workspace.merge_from(&cfg.workspace);
+                out.daemon.merge_from(&cfg.daemon);
                 out.image.merge_from(&cfg.image);
                 out.budgets.merge_from(&cfg.budgets);
                 let sub = &cfg.subagent;
@@ -155,6 +156,7 @@ pub fn merge(layers: &[(Layer, Config)]) -> Config {
                 out.hooks = cfg.hooks.clone();
                 out.plugins = cfg.plugins.clone();
                 out.workspace = cfg.workspace.clone();
+                out.daemon = cfg.daemon.clone();
                 out.image = cfg.image.clone();
                 out.budgets = cfg.budgets.clone();
             }

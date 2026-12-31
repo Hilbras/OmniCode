@@ -1,0 +1,146 @@
+//! `omnicode daemon` and `omnicode web`: run the local daemon and open the
+//! browser bootstrap URL (`#token=` fragment exchange).
+
+use std::path::Path;
+use std::process::Command;
+
+use omnicode_config::DaemonSection;
+use omnicode_daemon::{DaemonError, DaemonOptions, RunningDaemon};
+
+fn daemon_section(
+    home: &Path,
+    host: Option<&str>,
+    port: Option<u16>,
+) -> Result<DaemonSection, String> {
+    let cfg = omnicode_config::read_file(&home.join("config.toml"))
+        .map_err(|error| error.to_string())?
+        .unwrap_or_default();
+    let mut section = cfg.daemon;
+    if let Some(host) = host {
+        section.host = host.to_string();
+    }
+    if let Some(port) = port {
+        section.port = port;
+    }
+    Ok(section)
+}
+
+fn print_daemon(daemon: &RunningDaemon) {
+    println!("http: {}", daemon.http_url());
+    if let Some(socket) = daemon.socket_path() {
+        println!("socket: {}", socket.display());
+    }
+    println!("token_file: {}", daemon.token_file().display());
+}
+
+fn browser_disabled(no_open: bool) -> bool {
+    if no_open {
+        return true;
+    }
+    matches!(
+        std::env::var("OMNICODE_NO_BROWSER").as_deref(),
+        Ok("1") | Ok("true") | Ok("TRUE")
+    )
+}
+
+fn open_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = Command::new("open");
+        command.arg(url);
+        command
+    };
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = Command::new("cmd");
+        command.args(["/C", "start", ""]).arg(url);
+        command
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = {
+        let mut command = Command::new("xdg-open");
+        command.arg(url);
+        command
+    };
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("could not open browser: {error}"))
+}
+
+/// Hidden `omnicode daemon`: start the daemon and wait for SIGINT/SIGTERM.
+pub fn run_daemon(home: &Path, host: Option<&str>, port: Option<u16>) -> Result<(), String> {
+    let config = daemon_section(home, host, port)?;
+    let options = DaemonOptions::new(home).with_config(config);
+    omnicode_sdk::runtime::block_on(async move {
+        let daemon = omnicode_daemon::start(options)
+            .await
+            .map_err(|error| error.to_string())?;
+        print_daemon(&daemon);
+        daemon
+            .wait_with_signals()
+            .await
+            .map_err(|error| error.to_string())
+    })
+}
+
+/// `omnicode web`: attach to the running daemon or start it, then open the
+/// browser bootstrap URL. When this command starts the daemon it keeps
+/// running until SIGINT/SIGTERM; when attaching it returns immediately.
+pub fn run_web(
+    home: &Path,
+    host: Option<&str>,
+    port: Option<u16>,
+    no_open: bool,
+) -> Result<(), String> {
+    let config = daemon_section(home, host, port)?;
+    let options = DaemonOptions::new(home).with_config(config);
+    let token_file = home.join(omnicode_daemon::auth::TOKEN_FILE);
+    omnicode_sdk::runtime::block_on(async move {
+        match omnicode_daemon::start(options).await {
+            Ok(daemon) => {
+                print_daemon(&daemon);
+                let url = daemon.bootstrap_url();
+                println!("bootstrap: {url}");
+                if !browser_disabled(no_open)
+                    && let Err(error) = open_browser(&url)
+                {
+                    eprintln!("warning: {error}; open the bootstrap URL above manually");
+                }
+                daemon
+                    .wait_with_signals()
+                    .await
+                    .map_err(|error| error.to_string())
+            }
+            Err(DaemonError::AlreadyRunning { address, pid }) => {
+                let token = std::fs::read_to_string(&token_file).map_err(|error| {
+                    format!(
+                        "daemon already running at {address} (pid {pid}) but token file {} is unreadable: {error}",
+                        token_file.display()
+                    )
+                })?;
+                let token = token.trim();
+                if token.is_empty() {
+                    return Err(format!(
+                        "daemon already running at {address} (pid {pid}) but {} is empty",
+                        token_file.display()
+                    ));
+                }
+                let url = format!("{address}/#token={token}");
+                println!("http: {address}");
+                println!("token_file: {}", token_file.display());
+                println!("bootstrap: {url}");
+                if !browser_disabled(no_open)
+                    && let Err(error) = open_browser(&url)
+                {
+                    eprintln!("warning: {error}; open the bootstrap URL above manually");
+                }
+                Ok(())
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    })
+}

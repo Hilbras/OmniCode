@@ -11,6 +11,7 @@ use serde::Serialize;
 mod agent_select;
 mod auth_cmd;
 mod cli_args;
+mod daemon_cmd;
 mod mcp_cmd;
 mod prompt;
 mod sdk_cmd;
@@ -109,6 +110,28 @@ enum Commands {
     },
     /// Remove the managed OmniCode credential and provider configuration.
     Logout,
+    /// Run the local daemon (advanced; hidden).
+    #[command(hide = true)]
+    Daemon {
+        /// Bind host override (default: `[daemon].host`).
+        #[arg(long)]
+        host: Option<String>,
+        /// Bind port override (default: `[daemon].port`).
+        #[arg(long)]
+        port: Option<u16>,
+    },
+    /// Start/attach to the local daemon and open the browser UI.
+    Web {
+        /// Bind host override (default: `[daemon].host`).
+        #[arg(long)]
+        host: Option<String>,
+        /// Bind port override (default: `[daemon].port`).
+        #[arg(long)]
+        port: Option<u16>,
+        /// Print the bootstrap URL without opening a browser.
+        #[arg(long = "no-open")]
+        no_open: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -291,6 +314,12 @@ fn run(cli: Cli) -> Result<(), String> {
             auth_cmd::run_login(&home, region.as_deref(), api_key.as_deref())
         }
         Commands::Logout => auth_cmd::run_logout(&home),
+        Commands::Daemon { host, port } => daemon_cmd::run_daemon(&home, host.as_deref(), *port),
+        Commands::Web {
+            host,
+            port,
+            no_open,
+        } => daemon_cmd::run_web(&home, host.as_deref(), *port, *no_open),
     }
 }
 

@@ -27,6 +27,13 @@ ignored for typed overrides.
 | `OMNICODE_AUTH_HOST` | Legacy alias of `OMNICODE_OAUTH_HOST` |
 | `OMNICODE_BASE_URL` | Override the managed API base URL (defaults per region: `.../coding/v1`) |
 
+## Daemon
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_PASSWORD` | Optional second root secret for the local daemon (exchanged for `read`/`interactive` sessions or used as an `admin` bearer credential); unset disables password auth |
+| `OMNICODE_NO_BROWSER` | Set to `1`/`true` to stop `omnicode web` from opening a browser (same as `--no-open`) |
+
 ## Provider parity
 
 | Variable | Purpose |
