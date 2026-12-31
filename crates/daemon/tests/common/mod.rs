@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod ws;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -100,6 +102,7 @@ impl HttpRequest {
 }
 
 /// Parsed HTTP response.
+#[derive(Debug)]
 pub struct HttpResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -306,4 +309,47 @@ pub async fn wait_shutdown(daemon: RunningDaemon) -> Result<(), String> {
 /// `Path` helper for tests that need a borrowable path.
 pub fn path_str(path: &Path) -> String {
     path.display().to_string()
+}
+
+/// Build an authenticated request with `x-omnicode-client-*` identity headers.
+pub fn client_request(method: &str, path: &str, token: &str, client_id: &str) -> HttpRequest {
+    HttpRequest::new(method, path)
+        .bearer(token)
+        .header("x-omnicode-client-id", client_id)
+        .header("x-omnicode-client-name", client_id)
+        .header("x-omnicode-client-ui-mode", "web")
+}
+
+/// Authenticated JSON POST with a client identity.
+pub async fn post_client_json<T: Serialize>(
+    daemon: &TestDaemon,
+    path: &str,
+    token: &str,
+    client_id: &str,
+    body: &T,
+) -> HttpResponse {
+    let bytes = serde_json::to_vec(body).expect("json encode");
+    send(
+        daemon,
+        client_request("POST", path, token, client_id)
+            .header("content-type", "application/json")
+            .raw_body(bytes),
+    )
+    .await
+}
+
+/// Create a session via HTTP and return its id.
+pub async fn create_session(daemon: &TestDaemon, token: &str, title: &str) -> String {
+    let response = post_client_json(
+        daemon,
+        "/api/v1/sessions",
+        token,
+        "test-client",
+        &json!({ "title": title }),
+    )
+    .await;
+    assert_ok(&response, 201)["session"]["id"]
+        .as_str()
+        .expect("session id")
+        .to_string()
 }

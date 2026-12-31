@@ -1,9 +1,10 @@
 # 0025 — Local daemon (axum over UDS + loopback)
 
-Status: **0025a implemented 2026-12-31** (`crates/daemon`, `crates/config/src/daemon.rs`,
-`apps/cli/src/daemon_cmd.rs`) — skeleton, auth, admission, envelope and shutdown complete.
-0025b–0025e (sessions/messages/prompts/WS, feed/contracts, config/models/providers, FS/terminals)
-remain TODO.
+Status: **0025a–0025b implemented 2026-12-31** (`crates/daemon`, `crates/config/src/daemon.rs`,
+`apps/cli/src/daemon_cmd.rs`, `crates/sdk/src/{harness.rs,session_archive.rs}`) — skeleton, auth,
+admission, envelope, shutdown, sessions/messages/prompts, WS event stream, multi-client writer
+lease and approvals/questions complete. 0025c–0025e (event feed/contracts, config/models/
+providers/skills/tools/MCP, FS/terminals) remain TODO.
 
 Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics (rewritten, not ported).
 
@@ -122,6 +123,102 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   `OMNICODE_NO_BROWSER=1`, and waits for signals when it started the daemon
   (`daemon_hidden_and_web_help_parse`, `web_with_empty_host_fails_without_starting`).
 
+### 0025b — Sessions, messages, prompts, WS events, multi-client, approvals/questions
+
+- R17. Session CRUD (`crates/daemon/src/routes/sessions.rs`, `service/sessions.rs`):
+  `GET /api/v1/sessions` (read; optional `include_archived`, `limit` ≥ 1) returns
+  `{sessions}` with each `SessionMeta` plus `archived`; `POST /api/v1/sessions` (interactive)
+  accepts `{title?, work_dir?}` and returns `201 {session}`; `GET /api/v1/sessions/{id}`
+  returns the view (meta + `archived`, `last_seq`, `permission_mode`, `plan_mode`,
+  `prompt_running`, `profile`, `lease`); `PATCH` accepts `title`, `profile`, `agent_file`
+  (requires `profile`), `model`, `permission_mode` (validated), `plan_mode`; `DELETE` removes
+  the session directory and returns `{deleted}` (unknown → `404 not_found`); `POST
+  /sessions/{id}/fork` `{at_seq?}`, `POST /sessions/{id}/undo` `{seq}`, `GET
+  /sessions/{id}/export?include_history=`, `POST /sessions/import {document}`. Unknown body
+  keys are rejected (`invalid_request`/`invalid_json`) and every session id shares one cached
+  `SessionHandle` (`session_lifecycle_routes_patch_fork_undo_export_import_delete`).
+- R18. Archive/restore: archive/restore appends a durable `note {archived, archived_at}` event
+  (SDK `SessionHandle::set_archived` / `is_archived` / `Harness::session_is_archived`) and
+  returns `{session, event}`. `POST /api/v1/sessions/{id}/{archive,restore}` and
+  `POST /api/v2/sessions/{id}/{archive,restore}` work identically; `GET /api/v2/sessions`
+  lists sessions like v1; archived sessions are hidden from lists unless
+  `include_archived=true` (`archive_restore_hides_and_shows_sessions_in_v1_and_v2`).
+- R19. Paged transcript and events (`routes/messages.rs`, `routes/events.rs`): `GET
+  /api/v1/sessions/{id}/messages` (alias `/transcript`) takes `after_seq` (exclusive) and
+  `limit` (default 100, max 500) and returns `{entries, next_after, has_more, last_seq}`
+  where each entry has `seq, kind, role (user|assistant|tool|system), ts, text, payload` for
+  conversational events (`prompt_submitted`, `prompt_steered`, `steer_delivered`,
+  `assistant_message`, `tool_call`, `tool_result`, `approval_decided`, `note`,
+  `compaction_applied`, `budget_reached`). `GET /sessions/{id}/events` takes `after`, `limit`
+  (default 200, max 1000) and comma-separated `kinds` and returns raw `SdkEvent`s plus
+  `next_after`, `has_more`, `last_seq`. `limit=0` and unknown query keys return `400
+  invalid_request` (`messages_and_events_are_paged_with_cursors`).
+- R20. Prompt/steer/cancel/queue (`routes/prompts.rs`, `service/sessions_actions.rs`): `POST
+  /sessions/{id}/prompt {text, wait?}` (interactive) rejects empty text, runs the prompt on a
+  worker thread with the shared handle, returns `202 {accepted, session_id}` by default (events
+  stream over WS) or `200 {turn}` when `wait=true`. `POST /steer {text}` maps SDK
+  `prompt_not_found` to `409 conflict` when no turn is active; `POST /cancel` records the
+  durable `note {cancel_requested: true}` event; `POST /queue {text, item_id?}` admits a durable
+  `InboxDraft::queue` item (`item_id` matches `[A-Za-z0-9._-]{1,128}` and is never `.`/`..`),
+  returning `{session_id, admission: {item, duplicate, wake, enqueued_event}}` where retrying
+  the same item id is `duplicate: true` with no new event. Read-grant sessions can read but get
+  `403 forbidden_grant` on mutations (`prompt_async_queue_steer_cancel_and_grant_checks`).
+- R21. Writer lease: `POST /sessions/{id}/lease` (interactive) returns `{session_id, lease:
+  {lease_id, client_id, expires_at_ms}}` bound to the request `client_id` with a 30 s TTL
+  (re-acquire by the same client refreshes it); another client gets `409 session_busy` on
+  acquire and on prompt. `DELETE /sessions/{id}/lease` releases only for the holder (`409
+  conflict` for other clients, `{released:false}` when none); the session view exposes the
+  active lease. The lease plus the per-session active-prompt flag enforce one writer while any
+  number of clients observe (`writer_lease_blocks_other_clients_and_releases`,
+  `two_clients_observe_and_single_writer_lease_applies`).
+- R22. WebSocket handshake (`routes/ws.rs`): `POST /api/v1/ws/ticket` (read) issues a
+  single-use `wt-…` ticket valid for 30 s; `GET /ws?ticket=…` upgrades to WebSocket, and
+  bearer/session cookie auth also upgrades directly. Reused/unknown/expired/absent credentials
+  return `401 unauthorized` before upgrade. `{"type":"ping","id":…}` returns `{"type":"pong",
+  "id":…}`; malformed JSON, unknown frame types and unsupported binary frames return `{"type":
+  "error","code","message"}` error frames without closing the connection
+  (`ticket_handshake_is_single_use_and_direct_bearer_connects`,
+  `ws_frame_errors_and_read_grant_permissions`).
+- R23. WS subscriptions and cursor replay: `{"type":"subscribe","session_id","after","kinds"?}`
+  registers a `SessionHandle::log_after(after, follow=true)` subscription, replies
+  `{"type":"subscribed","session_id","after","watermark","replay_count","following":true}`,
+  sends replay `{"type":"event","session_id","event":SdkEvent}` frames (`seq > after`) plus a
+  `log_sync` marker at the watermark, then streams live events (durable `seq > watermark` and
+  ephemeral `seq == 0`) in order; `{"type":"unsubscribe","session_id"}` stops the forwarder and
+  replies `unsubscribed`. Reconnecting with `after = last seen seq` replays only newer events
+  with no duplicates; unknown session ids return a `not_found` error frame
+  (`session_lifecycle_over_http_to_ws_and_reconnect_by_seq`).
+- R24. Multi-client and backpressure: two WS clients subscribed to the same session both
+  receive live events and approval/question broadcasts; each connection has a bounded 256-frame
+  queue and is dropped when a try-send fails (slow consumer), while approval/question
+  broadcasts only go to connections with at least the `interactive` grant
+  (`two_clients_observe_and_single_writer_lease_applies`).
+- R25. Approvals/questions broker (`service/broker*.rs`, `routes/{approvals,questions}.rs`):
+  `Broker::approval` broadcasts `approval_request` to interactive connections and blocks until
+  the first response (`approve`/`allow`, `allow_session`, `deny`) removes the pending request;
+  later responses return `409 conflict` (`RespondError::Conflict`), unknown ids `404 not_found`.
+  A timeout (default 300 s; configurable for unit tests) resolves with deny and broadcasts
+  `approval_resolved {timed_out:true}`; with no interactive connection the handler denies
+  immediately. `Broker::question` broadcasts `question_request`, resolves first answer or
+  dismissal (`question_resolved {dismissed, answers, decided_by}`), falls back to
+  `QuestionAnswer::Unsupported`/`Dismissed`; `ask_question_recorded` records answered/dismissed
+  results as a durable `note {question_answered: {tool_call_id, answers, dismissed}}`. Approval
+  verdicts (`AllowSession`) are returned to the agent loop, which records the durable
+  `approval_decided` fingerprint consumed by `SessionHandle::session_approved_fingerprints`;
+  deleting a session denies pending approvals and cancels pending questions
+  (`approval_round_trip_over_ws_first_decision_wins`,
+  `approval_without_interactive_clients_denies_immediately`,
+  `question_round_trip_records_answers_and_dismissal`,
+  `approval_without_clients_denies_and_round_trip_first_wins`,
+  `approval_timeout_denies_and_broadcasts_resolution`,
+  `question_round_trip_dismissal_and_no_client_fallback`,
+  `cancel_session_denies_pending_requests_for_that_session_only`).
+- R26. Errors: `ApiErrorCode` adds `conflict` (409) and `session_busy` (409); SDK errors map to
+  `404 not_found` (`session_not_found`), `409 conflict` (`session_exists`, `import_conflict`,
+  `message_conflict`, `inbox_conflict`, `prompt_not_found`, `invalid_state`), `400
+  invalid_request` (`config_error`) and `500 internal` otherwise
+  (`error_code_table_is_pinned`).
+
 ## Tests
 
 - `crates/daemon/src/{auth,admission,error,shutdown}.rs` unit tests (7): constant-time compare,
@@ -139,11 +236,26 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   round-trip.
 - `apps/cli/tests/daemon_cli.rs` (2): hidden `daemon` / visible `web` help surface, empty-host
   startup error path.
+- `crates/daemon/tests/sessions.rs` (2): session CRUD/patch/fork/undo/export/import/delete,
+  archive/restore in v1+v2 with include_archived filtering.
+- `crates/daemon/tests/messages.rs` (2): transcript/events pagination + filters, async
+  prompt/steer/cancel/queue/idempotency and grant checks.
+- `crates/daemon/tests/leases.rs` (1): writer lease acquire/conflict/release and single writer.
+- `crates/daemon/tests/ws.rs` (4): ticket single-use/direct auth, HTTP→WS lifecycle with
+  reconnect by seq and unsubscribe, two-client observation/writer lease, frame errors and
+  read-grant restrictions.
+- `crates/daemon/tests/broker.rs` (5): approval round trip/first-wins/no-client deny,
+  timeout fallback, question round trip/dismissal/no-client, cancel_session, answer parsing.
+- `crates/daemon/tests/approvals.rs` (3): WS approval round trip + HTTP deny + conflict,
+  no-interactive fallback, question round trip + recorded note + HTTP dismissal.
+- `crates/sdk` tests (238): unchanged suite covers session-approval fingerprints, permission
+  modes and existing session lifecycle with the new archive marker/cwd helpers.
 
 ## Out of scope
 
-- 0025b–e: sessions/messages/prompts/WS event feed/approvals/questions, generated OpenAPI/TS
-  contracts, config/providers/skills/tools/MCP routes, FS/terminals/uploads/debug routes.
+- 0025c–e: event feed encode-once/generated OpenAPI+TS contracts, config/providers/skills/
+  tools/MCP routes, FS/terminals/uploads/debug routes, terminal binary WS frames.
 - TLS termination, remote (non-loopback) exposure policy and mDNS discovery; the server speaks
   plaintext HTTP and is loopback-only by default.
-- Durable session storage for browser sessions (sessions are per-daemon in memory).
+- Durable session storage for browser sessions (sessions are per-daemon in memory); explicit
+  multi-lease scoring beyond one exclusive writer lease per session.

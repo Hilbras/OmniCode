@@ -61,10 +61,13 @@ Current test suite: **1341 tests** across the workspace.
 
 ## Wave 3 — surfaces (in progress)
 
-- Daemon: 0025a done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
+- Daemon: 0025a–b done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
   exact Host/Origin/CORS admission, structured envelope, rate/body limits, graceful shutdown;
-  `omnicode web` / hidden `omnicode daemon`). Planned: sessions/events/prompts over WS,
-  contracts/event feed, config/provider/FS/terminal routes, multi-client.
+  session CRUD/patch/fork/undo/export/import + archive/restore (v1/v2), paged transcript/events,
+  prompt/steer/cancel/queue, WS `/ws` ticket handshake with seq reconnect, multi-client
+  observer + exclusive writer lease, approval/question broker; `omnicode web` / hidden
+  `omnicode daemon`). Planned (0025c–e): event feed encode-once/generated contracts,
+  config/provider/FS/terminal routes.
 - Persistent PTY service and terminal attach.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.

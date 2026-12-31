@@ -17,6 +17,8 @@ pub enum ApiErrorCode {
     InvalidJson,
     NotFound,
     MethodNotAllowed,
+    Conflict,
+    SessionBusy,
     Internal,
 }
 
@@ -33,6 +35,8 @@ impl ApiErrorCode {
         ApiErrorCode::InvalidJson,
         ApiErrorCode::NotFound,
         ApiErrorCode::MethodNotAllowed,
+        ApiErrorCode::Conflict,
+        ApiErrorCode::SessionBusy,
         ApiErrorCode::Internal,
     ];
 
@@ -48,6 +52,8 @@ impl ApiErrorCode {
             ApiErrorCode::InvalidJson => "invalid_json",
             ApiErrorCode::NotFound => "not_found",
             ApiErrorCode::MethodNotAllowed => "method_not_allowed",
+            ApiErrorCode::Conflict => "conflict",
+            ApiErrorCode::SessionBusy => "session_busy",
             ApiErrorCode::Internal => "internal",
         }
     }
@@ -63,6 +69,7 @@ impl ApiErrorCode {
             ApiErrorCode::InvalidRequest | ApiErrorCode::InvalidJson => StatusCode::BAD_REQUEST,
             ApiErrorCode::NotFound => StatusCode::NOT_FOUND,
             ApiErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            ApiErrorCode::Conflict | ApiErrorCode::SessionBusy => StatusCode::CONFLICT,
             ApiErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -153,6 +160,8 @@ mod tests {
             (ApiErrorCode::InvalidJson, "invalid_json", 400),
             (ApiErrorCode::NotFound, "not_found", 404),
             (ApiErrorCode::MethodNotAllowed, "method_not_allowed", 405),
+            (ApiErrorCode::Conflict, "conflict", 409),
+            (ApiErrorCode::SessionBusy, "session_busy", 409),
             (ApiErrorCode::Internal, "internal", 500),
         ];
         assert_eq!(ApiErrorCode::ALL.len(), expected.len());

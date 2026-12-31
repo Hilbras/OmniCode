@@ -1,15 +1,18 @@
 //! SDK session archive/transfer surface (spec 0023d): ZIP export/import,
-//! debug ZIP, encrypted export, transfer export/import/apply and revert.
+//! debug ZIP, encrypted export, transfer export/import/apply, revert and
+//! daemon-visible archive markers.
 
 use std::path::Path;
 
 use omnicode_protocol::SessionMeta;
 use omnicode_session::{
-    ApplyTransferReport, ExportOptions, ExportResult, ImportOptions, ImportResult, SessionTransfer,
-    SessionTransferError,
+    ApplyTransferReport, ExportOptions, ExportResult, ImportOptions, ImportResult, MAIN_AGENT,
+    SessionTransfer, SessionTransferError,
 };
+use serde_json::json;
 
 use crate::errors::{ErrorCategory, SdkError, SdkResult};
+use crate::events::SdkEvent;
 use crate::harness::Harness;
 use crate::session::SessionHandle;
 
@@ -149,4 +152,50 @@ impl SessionHandle {
         let id = self.id();
         self.with_store(|store| store.export_transfer(&id, sanitize).map_err(transfer_error))
     }
+
+    /// Mark this session archived/restored with a durable `note { archived }`.
+    pub fn set_archived(&self, archived: bool) -> SdkResult<SdkEvent> {
+        self.append_event(
+            "note",
+            json!({ "archived": archived, "archived_at": omnicode_kernel::now_ms() }),
+        )
+    }
+
+    /// Whether the latest archive marker on this session is `archived: true`.
+    pub fn is_archived(&self) -> bool {
+        self.events()
+            .map(|events| archived_from_events(&events))
+            .unwrap_or(false)
+    }
+}
+
+impl Harness {
+    /// Whether a session's latest archive marker says archived (reads the
+    /// store directly without opening a handle or firing SessionStart hooks).
+    pub fn session_is_archived(&self, id: &str) -> SdkResult<bool> {
+        let records = self
+            .store
+            .lock()
+            .map_err(|error| SdkError::internal(error.to_string()))?
+            .records(id, MAIN_AGENT)
+            .map_err(SdkError::from)?;
+        let events: Vec<SdkEvent> = records.iter().map(SdkEvent::from).collect();
+        Ok(archived_from_events(&events))
+    }
+}
+
+fn archived_from_events(events: &[SdkEvent]) -> bool {
+    events
+        .iter()
+        .rev()
+        .find_map(|event| {
+            if event.kind != "note" {
+                return None;
+            }
+            event
+                .payload
+                .get("archived")
+                .and_then(|value| value.as_bool())
+        })
+        .unwrap_or(false)
 }

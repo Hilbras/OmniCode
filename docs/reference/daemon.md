@@ -70,11 +70,13 @@ Success is `{ok: true, data, request_id}`; errors are
 | `body_too_large` | 413 | Declared or streaming body over limit |
 | `invalid_request` | 400 | Bad grant, identity header or content type |
 | `invalid_json` | 400 | Malformed JSON body |
-| `not_found` | 404 | Unknown route |
+| `not_found` | 404 | Unknown route/session/pending request |
 | `method_not_allowed` | 405 | Unsupported method |
+| `conflict` | 409 | Already resolved, session exists, or lease held by another client |
+| `session_busy` | 409 | Writer lease or active prompt belongs to another writer |
 | `internal` | 500 | Internal failure |
 
-## Routes (0025a)
+## Routes
 
 | Route | Grant | Notes |
 | --- | --- | --- |
@@ -87,6 +89,55 @@ Success is `{ok: true, data, request_id}`; errors are
 | `GET /api/v1/auth/session` | read | Current identity, grant, credential |
 | `POST /api/v1/auth/logout` | interactive | Revoke session and clear cookie |
 | `POST /api/v1/shutdown` | admin | `202 {shutting_down: true}`, graceful stop |
+| `GET /api/v1/sessions` | read | List session views (`include_archived`, `limit`); archived hidden by default |
+| `POST /api/v1/sessions` | interactive | Create `{title?, work_dir?}` → `201 {session}` |
+| `GET /api/v1/sessions/{id}` | read | Session view (meta, `archived`, `last_seq`, modes, profile, lease) |
+| `PATCH /api/v1/sessions/{id}` | interactive | `title`, `profile`, `agent_file`, `model`, `permission_mode`, `plan_mode` |
+| `DELETE /api/v1/sessions/{id}` | interactive | Remove session and its directory |
+| `POST /api/v1/sessions/{id}/archive` / `restore` | interactive | Durable `note {archived}` marker; hide/show in lists |
+| `POST /api/v1/sessions/{id}/fork` | interactive | `{at_seq?}` → forked session view |
+| `POST /api/v1/sessions/{id}/undo` | interactive | Append undo marker → `{seq}` |
+| `GET /api/v1/sessions/{id}/export` | read | `{document}`; `?include_history=true` adds file history |
+| `POST /api/v1/sessions/import` | interactive | `{document}` → `{session}` |
+| `POST/DELETE /api/v1/sessions/{id}/lease` | interactive | Acquire/release exclusive 30 s writer lease |
+| `POST /api/v1/sessions/{id}/prompt` | interactive | `{text, wait?}` → `202 {accepted}` or `200 {turn}` |
+| `POST /api/v1/sessions/{id}/steer` | interactive | `{text}` at next step boundary (409 when no active turn) |
+| `POST /api/v1/sessions/{id}/cancel` | interactive | Cancel active turn (`note {cancel_requested}`) |
+| `POST /api/v1/sessions/{id}/queue` | interactive | `{text, item_id?}` → durable inbox admission |
+| `GET /api/v1/sessions/{id}/messages` (`/transcript`) | read | Paged transcript (`after_seq`, `limit`) |
+| `GET /api/v1/sessions/{id}/events` | read | Raw events (`after`, `limit`, `kinds`) |
+| `GET /api/v1/approvals`, `GET /api/v1/questions` | read | Pending approval/question views |
+| `POST /api/v1/approvals/{id}` | interactive | `{decision: allow\|allow_session\|deny, reason?}` (first wins) |
+| `POST /api/v1/questions/{id}` | interactive | `{answers?: {q: a}, dismissed?: true}` (first wins) |
+| `POST /api/v1/ws/ticket` | read | Single-use 30 s WebSocket ticket → `{ticket, expires_in_ms}` |
+| `GET /ws` | ticket/bearer/cookie | WebSocket upgrade (see below) |
+| `GET /api/v2/sessions` | read | v2 session list (same filtering) |
+| `POST /api/v2/sessions/{id}/archive` / `restore` | interactive | v2 archive/restore aliases |
 
-Sessions/messages/prompts/WS, contracts, config/provider/FS/terminal routes are planned in
-0025b–0025e (`specs/0025-daemon.md`).
+## WebSocket protocol
+
+Connect to `GET /ws?ticket=<ticket>` (or send `Authorization: Bearer` / the session cookie
+directly). Client and server frames are JSON text frames:
+
+| Direction | Frame | Meaning |
+| --- | --- | --- |
+| client → server | `{"type":"ping","id"?:…}` | Liveness; server replies `{"type":"pong","id"?:…}` |
+| client → server | `{"type":"subscribe","session_id","after":N,"kinds"?:[…]}` | Replay `seq > after`, marker `log_sync` at the watermark, then live events |
+| client → server | `{"type":"unsubscribe","session_id"}` | Stop the session forwarder |
+| client → server | `{"type":"approval_decision","id","decision","reason"?}` | Resolve a pending approval (interactive grant) |
+| client → server | `{"type":"question_answer","id","answers"?:{…},"dismissed"?:true}` | Resolve a pending question (interactive grant) |
+| server → client | `{"type":"subscribed","session_id","after","watermark","replay_count","following"}` | Subscription accepted |
+| server → client | `{"type":"event","session_id","event":SdkEvent}` | Replayed or live event (`seq` cursor; ephemeral events have `seq: 0`) |
+| server → client | `{"type":"approval_request","request":{id,session_id,tool_call_id,tool_name,action,args,requested_at_ms,expires_at_ms}}` | Approval requested by a tool |
+| server → client | `{"type":"approval_resolved","id","session_id","decision","reason"?,"decided_by"?,"timed_out"?}` | First decision or fallback |
+| server → client | `{"type":"question_request","request":{id,session_id,tool_call_id,questions,requested_at_ms,expires_at_ms}}` | Question asked by a tool |
+| server → client | `{"type":"question_resolved","id","session_id","dismissed","answers","decided_by"?}` | First answer or dismissal |
+| server → client | `{"type":"error","code","message"}` | Invalid frame, forbidden grant or unknown session (connection stays open) |
+
+Reconnect by sending `subscribe` with `after` set to the last `seq` you processed; replay and
+live delivery are gap-free and duplicate-free. Each connection has a bounded frame queue and is
+closed if it stops draining; approvals/questions are broadcast to interactive connections only
+and fail closed (deny / unsupported) when none are connected or on timeout.
+
+Sessions/messages/prompts/WS are implemented in 0025b (`specs/0025-daemon.md`); event-feed
+contracts, config/provider/FS/terminal routes remain 0025c–0025e.

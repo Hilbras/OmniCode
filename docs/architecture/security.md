@@ -140,7 +140,11 @@ HttpOnly, SameSite=Strict session cookie with `read`/`interactive` grants (never
 is limited to root secrets). Admission enforces exact Host and Origin allowlists, exact CORS,
 body-size limits, per-credential token-bucket rate limits, request ids and a structured error
 envelope. Shutdown is admin-only and removes the socket, pid and per-start token files; only one
-daemon may run per home (`daemon.lock` flock).
+daemon may run per home (`daemon.lock` flock). WebSocket upgrades use single-use 30 s tickets
+(or bearer/cookie auth), replay with an explicit `seq` cursor, and enforce one exclusive writer
+lease per session (30 s TTL) while allowing multiple observers; approvals/questions broadcast only
+to interactive connections and fail closed when none are connected or on timeout, and question
+answers are recorded as durable `note` events.
 
 ## Durable integrity
 

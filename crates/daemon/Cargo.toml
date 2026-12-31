@@ -19,6 +19,7 @@ libc.workspace = true
 blake3.workspace = true
 omnicode-config.workspace = true
 omnicode-protocol.workspace = true
+omnicode-sdk.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

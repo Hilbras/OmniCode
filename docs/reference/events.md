@@ -84,6 +84,8 @@ interface SdkEvent {
 | `hook_decision` | `{event, target, action, reason, matched, failed}` |
 | `note` (usage anchor) | `{usage_anchor: {prompt_tokens, completion_tokens, content_fingerprint, message_count, ts} \| null}` |
 | `note` (compaction cooldown) | `{compaction_cooldown: {until_ms, seconds, reason, provider_proven, error} \| null}` |
+| `note` (session archive, 0025b) | `{archived: bool, archived_at: ms}` — latest marker wins (`SessionHandle::is_archived`) |
+| `note` (question answer, 0025b) | `{question_answered: {tool_call_id, answers, dismissed}}` recorded when the daemon broker resolves a question |
 | `memory_updated` | `{id, action, scope, trust, status}` |
 | `file_changed` | `{turn_seq, path, before_hash?, after_hash?, op (added/modified/deleted)}` |
 | `turn_diff` | `{turn_seq, files: [{path, before_hash?, after_hash?, op}]}` |

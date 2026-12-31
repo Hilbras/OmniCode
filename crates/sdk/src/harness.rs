@@ -136,6 +136,14 @@ impl Harness {
         self.options.home.as_path()
     }
 
+    fn options_for_meta(&self, meta: &SessionMeta) -> HarnessOptions {
+        let mut options = self.options.clone();
+        if !meta.work_dir.trim().is_empty() {
+            options.cwd = PathBuf::from(&meta.work_dir);
+        }
+        options
+    }
+
     /// Create a session and return a handle to it.
     pub fn create_session(&self, title: &str) -> SdkResult<SessionHandle> {
         self.create_session_in(title, "")
@@ -150,7 +158,8 @@ impl Harness {
             .map_err(|e| SdkError::internal(e.to_string()))?
             .create_in(title, work_dir)
             .map_err(SdkError::from)?;
-        let handle = SessionHandle::new(self.store.clone(), meta.clone(), self.options.clone());
+        let options = self.options_for_meta(&meta);
+        let handle = SessionHandle::new(self.store.clone(), meta.clone(), options);
         if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
         {
             let cwd = if work_dir.is_empty() {
@@ -195,7 +204,8 @@ impl Harness {
             .map_err(|e| SdkError::internal(e.to_string()))?
             .open_session(id)
             .map_err(SdkError::from)?;
-        let handle = SessionHandle::new(self.store.clone(), meta.clone(), self.options.clone());
+        let options = self.options_for_meta(&meta);
+        let handle = SessionHandle::new(self.store.clone(), meta.clone(), options);
         if let Ok(Some(config)) = omnicode_config::read_file(&self.options.home.join("config.toml"))
         {
             crate::hooks_runtime::session_start_for(
@@ -227,11 +237,8 @@ impl Harness {
             .map_err(|e| SdkError::internal(e.to_string()))?
             .fork(id, at_seq)
             .map_err(SdkError::from)?;
-        Ok(SessionHandle::new(
-            self.store.clone(),
-            meta,
-            self.options.clone(),
-        ))
+        let options = self.options_for_meta(&meta);
+        Ok(SessionHandle::new(self.store.clone(), meta, options))
     }
 
     /// Export a session as a JSON document.

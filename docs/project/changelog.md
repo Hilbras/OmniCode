@@ -5,6 +5,27 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon sessions, WebSocket events, approvals (W3-02)
+
+- Sessions over HTTP (`crates/daemon/src/routes/{sessions,prompts,messages,events}.rs`,
+  `service/{sessions,sessions_actions}.rs`): list/create/get/patch/delete, fork, undo,
+  export/import, archive/restore markers (v1 and `/api/v2/sessions`), paged transcript
+  (`/messages`, `/transcript`) and raw event cursor (`/events`), prompt (sync `wait: true` or
+  `202` background), steer, cancel, durable inbox queue admission, and an exclusive 30 s
+  writer lease with shared per-session `SessionHandle`.
+- WebSocket `/ws` + `POST /api/v1/ws/ticket`: single-use 30 s ticket or direct bearer/cookie
+  upgrade, ping/pong/subscribe/unsubscribe frames, replay after `seq` with a `log_sync`
+  watermark and live event streaming, reconnect without gaps/duplicates, bounded per-connection
+  queue, and two-client observation with single-writer rules.
+- Approvals/questions broker (`service/broker*.rs`, `routes/{approvals,questions}.rs`):
+  interactive broadcast, first decision wins, timeout and no-client fail-closed fallbacks,
+  HTTP/WS resolution, durable `note {question_answered}` recording, `AllowSession` passed to
+  the agent loop for remembered session approvals, and deletion cancellation. New error codes
+  `conflict` (409) and `session_busy` (409); SDK helpers for archive markers and per-session
+  workspace cwd.
+- Verified: daemon crate 42 tests (7 unit + 35 integration), SDK 238 tests, clippy on daemon
+  and SDK, fmt, node guards and prompt-surface check pass.
+
 ## Unreleased — local daemon (W3-01)
 
 - New `crates/daemon` (0025a): axum 0.8 server serving the same router on

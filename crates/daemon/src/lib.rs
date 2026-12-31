@@ -9,6 +9,7 @@ pub mod error;
 pub mod identity;
 pub mod instance;
 pub mod routes;
+pub mod service;
 pub mod shutdown;
 pub mod state;
 
@@ -81,6 +82,7 @@ pub struct RunningDaemon {
     token_file: PathBuf,
     token: String,
     shutdown: Shutdown,
+    state: Arc<DaemonState>,
     join: Option<JoinHandle<Result<(), DaemonError>>>,
 }
 
@@ -118,6 +120,11 @@ impl RunningDaemon {
 
     pub fn token(&self) -> &str {
         &self.token
+    }
+
+    /// Shared daemon state (services, broker, shutdown) for embedders/tests.
+    pub fn state(&self) -> Arc<DaemonState> {
+        self.state.clone()
     }
 
     /// Ask the listeners to shut down gracefully.
@@ -297,6 +304,7 @@ pub async fn start(options: DaemonOptions) -> Result<RunningDaemon, DaemonError>
         token_file,
         token,
         shutdown: state.shutdown.clone(),
+        state,
         join: Some(join),
     })
 }

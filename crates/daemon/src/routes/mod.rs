@@ -1,21 +1,56 @@
-//! Router assembly: `/api/v1` and `/api/v2` skeletons, public bootstrap/health,
+//! Router assembly: `/api/v1` and `/api/v2` routes, public bootstrap/health,
 //! admission middleware and JSON fallbacks for unknown routes/methods.
 
 use std::sync::Arc;
 
-use axum::extract::DefaultBodyLimit;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{DefaultBodyLimit, Query};
 use axum::middleware;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
+use serde::de::DeserializeOwned;
 
 use crate::admission::{RequestId, middleware as admission_middleware};
+use crate::auth::{AuthContext, Grant};
 use crate::error::{ApiError, ApiErrorCode};
 use crate::state::DaemonState;
 
+pub mod approvals;
 pub mod auth;
 pub mod bootstrap;
+pub mod events;
+pub mod messages;
 pub mod meta;
+pub mod prompts;
+pub mod questions;
+pub mod sessions;
+pub mod ws;
+mod ws_actions;
+
+/// Require a grant or render the `403 forbidden_grant` envelope.
+pub(crate) fn require(
+    auth: &AuthContext,
+    request_id: &str,
+    required: Grant,
+) -> Result<(), Response> {
+    auth.require(required)
+        .map_err(|error| error.response(request_id))
+}
+
+/// Parse query parameters, mapping rejections to `400 invalid_request`.
+pub(crate) fn parse_query<T: DeserializeOwned>(
+    payload: Result<Query<T>, QueryRejection>,
+    request_id: &str,
+) -> Result<T, Response> {
+    match payload {
+        Ok(Query(value)) => Ok(value),
+        Err(_) => Err(
+            ApiError::new(ApiErrorCode::InvalidRequest, "invalid query parameters")
+                .response(request_id),
+        ),
+    }
+}
 
 /// Build the full daemon router with admission layers applied.
 pub fn router(state: Arc<DaemonState>) -> Router {
@@ -26,12 +61,46 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/auth/exchange", post(auth::exchange))
         .route("/auth/session", get(auth::session))
         .route("/auth/logout", post(auth::logout))
-        .route("/shutdown", post(meta::shutdown));
-    let v2 = Router::new().route("/meta", get(meta::meta_v2));
+        .route("/shutdown", post(meta::shutdown))
+        .route("/sessions", get(sessions::list).post(sessions::create))
+        .route("/sessions/import", post(sessions::import_session))
+        .route(
+            "/sessions/{id}",
+            get(sessions::get)
+                .patch(sessions::patch)
+                .delete(sessions::delete),
+        )
+        .route("/sessions/{id}/archive", post(sessions::archive))
+        .route("/sessions/{id}/restore", post(sessions::restore))
+        .route("/sessions/{id}/fork", post(sessions::fork))
+        .route("/sessions/{id}/undo", post(sessions::undo))
+        .route("/sessions/{id}/export", get(sessions::export))
+        .route(
+            "/sessions/{id}/lease",
+            post(prompts::acquire_lease).delete(prompts::release_lease),
+        )
+        .route("/sessions/{id}/prompt", post(prompts::prompt))
+        .route("/sessions/{id}/steer", post(prompts::steer))
+        .route("/sessions/{id}/cancel", post(prompts::cancel))
+        .route("/sessions/{id}/queue", post(prompts::queue))
+        .route("/sessions/{id}/messages", get(messages::messages))
+        .route("/sessions/{id}/transcript", get(messages::messages))
+        .route("/sessions/{id}/events", get(events::events))
+        .route("/approvals", get(approvals::list))
+        .route("/approvals/{id}", post(approvals::respond))
+        .route("/questions", get(questions::list))
+        .route("/questions/{id}", post(questions::respond))
+        .route("/ws/ticket", post(ws::ticket));
+    let v2 = Router::new()
+        .route("/meta", get(meta::meta_v2))
+        .route("/sessions", get(sessions::list))
+        .route("/sessions/{id}/archive", post(sessions::archive))
+        .route("/sessions/{id}/restore", post(sessions::restore));
     let body_limit = state.max_body_bytes;
     Router::new()
         .route("/", get(bootstrap::root))
         .route("/healthz", get(meta::health))
+        .route("/ws", get(ws::ws_handler))
         .nest("/api/v1", v1)
         .nest("/api/v2", v2)
         .fallback(not_found)

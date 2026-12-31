@@ -295,6 +295,29 @@ pub(crate) fn presented_credential(headers: &HeaderMap) -> Option<String> {
     bearer_token(headers).or_else(|| session_cookie(headers))
 }
 
+/// Authenticate a request from bearer/session cookie + client identity headers.
+pub fn authenticate_headers(
+    state: &crate::state::DaemonState,
+    headers: &HeaderMap,
+) -> Result<AuthContext, ApiError> {
+    let Some(credential) = presented_credential(headers) else {
+        return Err(ApiError::new(
+            ApiErrorCode::Unauthorized,
+            "missing bearer token",
+        ));
+    };
+    let Some(mut context) = state.auth.authenticate(&credential) else {
+        return Err(ApiError::new(
+            ApiErrorCode::Unauthorized,
+            "invalid credentials",
+        ));
+    };
+    if let Some(identity) = ClientIdentity::from_headers(headers)? {
+        context.identity = identity;
+    }
+    Ok(context)
+}
+
 /// Extractor wrapper for authenticated handlers.
 #[derive(Debug, Clone)]
 pub struct AuthExtract(pub AuthContext);
@@ -311,24 +334,9 @@ impl axum::extract::FromRequestParts<std::sync::Arc<crate::state::DaemonState>> 
             .get::<crate::admission::RequestId>()
             .map(|id| id.0.clone())
             .unwrap_or_default();
-        let Some(credential) = presented_credential(&parts.headers) else {
-            return Err(
-                ApiError::new(ApiErrorCode::Unauthorized, "missing bearer token")
-                    .response(&request_id),
-            );
-        };
-        let Some(mut context) = state.auth.authenticate(&credential) else {
-            return Err(
-                ApiError::new(ApiErrorCode::Unauthorized, "invalid credentials")
-                    .response(&request_id),
-            );
-        };
-        match ClientIdentity::from_headers(&parts.headers) {
-            Ok(Some(identity)) => context.identity = identity,
-            Ok(None) => {}
-            Err(error) => return Err(error.response(&request_id)),
-        }
-        Ok(AuthExtract(context))
+        authenticate_headers(state, &parts.headers)
+            .map(AuthExtract)
+            .map_err(|error| error.response(&request_id))
     }
 }
 
