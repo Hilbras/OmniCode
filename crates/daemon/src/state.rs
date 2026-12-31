@@ -52,6 +52,7 @@ impl DaemonState {
         socket_path: Option<PathBuf>,
         token_file: PathBuf,
         started_at_ms: i64,
+        feed_capacity: Option<usize>,
     ) -> Result<Self, DaemonError> {
         if config.max_body_bytes == 0 {
             return Err(DaemonError::Config(
@@ -60,7 +61,7 @@ impl DaemonState {
         }
         let allowed_hosts = allowed_hosts(&config, http_addr);
         let allowed_origins = allowed_origins(&config, http_addr);
-        let sessions = Arc::new(SessionService::new(&home)?);
+        let sessions = Arc::new(SessionService::with_feed_capacity(&home, feed_capacity)?);
         Ok(Self {
             home,
             auth: Auth::new(token, password),

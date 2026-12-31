@@ -115,7 +115,7 @@ pub use search::{SearchHit, SearchKind, SearchLimits, SearchPage, SearchQuery, s
 pub use session::{SessionHandle, Turn};
 pub use session_agent::BoundAgentProfile;
 pub use session_archive::{ImportConflictError, MessageConflictError, RevertBoundary, RevertPlan};
-pub use session_log::SessionLog;
+pub use session_log::{LogListener, SessionLog, log_sync_marker};
 pub use web_host::EgressFetchUrlPort;
 pub use wire::{Capabilities, Method, RpcRequest, RpcResponse};
 

@@ -1,11 +1,9 @@
-//! WebSocket endpoint (`/ws`): single-use ticket/token handshake, control
-//! frames (ping/pong/subscribe/unsubscribe), replay + live event frames with
-//! seq cursor, and approval/question responses.
+//! WebSocket endpoint (`/ws`): single-use ticket/token handshake, typed
+//! control frames, replay + live event frames through the encode-once feed
+//! and approval/question responses.
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 use axum::Extension;
 use axum::extract::rejection::QueryRejection;
@@ -13,20 +11,28 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
+use omnicode_sdk::log_sync_marker;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::admission::RequestId;
 use crate::auth::{AuthContext, AuthExtract, Grant};
+use crate::contract::{
+    ClientFrame, ErrorFrame, FrameError, PongFrame, ServerFrame, SubscribedFrame,
+    UnsubscribedFrame, parse_client_frame,
+};
 use crate::envelope;
 use crate::error::{ApiError, ApiErrorCode};
-use crate::routes::ws_actions::{handle_approval_decision, handle_question_answer};
+use crate::feed::{
+    EncodedFrame, EventFeed, SubscriberOverflowError, SubscriberQueue, Subscription,
+};
+use crate::routes::ws_actions::{
+    api_error_frame, handle_approval_decision, handle_question_answer, send_error, send_frame,
+};
 use crate::routes::{parse_query, require};
 use crate::service::map_sdk_error;
 use crate::state::DaemonState;
-
-const CONNECTION_QUEUE: usize = 256;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct WsQuery {
@@ -89,212 +95,225 @@ pub async fn ws_handler(
     })
 }
 
-async fn connection_loop(state: Arc<DaemonState>, mut socket: WebSocket, auth: AuthContext) {
-    let (tx, mut rx) = mpsc::channel::<Value>(CONNECTION_QUEUE);
+/// One live connection: a bounded event queue fed by the shared feed, an
+/// unbounded control path for broker broadcasts, and inline control replies.
+struct Connection {
+    socket: WebSocket,
+    feed: EventFeed,
+    queue: SubscriberQueue,
+    events: mpsc::Receiver<Arc<EncodedFrame>>,
+    control: mpsc::UnboundedReceiver<Arc<str>>,
+    failures: mpsc::UnboundedReceiver<SubscriberOverflowError>,
+    subscriptions: HashMap<String, Subscription>,
+}
+
+impl Connection {
+    async fn send_text(&mut self, text: &str) -> bool {
+        // The message owns its bytes; the JSON encode itself happened once.
+        self.socket
+            .send(Message::Text(text.to_owned().into()))
+            .await
+            .is_ok()
+    }
+
+    /// Accepted frames drain before the overflow failure surfaces.
+    async fn fail(&mut self, error: SubscriberOverflowError) {
+        while let Ok(frame) = self.events.try_recv() {
+            if !self.send_text(&frame.json).await {
+                return;
+            }
+        }
+        let frame = ServerFrame::Error(ErrorFrame {
+            code: "subscriber_overflow".into(),
+            message: error.to_string(),
+            path: None,
+        });
+        let _ = self.send_text(&frame.to_text()).await;
+    }
+}
+
+async fn connection_loop(state: Arc<DaemonState>, socket: WebSocket, auth: AuthContext) {
+    let feed = state.sessions.feed().clone();
+    let (control_tx, control) = mpsc::unbounded_channel::<Arc<str>>();
     let conn_id = state
         .sessions
         .broker()
-        .register(auth.grant, auth.identity.clone(), tx.clone());
-    let mut subscriptions: HashMap<String, Arc<AtomicBool>> = HashMap::new();
+        .register(auth.grant, auth.identity.clone(), control_tx);
+    let (queue, events, failures) = feed.new_queue(conn_id);
+    let mut connection = Connection {
+        socket,
+        feed: feed.clone(),
+        queue,
+        events,
+        control,
+        failures,
+        subscriptions: HashMap::new(),
+    };
     loop {
         tokio::select! {
-            incoming = socket.recv() => {
+            incoming = connection.socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
-                        let keep = handle_text_frame(
-                            &state,
-                            &auth,
-                            &mut socket,
-                            &mut subscriptions,
-                            &tx,
-                            text.as_str(),
-                        )
-                        .await;
-                        if !keep {
+                        if !handle_text_frame(&state, &auth, &mut connection, text.as_str()).await {
                             break;
                         }
                     }
                     Some(Ok(Message::Ping(payload))) => {
-                        if socket.send(Message::Pong(payload)).await.is_err() {
+                        if connection.socket.send(Message::Pong(payload)).await.is_err() {
                             break;
                         }
                     }
                     Some(Ok(Message::Pong(_))) => {}
                     Some(Ok(Message::Close(_))) | None => break,
                     Some(Ok(Message::Binary(_))) => {
-                        if !send_queued(
-                            &tx,
-                            error_frame("invalid_request", "binary frames are not supported yet"),
-                        ) {
+                        let error = FrameError::new(
+                            "invalid_request",
+                            "binary frames are not supported yet",
+                        );
+                        if !send_error(&mut connection.socket, &error).await {
                             break;
                         }
                     }
                     Some(Err(_)) => break,
                 }
             }
-            outgoing = rx.recv() => {
+            outgoing = connection.events.recv() => {
                 match outgoing {
                     Some(frame) => {
-                        if !send_direct(&mut socket, &frame).await {
+                        if !connection.send_text(&frame.json).await {
                             break;
                         }
                     }
                     None => break,
                 }
             }
+            Some(text) = connection.control.recv() => {
+                if !connection.send_text(&text).await {
+                    break;
+                }
+            }
+            Some(error) = connection.failures.recv() => {
+                connection.fail(error).await;
+                break;
+            }
         }
     }
-    for stop in subscriptions.values() {
-        stop.store(true, Ordering::SeqCst);
-    }
+    drop(connection.subscriptions);
+    feed.remove_connection(conn_id);
     state.sessions.broker().unregister(conn_id);
-}
-
-pub(crate) fn error_frame(code: &str, message: &str) -> Value {
-    json!({ "type": "error", "code": code, "message": message })
-}
-
-pub(crate) fn send_queued(tx: &mpsc::Sender<Value>, frame: Value) -> bool {
-    tx.try_send(frame).is_ok()
-}
-
-async fn send_direct(socket: &mut WebSocket, frame: &Value) -> bool {
-    socket
-        .send(Message::Text(frame.to_string().into()))
-        .await
-        .is_ok()
 }
 
 async fn handle_text_frame(
     state: &Arc<DaemonState>,
     auth: &AuthContext,
-    socket: &mut WebSocket,
-    subscriptions: &mut HashMap<String, Arc<AtomicBool>>,
-    tx: &mpsc::Sender<Value>,
+    connection: &mut Connection,
     text: &str,
 ) -> bool {
     let frame: Value = match serde_json::from_str(text) {
         Ok(frame) => frame,
-        Err(_) => return send_queued(tx, error_frame("invalid_json", "frame is not valid JSON")),
-    };
-    let Some(kind) = frame.get("type").and_then(Value::as_str) else {
-        return send_queued(tx, error_frame("invalid_request", "frame missing 'type'"));
-    };
-    match kind {
-        "ping" => {
-            let mut pong = json!({ "type": "pong" });
-            if let Some(id) = frame.get("id") {
-                pong["id"] = id.clone();
-            }
-            send_queued(tx, pong)
-        }
-        "subscribe" => subscribe_frame(state, socket, subscriptions, tx, &frame).await,
-        "unsubscribe" => {
-            let Some(session_id) = frame.get("session_id").and_then(Value::as_str) else {
-                return send_queued(
-                    tx,
-                    error_frame("invalid_request", "unsubscribe requires 'session_id'"),
-                );
-            };
-            if let Some(stop) = subscriptions.remove(session_id) {
-                stop.store(true, Ordering::SeqCst);
-            }
-            send_queued(
-                tx,
-                json!({ "type": "unsubscribed", "session_id": session_id }),
+        Err(_) => {
+            return send_error(
+                &mut connection.socket,
+                &FrameError::new("invalid_json", "frame is not valid JSON"),
             )
+            .await;
         }
-        "approval_decision" | "approval_response" => {
-            handle_approval_decision(state, auth, tx, &frame)
+    };
+    let parsed = match parse_client_frame(&frame) {
+        Ok(parsed) => parsed,
+        Err(error) => return send_error(&mut connection.socket, &error).await,
+    };
+    match parsed {
+        ClientFrame::Ping { id } => {
+            send_frame(&mut connection.socket, &ServerFrame::Pong(PongFrame { id })).await
         }
-        "question_answer" => handle_question_answer(state, auth, tx, &frame),
-        other => send_queued(
-            tx,
-            error_frame("invalid_request", &format!("unknown frame type '{other}'")),
-        ),
+        ClientFrame::Unsubscribe { session_id } => {
+            connection.subscriptions.remove(&session_id);
+            send_frame(
+                &mut connection.socket,
+                &ServerFrame::Unsubscribed(UnsubscribedFrame { session_id }),
+            )
+            .await
+        }
+        ClientFrame::Subscribe {
+            session_id,
+            after,
+            kinds,
+        } => subscribe_frame(state, connection, &session_id, after, kinds).await,
+        ClientFrame::ApprovalDecision {
+            id,
+            decision,
+            reason,
+        } => {
+            handle_approval_decision(state, auth, &mut connection.socket, id, decision, reason)
+                .await
+        }
+        ClientFrame::QuestionAnswer { id, answer } => {
+            handle_question_answer(state, auth, &mut connection.socket, id, answer).await
+        }
     }
 }
 
+/// Register with the feed first (catch-up buffering), replay durable history
+/// directly, emit the sync marker, then hand the subscription over to live
+/// delivery. Replay and marker never consume queue capacity.
 async fn subscribe_frame(
     state: &Arc<DaemonState>,
-    socket: &mut WebSocket,
-    subscriptions: &mut HashMap<String, Arc<AtomicBool>>,
-    tx: &mpsc::Sender<Value>,
-    frame: &Value,
+    connection: &mut Connection,
+    session_id: &str,
+    after: u64,
+    kinds: Vec<String>,
 ) -> bool {
-    let Some(session_id) = frame.get("session_id").and_then(Value::as_str) else {
-        return send_queued(
-            tx,
-            error_frame("invalid_request", "subscribe requires 'session_id'"),
-        );
-    };
-    let after = frame.get("after").and_then(Value::as_u64).unwrap_or(0);
-    let kinds: Vec<String> = frame
-        .get("kinds")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
     let runtime = match state.sessions.runtime(session_id) {
         Ok(runtime) => runtime,
-        Err(error) => return send_queued(tx, error_frame(error.code.as_str(), &error.message)),
+        Err(error) => return send_frame(&mut connection.socket, &api_error_frame(&error)).await,
     };
-    if let Some(stop) = subscriptions.remove(session_id) {
-        stop.store(true, Ordering::SeqCst);
-    }
-    let log = match runtime.handle.log_after(after, true) {
+    // Drop the previous subscription first: its removal targets the same
+    // (connection, session) entry the new one is about to occupy.
+    connection.subscriptions.remove(session_id);
+    let subscription = connection
+        .feed
+        .subscribe(&connection.queue, session_id, kinds.clone());
+    let log = match runtime.handle.log_after(after, false) {
         Ok(log) => log,
         Err(error) => {
+            drop(subscription);
             let mapped = map_sdk_error(error);
-            return send_queued(tx, error_frame(mapped.code.as_str(), &mapped.message));
+            return send_frame(&mut connection.socket, &api_error_frame(&mapped)).await;
         }
     };
-    let replay_count = log.replay.len();
     let watermark = log.watermark;
-    let subscribed = json!({
-        "type": "subscribed",
-        "session_id": session_id,
-        "after": after,
-        "watermark": watermark,
-        "replay_count": replay_count,
-        "following": true,
+    let replay_count = log.replay.len();
+    let subscribed = ServerFrame::Subscribed(SubscribedFrame {
+        session_id: session_id.to_string(),
+        after,
+        watermark,
+        replay_count,
+        following: true,
     });
-    if !send_direct(socket, &subscribed).await {
+    if !send_frame(&mut connection.socket, &subscribed).await {
         return false;
     }
-    for event in log.snapshot() {
-        let is_sync = event.kind == "log_sync";
-        if !kinds.is_empty() && !is_sync && !kinds.iter().any(|kind| kind == &event.kind) {
+    for event in &log.replay {
+        let frame = EncodedFrame::encode(session_id, event);
+        if !frame.matches(&kinds) {
             continue;
         }
-        let frame = json!({ "type": "event", "session_id": session_id, "event": event });
-        if !send_direct(socket, &frame).await {
+        if !connection.send_text(&frame.json).await {
             return false;
         }
     }
-    let stop = Arc::new(AtomicBool::new(false));
-    let stop_thread = stop.clone();
-    let tx_thread = tx.clone();
-    let sid = session_id.to_string();
-    std::thread::spawn(move || {
-        while !stop_thread.load(Ordering::SeqCst) {
-            let Some(event) = log.recv_live(Duration::from_millis(100)) else {
-                continue;
-            };
-            if event.seq != 0 && !kinds.is_empty() && !kinds.iter().any(|kind| kind == &event.kind)
-            {
-                continue;
-            }
-            let frame = json!({ "type": "event", "session_id": sid, "event": event });
-            if tx_thread.try_send(frame).is_err() {
-                break;
-            }
-        }
-    });
-    subscriptions.insert(session_id.to_string(), stop);
+    let marker = log_sync_marker(session_id, after, watermark, replay_count);
+    let marker = EncodedFrame::encode(session_id, &marker);
+    if !connection.send_text(&marker.json).await {
+        return false;
+    }
+    if connection.feed.release(&subscription, watermark).is_err() {
+        // Evicted: the connection's failure branch reports it after draining.
+        return true;
+    }
+    connection
+        .subscriptions
+        .insert(session_id.to_string(), subscription);
     true
 }

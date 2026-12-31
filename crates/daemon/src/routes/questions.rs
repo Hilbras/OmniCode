@@ -8,6 +8,7 @@ use axum::extract::{Path as AxumPath, State};
 use axum::response::Response;
 use axum::{Extension, Json};
 use omnicode_sdk::approvals::QuestionAnswer;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -18,7 +19,7 @@ use crate::error::{ApiError, ApiErrorCode};
 use crate::routes::require;
 use crate::state::DaemonState;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnswerBody {
     #[serde(default)]

@@ -23,11 +23,15 @@ fn approval_request() -> ApprovalRequest {
     }
 }
 
-fn next_frame(rx: &mut tokio::sync::mpsc::Receiver<Value>, ms: u64) -> Option<Value> {
+/// Poll a connection's control path; every broadcast must be valid JSON.
+fn next_frame(
+    rx: &mut tokio::sync::mpsc::UnboundedReceiver<std::sync::Arc<str>>,
+    ms: u64,
+) -> Option<Value> {
     let deadline = Instant::now() + Duration::from_millis(ms);
     loop {
         match rx.try_recv() {
-            Ok(frame) => return Some(frame),
+            Ok(text) => return Some(serde_json::from_str(&text).expect("frame is JSON")),
             Err(TryRecvError::Disconnected) => return None,
             Err(TryRecvError::Empty) => {}
         }
@@ -46,12 +50,12 @@ fn approval_without_clients_denies_and_round_trip_first_wins() {
     assert!(denied.reason.unwrap_or_default().contains("no interactive"));
 
     // A read-only connection does not count as interactive.
-    let (read_tx, _read_rx) = tokio::sync::mpsc::channel(4);
+    let (read_tx, _read_rx) = tokio::sync::mpsc::unbounded_channel();
     broker.register(Grant::Read, ClientIdentity::default(), read_tx);
     let denied = broker.approval("s-1", approval_request());
     assert_eq!(denied.decision, ApprovalDecision::Deny);
 
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let by = ClientIdentity {
         client_id: "web-1".into(),
         ..ClientIdentity::default()
@@ -90,7 +94,7 @@ fn approval_without_clients_denies_and_round_trip_first_wins() {
 #[test]
 fn approval_timeout_denies_and_broadcasts_resolution() {
     let broker = Broker::new(30);
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     broker.register(Grant::Interactive, ClientIdentity::default(), tx);
     let worker = {
         let broker = broker.clone();
@@ -123,7 +127,7 @@ fn question_round_trip_dismissal_and_no_client_fallback() {
         broker.question("s-1", request.clone()),
         QuestionAnswer::Unsupported
     );
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let by = ClientIdentity {
         client_id: "desktop".into(),
         ..ClientIdentity::default()
@@ -174,7 +178,7 @@ fn question_round_trip_dismissal_and_no_client_fallback() {
 #[test]
 fn cancel_session_denies_pending_requests_for_that_session_only() {
     let broker = Broker::new(2000);
-    let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     broker.register(Grant::Interactive, ClientIdentity::default(), tx);
     let worker = {
         let broker = broker.clone();

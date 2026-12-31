@@ -43,6 +43,8 @@ node scripts/guard-file-size.mjs
 node scripts/guard-legacy-naming.mjs
 node scripts/guard-layering.mjs
 node scripts/prompt_surface.mjs --check
+omnicode sdk schema --out specs/sdk --check
+omnicode daemon schema --out specs/daemon --check
 ```
 
 ## Rules

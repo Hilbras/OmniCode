@@ -7,8 +7,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use axum::http::HeaderMap;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 
 use crate::error::{ApiError, ApiErrorCode, DaemonError};
 pub use crate::identity::{ClientIdentity, ClientUiMode};
@@ -78,7 +78,7 @@ pub fn constant_time_eq(a: &str, b: &str) -> bool {
 }
 
 /// Capability grant carried by a credential.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Grant {
     Read,

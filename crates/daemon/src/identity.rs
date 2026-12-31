@@ -1,8 +1,8 @@
 //! Client identity headers (`x-omnicode-client-*`) and surface type.
 
 use axum::http::HeaderMap;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 
 use crate::error::{ApiError, ApiErrorCode};
 
@@ -14,7 +14,7 @@ pub const HEADER_CLIENT_VERSION: &str = "x-omnicode-client-version";
 pub const HEADER_CLIENT_UI_MODE: &str = "x-omnicode-client-ui-mode";
 
 /// Surface type reported by a client.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum ClientUiMode {
     #[default]
@@ -37,7 +37,7 @@ impl ClientUiMode {
 }
 
 /// Calling client identity (from `x-omnicode-client-*` headers).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct ClientIdentity {
     pub client_id: String,

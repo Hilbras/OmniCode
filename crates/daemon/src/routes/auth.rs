@@ -7,9 +7,9 @@ use axum::extract::rejection::JsonRejection;
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use axum::{Extension, Json};
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::json;
-use utoipa::ToSchema;
 
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, ClientIdentity, Grant, SESSION_COOKIE};
@@ -18,7 +18,7 @@ use crate::error::{ApiError, ApiErrorCode};
 use crate::state::DaemonState;
 
 /// Body of `POST /api/v1/auth/exchange`.
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct ExchangeBody {
     /// Per-start daemon token or `OMNICODE_PASSWORD`.
     pub token: String,

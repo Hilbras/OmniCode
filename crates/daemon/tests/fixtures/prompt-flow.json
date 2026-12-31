@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "name": "prompt-flow",
+  "steps": [
+    {
+      "kind": "http",
+      "client": "web",
+      "method": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "title": "Cassette"
+      },
+      "status": 201,
+      "response": {
+        "session": {
+          "archived": false,
+          "created_at": "<created_at>",
+          "id": "<session:1>",
+          "last_seq": 1,
+          "lease": null,
+          "main_agent": "main",
+          "permission_mode": null,
+          "plan_mode": false,
+          "profile": null,
+          "prompt_running": false,
+          "title": "Cassette",
+          "updated_at": "<updated_at>"
+        }
+      }
+    },
+    {
+      "kind": "ws_send",
+      "client": "web",
+      "frame": {
+        "after": 0,
+        "session_id": "<session:1>",
+        "type": "subscribe"
+      }
+    },
+    {
+      "kind": "ws_recv",
+      "client": "web",
+      "frame": {
+        "after": 0,
+        "following": true,
+        "replay_count": 1,
+        "session_id": "<session:1>",
+        "type": "subscribed",
+        "watermark": 1
+      }
+    },
+    {
+      "kind": "ws_recv",
+      "client": "web",
+      "frame": {
+        "event": {
+          "agent_id": "main",
+          "hash": "<hash>",
+          "kind": "session_created",
+          "payload": {
+            "title": "Cassette",
+            "work_dir": ""
+          },
+          "seq": 1,
+          "session_id": "<session:1>",
+          "ts": "<ts>"
+        },
+        "session_id": "<session:1>",
+        "type": "event"
+      }
+    },
+    {
+      "kind": "ws_recv",
+      "client": "web",
+      "frame": {
+        "event": {
+          "agent_id": "main",
+          "hash": "<hash>",
+          "kind": "log_sync",
+          "payload": {
+            "after": 0,
+            "following": true,
+            "replay_count": 1,
+            "watermark": 1
+          },
+          "seq": 1,
+          "session_id": "<session:1>",
+          "ts": "<ts>"
+        },
+        "session_id": "<session:1>",
+        "type": "event"
+      }
+    },
+    {
+      "kind": "http",
+      "client": "web",
+      "method": "POST",
+      "path": "/api/v1/sessions/<session:1>/prompt",
+      "body": {
+        "text": "Say hi.",
+        "wait": true
+      },
+      "status": 200,
+      "response": {
+        "turn": {
+          "events": [
+            {
+              "agent_id": "main",
+              "hash": "<hash>",
+              "kind": "prompt_submitted",
+              "payload": {
+                "text": "Say hi."
+              },
+              "seq": 2,
+              "session_id": "<session:1>",
+              "ts": "<ts>"
+            }
+          ],
+          "seq": 2,
+          "session_id": "<session:1>",
+          "turn": 1
+        }
+      }
+    },
+    {
+      "kind": "ws_recv",
+      "client": "web",
+      "frame": {
+        "event": {
+          "agent_id": "main",
+          "hash": "<hash>",
+          "kind": "prompt_submitted",
+          "payload": {
+            "text": "Say hi."
+          },
+          "seq": 2,
+          "session_id": "<session:1>",
+          "ts": "<ts>"
+        },
+        "session_id": "<session:1>",
+        "type": "event"
+      }
+    },
+    {
+      "kind": "http",
+      "client": "tui",
+      "method": "GET",
+      "path": "/api/v1/sessions/<session:1>/messages",
+      "body": null,
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "kind": "prompt_submitted",
+            "payload": {
+              "text": "Say hi."
+            },
+            "role": "user",
+            "seq": 2,
+            "text": "Say hi.",
+            "ts": "<ts>"
+          }
+        ],
+        "has_more": false,
+        "last_seq": 2,
+        "next_after": 2,
+        "session_id": "<session:1>"
+      }
+    },
+    {
+      "kind": "http",
+      "client": "tui",
+      "method": "GET",
+      "path": "/api/v1/sessions/<session:1>/events?kinds=prompt_submitted",
+      "body": null,
+      "status": 200,
+      "response": {
+        "events": [
+          {
+            "agent_id": "main",
+            "hash": "<hash>",
+            "kind": "prompt_submitted",
+            "payload": {
+              "text": "Say hi."
+            },
+            "seq": 2,
+            "session_id": "<session:1>",
+            "ts": "<ts>"
+          }
+        ],
+        "has_more": false,
+        "last_seq": 2,
+        "next_after": 2,
+        "session_id": "<session:1>"
+      }
+    },
+    {
+      "kind": "http",
+      "client": "tui",
+      "method": "GET",
+      "path": "/api/v1/sessions/<session:1>",
+      "body": null,
+      "status": 200,
+      "response": {
+        "session": {
+          "archived": false,
+          "created_at": "<created_at>",
+          "id": "<session:1>",
+          "last_seq": 2,
+          "lease": null,
+          "main_agent": "main",
+          "permission_mode": null,
+          "plan_mode": false,
+          "profile": null,
+          "prompt_running": false,
+          "title": "Cassette",
+          "updated_at": "<updated_at>"
+        }
+      }
+    }
+  ]
+}

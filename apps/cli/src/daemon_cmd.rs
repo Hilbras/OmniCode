@@ -1,7 +1,7 @@
 //! `omnicode daemon` and `omnicode web`: run the local daemon and open the
 //! browser bootstrap URL (`#token=` fragment exchange).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use omnicode_config::DaemonSection;
@@ -69,6 +69,36 @@ fn open_browser(url: &str) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("could not open browser: {error}"))
+}
+
+/// Tooling subcommands of the hidden `omnicode daemon` command.
+#[derive(clap::Subcommand, Debug)]
+pub enum DaemonCmd {
+    /// Write the generated contract files (OpenAPI, AsyncAPI, TS) or check drift.
+    #[command(hide = true)]
+    Schema {
+        /// Output directory (default: specs/daemon).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Compare against the committed files instead of writing.
+        #[arg(long)]
+        check: bool,
+    },
+}
+
+/// `omnicode daemon schema [--out DIR] [--check]`: regenerate or drift-check.
+pub fn run_schema(out: Option<&Path>, check: bool) -> Result<(), String> {
+    let dir = out
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("specs/daemon"));
+    let paths = omnicode_daemon::schema::write_or_check(&dir, check)?;
+    println!(
+        "daemon schema {}: {} file(s) in {}",
+        if check { "ok" } else { "written" },
+        paths.len(),
+        dir.display()
+    );
+    Ok(())
 }
 
 /// Hidden `omnicode daemon`: start the daemon and wait for SIGINT/SIGTERM.

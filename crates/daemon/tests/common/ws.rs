@@ -36,7 +36,7 @@ impl WsClient {
     /// Connect with a WS ticket; returns non-101 responses as `Err`.
     pub async fn connect_ticket(daemon: &TestDaemon, ticket: &str) -> Result<Self, HttpResponse> {
         let path = format!("/ws?ticket={ticket}");
-        Self::handshake(daemon, &path, &[]).await
+        Self::handshake(daemon, &path, &[], None).await
     }
 
     /// Connect with extra handshake headers (e.g. `authorization`).
@@ -45,17 +45,44 @@ impl WsClient {
         path: &str,
         headers: &[(&str, &str)],
     ) -> Result<Self, HttpResponse> {
-        Self::handshake(daemon, path, headers).await
+        Self::handshake(daemon, path, headers, None).await
+    }
+
+    /// Connect with a fixed receive buffer (no autotuning), for
+    /// slow-subscriber tests that rely on kernel backpressure.
+    pub async fn connect_ticket_small_buffer(
+        daemon: &TestDaemon,
+        ticket: &str,
+        recv_buffer: usize,
+    ) -> Result<Self, HttpResponse> {
+        let path = format!("/ws?ticket={ticket}");
+        Self::handshake(daemon, &path, &[], Some(recv_buffer)).await
     }
 
     async fn handshake(
         daemon: &TestDaemon,
         path: &str,
         headers: &[(&str, &str)],
+        recv_buffer: Option<usize>,
     ) -> Result<Self, HttpResponse> {
         let mut stream = TcpStream::connect(daemon.daemon.http_addr())
             .await
             .expect("connect tcp");
+        if let Some(bytes) = recv_buffer {
+            use std::os::unix::io::AsRawFd;
+            let value = bytes as libc::c_int;
+            // SAFETY: the socket is alive and the option buffer is valid for the call.
+            let rc = unsafe {
+                libc::setsockopt(
+                    stream.as_raw_fd(),
+                    libc::SOL_SOCKET,
+                    libc::SO_RCVBUF,
+                    &value as *const _ as *const libc::c_void,
+                    std::mem::size_of_val(&value) as libc::socklen_t,
+                )
+            };
+            assert_eq!(rc, 0, "set SO_RCVBUF");
+        }
         let mut request = format!(
             "GET {path} HTTP/1.1\r\nhost: {}\r\nconnection: Upgrade\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
             daemon.host_header()

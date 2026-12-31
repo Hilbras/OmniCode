@@ -22,6 +22,7 @@ mod session_search;
 mod tui_launch;
 use agent_select::resolve_agent_selection;
 use cli_args::SessionCmd;
+use daemon_cmd::DaemonCmd;
 use prompt::run_prompt;
 use sdk_cmd::SdkCmd;
 use tui_launch::run_tui;
@@ -119,6 +120,9 @@ enum Commands {
         /// Bind port override (default: `[daemon].port`).
         #[arg(long)]
         port: Option<u16>,
+        /// Daemon tooling subcommands (none runs the daemon).
+        #[command(subcommand)]
+        cmd: Option<DaemonCmd>,
     },
     /// Start/attach to the local daemon and open the browser UI.
     Web {
@@ -314,7 +318,12 @@ fn run(cli: Cli) -> Result<(), String> {
             auth_cmd::run_login(&home, region.as_deref(), api_key.as_deref())
         }
         Commands::Logout => auth_cmd::run_logout(&home),
-        Commands::Daemon { host, port } => daemon_cmd::run_daemon(&home, host.as_deref(), *port),
+        Commands::Daemon { host, port, cmd } => match cmd {
+            Some(DaemonCmd::Schema { out, check }) => {
+                daemon_cmd::run_schema(out.as_deref(), *check)
+            }
+            None => daemon_cmd::run_daemon(&home, host.as_deref(), *port),
+        },
         Commands::Web {
             host,
             port,

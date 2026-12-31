@@ -10,11 +10,12 @@ use omnicode_protocol::SessionMeta;
 use omnicode_sdk::approvals::{ApprovalRequest, QuestionAnswer, QuestionRequest};
 use omnicode_sdk::events::SdkEvent;
 use omnicode_sdk::harness::{Harness, HarnessOptions};
-use omnicode_sdk::{SdkError, SessionHandle};
+use omnicode_sdk::{LogListener, SdkError, SessionHandle};
 use serde_json::{Value, json};
 
 use crate::auth::AuthContext;
 use crate::error::{ApiError, ApiErrorCode, DaemonError};
+use crate::feed::{EventFeed, FEED_QUEUE_CAPACITY};
 use crate::service::broker::{Broker, DEFAULT_APPROVAL_TIMEOUT_MS};
 use crate::state::now_ms;
 
@@ -24,6 +25,8 @@ pub struct SessionRuntime {
     pub handle: SessionHandle,
     pub(crate) lease: Mutex<Option<crate::service::WriterLease>>,
     pub(crate) active_prompt: AtomicBool,
+    /// Keeps this session's events flowing into the shared encode-once feed.
+    pub(crate) _listener: Option<LogListener>,
 }
 
 impl SessionRuntime {
@@ -43,6 +46,8 @@ pub struct SessionService {
     pub(crate) broker: Broker,
     pub(crate) runtimes: Mutex<HashMap<String, Arc<SessionRuntime>>>,
     pub(crate) tickets: Mutex<HashMap<String, WsTicket>>,
+    /// Server-scoped event feed every session runtime publishes into.
+    pub(crate) feed: EventFeed,
 }
 
 impl std::fmt::Debug for SessionService {
@@ -58,6 +63,14 @@ impl std::fmt::Debug for SessionService {
 
 impl SessionService {
     pub fn new(home: &Path) -> Result<Self, DaemonError> {
+        Self::with_feed_capacity(home, None)
+    }
+
+    /// Service with an explicit per-connection event queue capacity.
+    pub fn with_feed_capacity(
+        home: &Path,
+        feed_capacity: Option<usize>,
+    ) -> Result<Self, DaemonError> {
         let options = HarnessOptions::new(home).with_cwd(home);
         let harness = Harness::with_options(options).map_err(|error| {
             DaemonError::Config(format!("open session store: {}", error.message))
@@ -67,6 +80,7 @@ impl SessionService {
             broker: Broker::new(DEFAULT_APPROVAL_TIMEOUT_MS),
             runtimes: Mutex::new(HashMap::new()),
             tickets: Mutex::new(HashMap::new()),
+            feed: EventFeed::with_capacity(feed_capacity.unwrap_or(FEED_QUEUE_CAPACITY)),
         })
     }
 
@@ -78,8 +92,18 @@ impl SessionService {
         &self.harness
     }
 
+    pub fn feed(&self) -> &EventFeed {
+        &self.feed
+    }
+
     fn make_runtime(&self, handle: SessionHandle) -> Arc<SessionRuntime> {
         let id = handle.id();
+        let feed = self.feed.clone();
+        let feed_sid = id.clone();
+        // Synchronous, bufferless: one encode per event, shared by subscribers.
+        let listener = handle
+            .add_log_listener(Arc::new(move |event| feed.publish(&feed_sid, &event)))
+            .ok();
         let approval_broker = self.broker.clone();
         let approval_sid = id.clone();
         handle.set_approval_handler(Arc::new(move |request: ApprovalRequest| {
@@ -96,6 +120,7 @@ impl SessionService {
             handle,
             lease: Mutex::new(None),
             active_prompt: AtomicBool::new(false),
+            _listener: listener,
         })
     }
 
@@ -150,6 +175,7 @@ impl SessionService {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(id);
+        self.feed.remove_session(id);
         self.broker.cancel_session(id);
     }
 

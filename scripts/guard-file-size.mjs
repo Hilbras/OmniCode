@@ -5,7 +5,14 @@ import { join, relative } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const LIMIT = 400;
-const ALLOWED = new Set(['Cargo.lock', 'package-lock.json']);
+// Machine-generated, never hand-edited: lockfiles and the daemon contract
+// (`omnicode daemon schema` regenerates specs/daemon/*).
+const ALLOWED = new Set([
+  'Cargo.lock',
+  'package-lock.json',
+  'specs/daemon/openapi.json',
+  'specs/daemon/asyncapi.json',
+]);
 const EXTS = [
   '.rs',
   '.ts',
@@ -39,7 +46,11 @@ function walk(dir) {
     const full = join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) walk(full);
-    else if (EXTS.some((e) => entry.endsWith(e)) && !ALLOWED.has(entry)) {
+    else if (
+      EXTS.some((e) => entry.endsWith(e)) &&
+      !ALLOWED.has(entry) &&
+      !ALLOWED.has(relative(ROOT, full))
+    ) {
       const lines = readFileSync(full, 'utf8').split('\n').length;
       if (lines > LIMIT) violations.push(`${relative(ROOT, full)}: ${lines} lines`);
     }

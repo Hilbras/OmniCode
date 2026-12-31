@@ -5,6 +5,32 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon event feed, generated contracts, cassette harness (W3-03)
+
+- Encode-once event feed (`crates/daemon/src/feed.rs`): every session publishes through one
+  bufferless SDK log listener (`SessionHandle::add_log_listener`); an event is filtered, JSON-encoded
+  once and the shared frame is offered without blocking to each connection's bounded queue (4,096),
+  nothing is encoded without subscribers, catch-up (`subscribe` → replay → `log_sync` → `release`)
+  is gap-free, and a slow subscriber is evicted alone with `subscriber_overflow` after draining its
+  accepted frames. Pongs, acks, replay and approval broadcasts use a control path; the per-thread
+  forwarder per subscription is gone.
+- Typed wire contract (`contract/{mod,client,server}.rs`): server frames serialize from `ServerFrame`, client frames
+  parse into `ClientFrame`, unknown keys are rejected with the offending key's JSON pointer
+  (`{"type":"error","code":"invalid_request","path":"/bogus"}`), and the allowed-key table is
+  pinned against the struct schemas.
+- Generated contracts: hidden `omnicode daemon schema [--out DIR] [--check]` renders
+  `specs/daemon/openapi.json` (OpenAPI 3.1, every route with grant/body/query/response models and
+  the error-code table), `asyncapi.json` (AsyncAPI 2.6, both frame directions), `client.ts` and
+  `client-http.ts` (TypeScript) from the Rust types via `schemars`; the unused `utoipa`
+  dependency was removed. `models.rs` holds the typed response models and a contract test
+  deserializes every live response into its model.
+- Recorder/simulation harness: `tests/common/{cassette,sim}.rs` record scripted HTTP + WS flows
+  into redacted JSON cassettes (`tests/fixtures/prompt-flow.json`) and replay them exactly;
+  `OMNICODE_DAEMON_RECORD=1` re-records. `JsonSchema` now derives on the shared question types and
+  daemon request structs.
+- Verified: see the gate run for this change (daemon crate incl. new `feed`, `contract` and
+  `cassette` suites, SDK, CLI; clippy, fmt, guards, both schema drift checks).
+
 ## Unreleased — daemon sessions, WebSocket events, approvals (W3-02)
 
 - Sessions over HTTP (`crates/daemon/src/routes/{sessions,prompts,messages,events}.rs`,

@@ -1,4 +1,5 @@
-//! CLI `daemon` (hidden) and `web` argument surface (0025a).
+//! CLI `daemon` (hidden) and `web` argument surface (0025a) and the hidden
+//! `daemon schema` contract subcommand (0025c).
 
 use std::process::Command;
 
@@ -57,4 +58,39 @@ fn web_with_empty_host_fails_without_starting() {
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("daemon host must not be empty"), "{stderr}");
+}
+
+/// `omnicode daemon schema` writes the four contract files, `--check` passes on
+/// them and fails naming a file that was edited by hand (0025c).
+#[test]
+fn daemon_schema_writes_then_checks_the_contract() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = dir.path().join("daemon");
+    let out = out.to_str().expect("utf8 out");
+    let written = run(&["daemon", "schema", "--out", out]);
+    assert!(
+        written.status.success(),
+        "{}",
+        String::from_utf8_lossy(&written.stderr)
+    );
+    for file in [
+        "openapi.json",
+        "asyncapi.json",
+        "client.ts",
+        "client-http.ts",
+    ] {
+        assert!(
+            std::fs::metadata(format!("{out}/{file}")).is_ok_and(|meta| meta.len() > 100),
+            "missing or empty {file}"
+        );
+    }
+    let checked = run(&["daemon", "schema", "--out", out, "--check"]);
+    assert!(checked.status.success());
+    std::fs::write(format!("{out}/client.ts"), "stale\n").expect("stale file");
+    let stale = run(&["daemon", "schema", "--out", out, "--check"]);
+    assert!(!stale.status.success(), "stale contract must fail --check");
+    assert!(
+        String::from_utf8_lossy(&stale.stderr).contains("client.ts"),
+        "the stale file must be named"
+    );
 }

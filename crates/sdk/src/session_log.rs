@@ -86,7 +86,81 @@ impl Drop for SessionLog {
     }
 }
 
+/// RAII guard keeping a synchronous log listener registered on a session.
+///
+/// The listener sees every durable record and ephemeral event exactly once, on
+/// the thread that appended it; nothing is buffered for it, so the callback
+/// must stay non-blocking. Dropping the guard unregisters it.
+pub struct LogListener {
+    handle: SessionHandle,
+    id: u64,
+}
+
+impl std::fmt::Debug for LogListener {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LogListener")
+            .field("session", &self.handle.id())
+            .field("id", &self.id)
+            .finish()
+    }
+}
+
+impl Drop for LogListener {
+    fn drop(&mut self) {
+        if let Ok(mut subs) = self.handle.log_subscribers.lock() {
+            subs.retain(|(sub_id, _)| *sub_id != self.id);
+        }
+    }
+}
+
+/// Build the one-shot `log_sync` marker emitted at a replay watermark.
+pub fn log_sync_marker(
+    session_id: &str,
+    after: u64,
+    watermark: u64,
+    replay_count: usize,
+) -> SdkEvent {
+    SdkEvent {
+        seq: watermark,
+        kind: "log_sync".into(),
+        ts: omnicode_kernel::now_ms(),
+        session_id: session_id.to_string(),
+        agent_id: "main".into(),
+        payload: json!({
+            "after": after,
+            "watermark": watermark,
+            "replay_count": replay_count,
+            "following": true,
+        }),
+        hash: String::new(),
+    }
+}
+
 impl SessionHandle {
+    fn register_log(&self, cb: Arc<dyn Fn(SdkEvent) + Send + Sync>) -> SdkResult<u64> {
+        let sub_id = self
+            .next_log_id
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.log_subscribers
+            .lock()
+            .map_err(|e| SdkError::internal(e.to_string()))?
+            .push((sub_id, cb));
+        Ok(sub_id)
+    }
+
+    /// Register a synchronous log listener (durable records + ephemeral
+    /// events) without a buffer; used by fan-out feeds that encode once.
+    pub fn add_log_listener(
+        &self,
+        cb: Arc<dyn Fn(SdkEvent) + Send + Sync>,
+    ) -> SdkResult<LogListener> {
+        let id = self.register_log(cb)?;
+        Ok(LogListener {
+            handle: self.clone(),
+            id,
+        })
+    }
+
     /// Durable session log surface: verify the session, read durable events
     /// with `seq > after`, and optionally follow live events.
     ///
@@ -101,16 +175,9 @@ impl SessionHandle {
         let mut live_rx = None;
         if follow {
             let (tx, rx) = std::sync::mpsc::channel::<SdkEvent>();
-            let sub_id = self
-                .next_log_id
-                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let cb: Arc<dyn Fn(SdkEvent) + Send + Sync> = Arc::new(move |event| {
+            let sub_id = self.register_log(Arc::new(move |event| {
                 let _ = tx.send(event);
-            });
-            self.log_subscribers
-                .lock()
-                .map_err(|e| SdkError::internal(e.to_string()))?
-                .push((sub_id, cb));
+            }))?;
             subscription = Some((self.clone(), sub_id));
             live_rx = Some(rx);
         }
@@ -119,20 +186,7 @@ impl SessionHandle {
         let watermark =
             self.with_store(|store| store.log_watermark(&id).map_err(SdkError::from))?;
         let replay: Vec<SdkEvent> = records.iter().map(SdkEvent::from).collect();
-        let sync_marker = follow.then(|| SdkEvent {
-            seq: watermark,
-            kind: "log_sync".into(),
-            ts: omnicode_kernel::now_ms(),
-            session_id: id.clone(),
-            agent_id: "main".into(),
-            payload: json!({
-                "after": after,
-                "watermark": watermark,
-                "replay_count": replay.len(),
-                "following": true,
-            }),
-            hash: String::new(),
-        });
+        let sync_marker = follow.then(|| log_sync_marker(&id, after, watermark, replay.len()));
         Ok(SessionLog {
             session_id: id,
             after,

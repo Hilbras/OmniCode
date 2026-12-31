@@ -69,7 +69,6 @@ chacha20poly1305 = "0.10"
 argon2 = "0.5.3"
 getrandom = "0.2"
 axum = { version = "0.8.9", features = ["ws"] }
-utoipa = "6.0.0"
 
 # M1+ crates are added per phase as they are adopted (see .tmp/STACK.md):
 # tokio-tungstenite, rustls, quinn, hickory-dns, landlock, seccompiler,

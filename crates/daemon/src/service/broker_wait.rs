@@ -2,9 +2,15 @@
 
 use std::time::Duration;
 
-use omnicode_sdk::approvals::{ApprovalRequest, ApprovalResponse, QuestionAnswer, QuestionRequest};
-use serde_json::{Value, json};
+use omnicode_sdk::approvals::{
+    ApprovalDecision, ApprovalRequest, ApprovalResponse, QuestionAnswer, QuestionRequest,
+};
+use serde_json::Value;
 
+use crate::contract::{
+    ApprovalRequestFrame, ApprovalResolvedFrame, QuestionRequestFrame, QuestionResolvedFrame,
+    ServerFrame,
+};
 use crate::service::broker::{
     ApprovalView, Broker, PendingApproval, PendingQuestion, QuestionView,
 };
@@ -41,10 +47,10 @@ impl Broker {
                     reply: tx,
                 },
             );
-        let delivered = self.broadcast_interactive(&json!({
-            "type": "approval_request",
-            "request": view,
-        }));
+        let delivered =
+            self.broadcast_interactive(&ServerFrame::ApprovalRequest(ApprovalRequestFrame {
+                request: view,
+            }));
         if delivered == 0 {
             self.inner
                 .approvals
@@ -64,14 +70,16 @@ impl Broker {
                     .remove(&id);
                 if removed.is_some() {
                     self.remember_resolved(&id);
-                    self.broadcast_interactive(&json!({
-                        "type": "approval_resolved",
-                        "id": id,
-                        "session_id": session_id,
-                        "decision": "deny",
-                        "reason": "approval timed out",
-                        "timed_out": true,
-                    }));
+                    self.broadcast_interactive(&ServerFrame::ApprovalResolved(
+                        ApprovalResolvedFrame {
+                            id,
+                            session_id: session_id.to_string(),
+                            decision: ApprovalDecision::Deny,
+                            reason: Some("approval timed out".into()),
+                            decided_by: None,
+                            timed_out: Some(true),
+                        },
+                    ));
                     ApprovalResponse::deny("approval timed out")
                 } else {
                     rx.recv_timeout(Duration::from_millis(100))
@@ -109,10 +117,10 @@ impl Broker {
                     reply: tx,
                 },
             );
-        let delivered = self.broadcast_interactive(&json!({
-            "type": "question_request",
-            "request": view,
-        }));
+        let delivered =
+            self.broadcast_interactive(&ServerFrame::QuestionRequest(QuestionRequestFrame {
+                request: view,
+            }));
         if delivered == 0 {
             self.inner
                 .questions
@@ -132,14 +140,17 @@ impl Broker {
                     .remove(&id);
                 if removed.is_some() {
                     self.remember_resolved(&id);
-                    self.broadcast_interactive(&json!({
-                        "type": "question_resolved",
-                        "id": id,
-                        "session_id": session_id,
-                        "dismissed": true,
-                        "answers": Value::Null,
-                        "timed_out": true,
-                    }));
+                    self.broadcast_interactive(&ServerFrame::QuestionResolved(
+                        QuestionResolvedFrame {
+                            id,
+                            session_id: session_id.to_string(),
+                            dismissed: true,
+                            answers: Value::Null,
+                            decided_by: None,
+                            timed_out: Some(true),
+                            reason: None,
+                        },
+                    ));
                     QuestionAnswer::Dismissed
                 } else {
                     rx.recv_timeout(Duration::from_millis(100))

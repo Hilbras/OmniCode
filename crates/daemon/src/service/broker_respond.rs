@@ -1,10 +1,11 @@
-//! Blocking approval/question waits with first-decision-wins responder paths,
-//! timeout fallback and session-deletion cancellation.
+//! Approval/question responder paths: first decision wins, typed resolution
+//! broadcasts and session-deletion cancellation.
 
 use omnicode_sdk::approvals::{ApprovalDecision, ApprovalResponse, QuestionAnswer};
 use serde_json::{Value, json};
 
 use crate::auth::ClientIdentity;
+use crate::contract::{ApprovalResolvedFrame, QuestionResolvedFrame, ServerFrame};
 use crate::service::broker::{
     ApprovalView, Broker, PendingApproval, PendingQuestion, QuestionView, RespondError,
 };
@@ -31,18 +32,13 @@ impl Broker {
             });
         };
         self.remember_resolved(id);
-        let decision = match response.decision {
-            ApprovalDecision::Allow => "allow",
-            ApprovalDecision::AllowSession => "allow_session",
-            ApprovalDecision::Deny => "deny",
-        };
-        self.broadcast_interactive(&json!({
-            "type": "approval_resolved",
-            "id": id,
-            "session_id": pending.view.session_id,
-            "decision": decision,
-            "reason": response.reason,
-            "decided_by": by,
+        self.broadcast_interactive(&ServerFrame::ApprovalResolved(ApprovalResolvedFrame {
+            id: id.to_string(),
+            session_id: pending.view.session_id.clone(),
+            decision: response.decision,
+            reason: response.reason.clone(),
+            decided_by: Some(by.clone()),
+            timed_out: None,
         }));
         let _ = pending.reply.send(response);
         Ok(pending.view)
@@ -76,13 +72,14 @@ impl Broker {
             QuestionAnswer::Answered(map) => (false, json!(map)),
             _ => (true, Value::Null),
         };
-        self.broadcast_interactive(&json!({
-            "type": "question_resolved",
-            "id": id,
-            "session_id": pending.view.session_id,
-            "dismissed": dismissed,
-            "answers": answers,
-            "decided_by": by,
+        self.broadcast_interactive(&ServerFrame::QuestionResolved(QuestionResolvedFrame {
+            id: id.to_string(),
+            session_id: pending.view.session_id.clone(),
+            dismissed,
+            answers,
+            decided_by: Some(by.clone()),
+            timed_out: None,
+            reason: None,
         }));
         let _ = pending.reply.send(answer);
         Ok(pending.view)
@@ -110,12 +107,13 @@ impl Broker {
             let _ = pending
                 .reply
                 .send(ApprovalResponse::deny("session deleted"));
-            self.broadcast_interactive(&json!({
-                "type": "approval_resolved",
-                "id": id,
-                "session_id": session_id,
-                "decision": "deny",
-                "reason": "session deleted",
+            self.broadcast_interactive(&ServerFrame::ApprovalResolved(ApprovalResolvedFrame {
+                id,
+                session_id: session_id.to_string(),
+                decision: ApprovalDecision::Deny,
+                reason: Some("session deleted".into()),
+                decided_by: None,
+                timed_out: None,
             }));
         }
         let questions: Vec<(String, PendingQuestion)> = {
@@ -136,13 +134,14 @@ impl Broker {
         for (id, pending) in questions {
             self.remember_resolved(&id);
             let _ = pending.reply.send(QuestionAnswer::Unsupported);
-            self.broadcast_interactive(&json!({
-                "type": "question_resolved",
-                "id": id,
-                "session_id": session_id,
-                "dismissed": true,
-                "answers": Value::Null,
-                "reason": "session deleted",
+            self.broadcast_interactive(&ServerFrame::QuestionResolved(QuestionResolvedFrame {
+                id,
+                session_id: session_id.to_string(),
+                dismissed: true,
+                answers: Value::Null,
+                decided_by: None,
+                timed_out: None,
+                reason: Some("session deleted".into()),
             }));
         }
     }

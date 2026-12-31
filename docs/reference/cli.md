@@ -67,6 +67,11 @@ opening a browser. It serves the same API on `<home>/daemon.sock` (0600) and the
 (ephemeral port by default), prints `http`, `socket` and `token_file`, and shuts down cleanly on
 SIGINT/SIGTERM or `POST /api/v1/shutdown` (admin grant). Only one daemon may run per home.
 
+`omnicode daemon schema [--out <DIR>] [--check]` regenerates the daemon contract files
+(`specs/daemon/openapi.json`, `asyncapi.json`, `client.ts`, `client-http.ts`) from the Rust
+types; with `--check` it only verifies the committed files are current and exits non-zero
+naming stale ones. Run it after changing any route, frame or model type.
+
 ### `session`
 
 | Subcommand | Description |

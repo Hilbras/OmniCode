@@ -1,16 +1,18 @@
 //! Approval/question broker state: interactive connection registry, pending
-//! request views and bounded-queue broadcast with backpressure.
+//! request views and one-encode broadcast over each connection's control path.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use omnicode_sdk::approvals::{ApprovalResponse, QuestionAnswer, QuestionItem};
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::mpsc::UnboundedSender;
 
 use crate::auth::{ClientIdentity, Grant};
+use crate::contract::ServerFrame;
 use crate::error::{ApiError, ApiErrorCode};
 
 /// Default approval/question wait before denying/dismissing.
@@ -18,7 +20,7 @@ pub const DEFAULT_APPROVAL_TIMEOUT_MS: u64 = 300_000;
 const RESOLVED_HISTORY_CAP: usize = 512;
 
 /// Public view of a pending approval broadcast to clients.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ApprovalView {
     pub id: String,
     pub session_id: String,
@@ -31,7 +33,7 @@ pub struct ApprovalView {
 }
 
 /// Public view of a pending question broadcast to clients.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct QuestionView {
     pub id: String,
     pub session_id: String,
@@ -67,7 +69,9 @@ pub(crate) struct Connection {
     pub(crate) id: u64,
     pub(crate) grant: Grant,
     pub(crate) _identity: ClientIdentity,
-    pub(crate) tx: mpsc::Sender<Value>,
+    /// Control path for server → client requests; never shares event-queue
+    /// capacity, so an approval is never dropped behind a burst of events.
+    pub(crate) tx: UnboundedSender<Arc<str>>,
 }
 
 pub(crate) struct PendingApproval {
@@ -126,7 +130,12 @@ impl Broker {
     }
 
     /// Register a WebSocket connection for interactive broadcasts.
-    pub fn register(&self, grant: Grant, identity: ClientIdentity, tx: mpsc::Sender<Value>) -> u64 {
+    pub fn register(
+        &self,
+        grant: Grant,
+        identity: ClientIdentity,
+        tx: UnboundedSender<Arc<str>>,
+    ) -> u64 {
         let id = self.inner.next_conn.fetch_add(1, Ordering::Relaxed);
         self.inner
             .connections
@@ -158,9 +167,10 @@ impl Broker {
             .any(|connection| connection.grant.at_least(Grant::Interactive))
     }
 
-    /// Try to deliver `frame` to every interactive connection; a connection
-    /// whose bounded queue is full (or closed) is dropped for backpressure.
-    pub(crate) fn broadcast_interactive(&self, frame: &Value) -> usize {
+    /// Encode `frame` once and deliver the shared text to every interactive
+    /// connection; a closed connection is dropped from the registry.
+    pub(crate) fn broadcast_interactive(&self, frame: &ServerFrame) -> usize {
+        let text: Arc<str> = Arc::from(frame.to_text());
         let mut connections = self
             .inner
             .connections
@@ -171,7 +181,7 @@ impl Broker {
             if !connection.grant.at_least(Grant::Interactive) {
                 return true;
             }
-            match connection.tx.try_send(frame.clone()) {
+            match connection.tx.send(text.clone()) {
                 Ok(()) => {
                     delivered += 1;
                     true

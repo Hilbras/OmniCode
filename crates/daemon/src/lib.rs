@@ -3,18 +3,28 @@
 //! (spec 0025a).
 
 pub mod admission;
+pub mod asyncapi;
 pub mod auth;
+pub mod contract;
 pub mod envelope;
 pub mod error;
+pub mod feed;
 pub mod identity;
 pub mod instance;
+pub mod models;
+pub mod openapi;
+pub mod openapi_routes;
+pub mod openapi_routes_actions;
 pub mod routes;
+pub mod schema;
 pub mod service;
 pub mod shutdown;
 pub mod state;
+pub mod typescript;
 
 pub use auth::{Auth, ClientIdentity, ClientUiMode, Grant};
 pub use error::{ApiError, ApiErrorCode, DaemonError};
+pub use feed::{EventFeed, SubscriberOverflowError};
 pub use state::DaemonState;
 
 use std::net::SocketAddr;
@@ -41,6 +51,8 @@ pub struct DaemonOptions {
     pub password: Option<String>,
     /// Token file path override; default `<home>/daemon.token`.
     pub token_file: Option<PathBuf>,
+    /// Per-connection event queue capacity override (tests); default 4,096.
+    pub feed_capacity: Option<usize>,
 }
 
 impl DaemonOptions {
@@ -51,7 +63,14 @@ impl DaemonOptions {
             token: None,
             password: None,
             token_file: None,
+            feed_capacity: None,
         }
+    }
+
+    /// Shrink the per-connection event queue (slow-subscriber tests).
+    pub fn with_feed_capacity(mut self, capacity: usize) -> Self {
+        self.feed_capacity = Some(capacity);
+        self
     }
 
     pub fn with_config(mut self, config: DaemonSection) -> Self {
@@ -213,6 +232,7 @@ pub async fn start(options: DaemonOptions) -> Result<RunningDaemon, DaemonError>
         token,
         password,
         token_file,
+        feed_capacity,
     } = options;
     if config.host.trim().is_empty() {
         return Err(DaemonError::Config(
@@ -275,6 +295,7 @@ pub async fn start(options: DaemonOptions) -> Result<RunningDaemon, DaemonError>
         socket_path.clone(),
         token_file.clone(),
         started_at_ms,
+        feed_capacity,
     )?);
     let info = InstanceInfo {
         pid: std::process::id(),

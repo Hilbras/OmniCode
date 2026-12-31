@@ -18,7 +18,9 @@ pub const WRITER_LEASE_TTL_MS: u64 = 30_000;
 const MAX_ITEM_ID_CHARS: usize = 128;
 
 /// Exclusive writer lease for one session, bound to a client id.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 pub struct WriterLease {
     pub lease_id: String,
     pub client_id: String,

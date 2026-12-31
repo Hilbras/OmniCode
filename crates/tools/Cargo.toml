@@ -9,6 +9,7 @@ description = "OmniCode tools — registry, contract, scheduler, truncation/spil
 
 [dependencies]
 async-trait.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -144,7 +144,12 @@ daemon may run per home (`daemon.lock` flock). WebSocket upgrades use single-use
 (or bearer/cookie auth), replay with an explicit `seq` cursor, and enforce one exclusive writer
 lease per session (30 s TTL) while allowing multiple observers; approvals/questions broadcast only
 to interactive connections and fail closed when none are connected or on timeout, and question
-answers are recorded as durable `note` events.
+answers are recorded as durable `note` events. Client frames are a typed `extra = forbid`
+contract (unknown keys rejected with the offending key's JSON pointer), live events are encoded
+once into a server-scoped feed and offered non-blockingly to per-connection bounded queues
+(4,096 frames) so a slow or malicious reader is evicted alone (`subscriber_overflow`) without
+stalling the agent or other clients, and the REST/WS contract is generated from Rust types with
+a drift gate (`omnicode daemon schema --check`).
 
 ## Durable integrity
 

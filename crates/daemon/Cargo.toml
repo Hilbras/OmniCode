@@ -9,7 +9,7 @@ description = "OmniCode local daemon — axum server over UDS + loopback, auth, 
 
 [dependencies]
 axum.workspace = true
-utoipa.workspace = true
+schemars.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

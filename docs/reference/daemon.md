@@ -123,7 +123,7 @@ directly). Client and server frames are JSON text frames:
 | --- | --- | --- |
 | client → server | `{"type":"ping","id"?:…}` | Liveness; server replies `{"type":"pong","id"?:…}` |
 | client → server | `{"type":"subscribe","session_id","after":N,"kinds"?:[…]}` | Replay `seq > after`, marker `log_sync` at the watermark, then live events |
-| client → server | `{"type":"unsubscribe","session_id"}` | Stop the session forwarder |
+| client → server | `{"type":"unsubscribe","session_id"}` | Stop live delivery for that session |
 | client → server | `{"type":"approval_decision","id","decision","reason"?}` | Resolve a pending approval (interactive grant) |
 | client → server | `{"type":"question_answer","id","answers"?:{…},"dismissed"?:true}` | Resolve a pending question (interactive grant) |
 | server → client | `{"type":"subscribed","session_id","after","watermark","replay_count","following"}` | Subscription accepted |
@@ -132,12 +132,47 @@ directly). Client and server frames are JSON text frames:
 | server → client | `{"type":"approval_resolved","id","session_id","decision","reason"?,"decided_by"?,"timed_out"?}` | First decision or fallback |
 | server → client | `{"type":"question_request","request":{id,session_id,tool_call_id,questions,requested_at_ms,expires_at_ms}}` | Question asked by a tool |
 | server → client | `{"type":"question_resolved","id","session_id","dismissed","answers","decided_by"?}` | First answer or dismissal |
-| server → client | `{"type":"error","code","message"}` | Invalid frame, forbidden grant or unknown session (connection stays open) |
+| server → client | `{"type":"error","code","message","path"?}` | Invalid frame, forbidden grant or unknown session (connection stays open); `subscriber_overflow` closes it |
 
-Reconnect by sending `subscribe` with `after` set to the last `seq` you processed; replay and
-live delivery are gap-free and duplicate-free. Each connection has a bounded frame queue and is
-closed if it stops draining; approvals/questions are broadcast to interactive connections only
-and fail closed (deny / unsupported) when none are connected or on timeout.
+Every frame is a typed contract (`crates/daemon/src/contract/{mod,client,server}.rs`). Client frames are
+`extra = forbid`: an unknown key is rejected with `code: "invalid_request"` and `path`, the JSON
+pointer of the offending key (`/bogus`, `/answers/Q1`); a missing or mistyped field names its
+path too (the type check comes from the frame's property schema). `approval_response` and
+`approval_id` are accepted aliases. A `kinds` filter applies to durable events only — ephemeral
+events (`seq: 0`) are always delivered.
 
-Sessions/messages/prompts/WS are implemented in 0025b (`specs/0025-daemon.md`); event-feed
-contracts, config/provider/FS/terminal routes remain 0025c–0025e.
+**Event feed.** Each session publishes once into a server-scoped feed
+(`crates/daemon/src/feed.rs`): the event is filtered, JSON-encoded once and the shared immutable
+frame is offered, without ever blocking the agent, to every subscribed connection's bounded
+queue (4,096 frames). Nothing is encoded while nobody listens; there is no thread per
+subscription. `subscribe` registers with the feed before replaying so replay, the `log_sync`
+marker and live delivery are gap-free; replay, the marker, pongs, acks and approval/question
+broadcasts use a control path and never consume event-queue capacity.
+
+**Slow subscribers.** A connection whose queue fills is evicted on its own: it drains the frames
+it already accepted, receives `{"type":"error","code":"subscriber_overflow"}` and is closed,
+while other subscribers and the session keep going. Reconnect with `after` = last processed
+`seq` to resume.
+
+Approvals/questions are broadcast to interactive connections only and fail closed (deny /
+unsupported) when none are connected or on timeout.
+
+## Generated contracts
+
+`omnicode daemon schema [--out <DIR>] [--check]` (hidden) renders the wire contract from the
+Rust types into `specs/daemon/` and fails the gate when a committed file is stale:
+
+| File | Content |
+| --- | --- |
+| `openapi.json` | OpenAPI 3.1 — every REST route with its grant, typed request bodies, query parameters, response models, standard error responses and the error-code table |
+| `asyncapi.json` | AsyncAPI 2.6 — both WebSocket frame directions with their `type` discriminators |
+| `client.ts` | TypeScript frame interfaces and the `ClientFrame` / `ServerFrame` unions |
+| `client-http.ts` | TypeScript response models, `Envelope<T>` and `ErrorEnvelope` |
+
+Generated files are never hand-edited; change the Rust types and regenerate. The schema source
+is the workspace `schemars` derive, the two JSON documents are exempt from the 400-line file
+guard, and `tests/models.rs` deserializes every live response into its model so the OpenAPI
+document cannot drift from the daemon.
+
+Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c
+(`specs/0025-daemon.md`); config/provider/FS/terminal routes remain 0025d–0025e.

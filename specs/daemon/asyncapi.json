@@ -1,0 +1,755 @@
+{
+  "asyncapi": "2.6.0",
+  "channels": {
+    "/ws": {
+      "description": "Session event stream, approvals and questions.",
+      "publish": {
+        "message": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/PingFrame"
+            },
+            {
+              "$ref": "#/components/schemas/SubscribeFrame"
+            },
+            {
+              "$ref": "#/components/schemas/UnsubscribeFrame"
+            },
+            {
+              "$ref": "#/components/schemas/ApprovalDecisionFrame"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionAnswerFrame"
+            }
+          ]
+        },
+        "operationId": "sendClientFrame",
+        "summary": "Client → server frames"
+      },
+      "subscribe": {
+        "message": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/PongFrame"
+            },
+            {
+              "$ref": "#/components/schemas/SubscribedFrame"
+            },
+            {
+              "$ref": "#/components/schemas/UnsubscribedFrame"
+            },
+            {
+              "$ref": "#/components/schemas/EventFrame"
+            },
+            {
+              "$ref": "#/components/schemas/ErrorFrame"
+            },
+            {
+              "$ref": "#/components/schemas/ApprovalRequestFrame"
+            },
+            {
+              "$ref": "#/components/schemas/ApprovalResolvedFrame"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionRequestFrame"
+            },
+            {
+              "$ref": "#/components/schemas/QuestionResolvedFrame"
+            }
+          ]
+        },
+        "operationId": "receiveServerFrame",
+        "summary": "Server → client frames"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApprovalDecision": {
+        "description": "What the user decided.",
+        "enum": [
+          "allow",
+          "allow_session",
+          "deny"
+        ],
+        "type": "string"
+      },
+      "ApprovalDecisionFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"approval_decision\",\"id\",\"decision\",\"reason\"?}`.",
+        "properties": {
+          "decision": {
+            "$ref": "#/$defs/ApprovalDecision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "const": "approval_decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "type"
+        ],
+        "title": "ApprovalDecisionFrame",
+        "type": "object"
+      },
+      "ApprovalRequestFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"approval_request\",\"request\":ApprovalView}` — server → client request.",
+        "properties": {
+          "request": {
+            "$ref": "#/$defs/ApprovalView"
+          },
+          "type": {
+            "const": "approval_request",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "type"
+        ],
+        "title": "ApprovalRequestFrame",
+        "type": "object"
+      },
+      "ApprovalResolvedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"approval_resolved\",…}` — first decision, timeout or cancellation.",
+        "properties": {
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ClientIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "$ref": "#/$defs/ApprovalDecision"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "timed_out": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "type": {
+            "const": "approval_resolved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "decision",
+          "type"
+        ],
+        "title": "ApprovalResolvedFrame",
+        "type": "object"
+      },
+      "ApprovalView": {
+        "description": "Public view of a pending approval broadcast to clients.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "args": true,
+          "expires_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "requested_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "tool_call_id": {
+            "type": "string"
+          },
+          "tool_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "tool_call_id",
+          "tool_name",
+          "action",
+          "args",
+          "requested_at_ms",
+          "expires_at_ms"
+        ],
+        "type": "object"
+      },
+      "ClientIdentity": {
+        "description": "Calling client identity (from `x-omnicode-client-*` headers).",
+        "properties": {
+          "client_id": {
+            "default": "local",
+            "type": "string"
+          },
+          "client_name": {
+            "default": "local",
+            "type": "string"
+          },
+          "client_ui_mode": {
+            "$ref": "#/$defs/ClientUiMode",
+            "default": "cli"
+          },
+          "client_version": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClientUiMode": {
+        "description": "Surface type reported by a client.",
+        "enum": [
+          "cli",
+          "web",
+          "desktop",
+          "mobile"
+        ],
+        "type": "string"
+      },
+      "ErrorFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"error\",\"code\",\"message\",\"path\"?}`.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "const": "error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "type"
+        ],
+        "title": "ErrorFrame",
+        "type": "object"
+      },
+      "EventFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"event\",\"session_id\",\"event\":SdkEvent}`.",
+        "properties": {
+          "event": {
+            "$ref": "#/$defs/SdkEvent"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "event",
+          "type"
+        ],
+        "title": "EventFrame",
+        "type": "object"
+      },
+      "PingFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"ping\",\"id\"?:…}` — liveness probe.",
+        "properties": {
+          "id": {
+            "default": null
+          },
+          "type": {
+            "const": "ping",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "PingFrame",
+        "type": "object"
+      },
+      "PongFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"pong\",\"id\"?:…}`.",
+        "properties": {
+          "id": true,
+          "type": {
+            "const": "pong",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "PongFrame",
+        "type": "object"
+      },
+      "QuestionAnswerFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"question_answer\",\"id\",\"answers\"?:{…},\"dismissed\"?:true}`.",
+        "properties": {
+          "answers": {
+            "default": null
+          },
+          "dismissed": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "question_answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "QuestionAnswerFrame",
+        "type": "object"
+      },
+      "QuestionItem": {
+        "description": "One question asked to the user.",
+        "properties": {
+          "body": {
+            "default": "",
+            "type": "string"
+          },
+          "header": {
+            "default": "",
+            "type": "string"
+          },
+          "multi_select": {
+            "default": false,
+            "type": "boolean"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/QuestionOption"
+            },
+            "type": "array"
+          },
+          "other_description": {
+            "default": "",
+            "type": "string"
+          },
+          "other_label": {
+            "default": "",
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "QuestionOption": {
+        "description": "One selectable option in a question.",
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
+      "QuestionRequestFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"question_request\",\"request\":QuestionView}` — server → client request.",
+        "properties": {
+          "request": {
+            "$ref": "#/$defs/QuestionView"
+          },
+          "type": {
+            "const": "question_request",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "type"
+        ],
+        "title": "QuestionRequestFrame",
+        "type": "object"
+      },
+      "QuestionResolvedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"question_resolved\",…}` — first answer, dismissal, timeout or cancellation.",
+        "properties": {
+          "answers": {
+            "description": "Answer map, or `null` when dismissed/timed out/cancelled."
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ClientIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dismissed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "timed_out": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "type": {
+            "const": "question_resolved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "dismissed",
+          "answers",
+          "type"
+        ],
+        "title": "QuestionResolvedFrame",
+        "type": "object"
+      },
+      "QuestionView": {
+        "description": "Public view of a pending question broadcast to clients.",
+        "properties": {
+          "expires_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/$defs/QuestionItem"
+            },
+            "type": "array"
+          },
+          "requested_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "tool_call_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "tool_call_id",
+          "questions",
+          "requested_at_ms",
+          "expires_at_ms"
+        ],
+        "type": "object"
+      },
+      "SdkEvent": {
+        "description": "One SDK event: kind + monotonic cursor (`seq`) + payload, derived from a wire record.",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "hash": {
+            "default": "",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "payload": true,
+          "seq": {
+            "description": "Per-agent cursor (wire `seq`).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "ts",
+          "session_id",
+          "agent_id",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "SubscribeFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"subscribe\",\"session_id\",\"after\"?:N,\"kinds\"?:[…]}`.",
+        "properties": {
+          "after": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kinds": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "subscribe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "type"
+        ],
+        "title": "SubscribeFrame",
+        "type": "object"
+      },
+      "SubscribedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"subscribed\",\"session_id\",\"after\",\"watermark\",\"replay_count\",\"following\"}`.",
+        "properties": {
+          "after": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "replay_count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "subscribed",
+            "type": "string"
+          },
+          "watermark": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "after",
+          "watermark",
+          "replay_count",
+          "following",
+          "type"
+        ],
+        "title": "SubscribedFrame",
+        "type": "object"
+      },
+      "UnsubscribeFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"unsubscribe\",\"session_id\"}`.",
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "unsubscribe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "type"
+        ],
+        "title": "UnsubscribeFrame",
+        "type": "object"
+      },
+      "UnsubscribedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"unsubscribed\",\"session_id\"}`.",
+        "properties": {
+          "session_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "unsubscribed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "type"
+        ],
+        "title": "UnsubscribedFrame",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "description": "Per-start token (admin) or an exchanged session id; the `omnicode_session` cookie is accepted on the upgrade handshake too.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "ticket": {
+        "description": "Single-use, 30 s ticket from `POST /api/v1/ws/ticket`.",
+        "in": "query",
+        "name": "ticket",
+        "type": "httpApiKey"
+      }
+    }
+  },
+  "id": "urn:omnicode:daemon:ws",
+  "info": {
+    "description": "JSON text frames exchanged on `/ws`. Client frames reject unknown keys with the JSON-pointer path of the offender. Reconnect with `subscribe` and `after` = last processed `seq`; replay, one `log_sync` marker and live delivery are gap-free.",
+    "title": "OmniCode daemon WebSocket protocol",
+    "version": "0.1.0"
+  },
+  "servers": {
+    "local": {
+      "description": "Loopback listener. Authenticate with a single-use ticket from `POST /api/v1/ws/ticket`, a bearer token or the `omnicode_session` cookie.",
+      "protocol": "ws",
+      "security": [
+        {
+          "ticket": []
+        },
+        {
+          "bearerAuth": []
+        }
+      ],
+      "url": "ws://127.0.0.1:{port}/ws",
+      "variables": {
+        "port": {
+          "default": "0",
+          "description": "Ephemeral unless `[daemon].port` is set"
+        }
+      }
+    }
+  },
+  "x-frame-error-codes": {
+    "conflict": "Request already resolved by another client",
+    "forbidden_grant": "Frame needs the `interactive` grant",
+    "internal": "Unexpected server failure",
+    "invalid_json": "Text frame is not valid JSON",
+    "invalid_request": "Unknown frame type, unknown key (path points at it) or malformed frame",
+    "not_found": "Unknown session id or pending request id",
+    "subscriber_overflow": "This connection's event queue overflowed; it is closed after draining accepted frames"
+  },
+  "x-grants": {
+    "admin": "Everything above (the per-start token)",
+    "interactive": "Everything above plus approval/question requests and decisions",
+    "read": "Subscribe, replay and live events"
+  }
+}

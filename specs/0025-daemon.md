@@ -1,10 +1,11 @@
 # 0025 — Local daemon (axum over UDS + loopback)
 
-Status: **0025a–0025b implemented 2026-12-31** (`crates/daemon`, `crates/config/src/daemon.rs`,
-`apps/cli/src/daemon_cmd.rs`, `crates/sdk/src/{harness.rs,session_archive.rs}`) — skeleton, auth,
-admission, envelope, shutdown, sessions/messages/prompts, WS event stream, multi-client writer
-lease and approvals/questions complete. 0025c–0025e (event feed/contracts, config/models/
-providers/skills/tools/MCP, FS/terminals) remain TODO.
+Status: **0025a–0025c implemented 2026-12-31** (`crates/daemon`, `crates/config/src/daemon.rs`,
+`apps/cli/src/daemon_cmd.rs`, `crates/sdk/src/{harness.rs,session_archive.rs,session_log.rs}`,
+generated `specs/daemon/*`) — skeleton, auth, admission, envelope, shutdown,
+sessions/messages/prompts, WS event stream, multi-client writer lease, approvals/questions,
+encode-once event feed, generated contracts and the cassette harness are complete. 0025d–0025e
+(config/models/providers/skills/tools/MCP, FS/terminals) remain TODO.
 
 Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics (rewritten, not ported).
 
@@ -219,11 +220,72 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   invalid_request` (`config_error`) and `500 internal` otherwise
   (`error_code_table_is_pinned`).
 
+### 0025c — Event feed (encode once), generated contracts, recorder/simulation
+
+- R27. Encode-once feed (`crates/daemon/src/feed.rs`): every session runtime registers one
+  bufferless SDK log listener (`SessionHandle::add_log_listener`) that publishes into the
+  server-scoped `EventFeed`; a published event is filtered (internal kinds: the `internal_`
+  prefix plus the pinned `INTERNAL_KINDS` table), encoded exactly once into an immutable
+  `EncodedFrame` (the typed `event` frame as JSON) and offered without ever blocking to each
+  subscribed connection's bounded queue (`FEED_QUEUE_CAPACITY = 4096`). Nothing is encoded while
+  a session has no subscribers, there is no location filtering on the feed, and a `kinds`
+  filter is applied from frame metadata (ephemeral `seq == 0` events always pass)
+  (`publish_encodes_once_and_shares_the_frame`, `nothing_is_encoded_without_subscribers`,
+  `internal_events_never_reach_a_queue`, `kind_filter_always_passes_ephemeral_events`,
+  `publication_does_not_block_on_a_stuck_publisher`).
+- R28. Catch-up and capacity: `subscribe` registers with the feed in buffering mode first, replays
+  durable history (`seq > after`) directly on the socket, emits one `log_sync` marker, then
+  `release(watermark)` hands the buffered live frames (`seq == 0` or `seq > watermark`) to the
+  bounded queue — gap-free and duplicate-free. Replay, the marker, pongs, acks and broker
+  broadcasts never consume event-queue capacity (control path); no thread is spawned per
+  subscription (`catch_up_buffer_respects_the_replay_watermark`,
+  `prompt_flow_cassette_replays_exactly`).
+- R29. Overflow eviction: a connection whose queue is full is removed from the feed at once and
+  failed with `SubscriberOverflowError { subscriber, session_id, capacity }`; accepted frames
+  drain first, then the client receives `{"type":"error","code":"subscriber_overflow"}` and the
+  socket is closed, while other subscribers and the publishing thread continue unaffected.
+  `DaemonOptions::with_feed_capacity` shrinks the queue for tests
+  (`overflow_evicts_only_the_slow_subscriber`, `release_fails_when_the_queue_is_already_full`,
+  `slow_websocket_subscriber_is_evicted_and_fast_one_keeps_receiving`).
+- R30. Typed wire contract (`crates/daemon/src/contract/{mod,client,server}.rs`): server frames
+  serialize from `ServerFrame` (pong, subscribed, unsubscribed, event, error,
+  approval_request/resolved, question_request/resolved) and client frames parse into
+  `ClientFrame`; unknown keys are rejected before parsing with an `error` frame carrying `path`,
+  the JSON pointer of the offender (RFC 6901 escapes), a missing or mistyped field is named the
+  same way (from serde's message or the property schema), and the connection stays open. `approval_response` and
+  `approval_id` remain accepted aliases; the allowed-key table is pinned against the frame
+  struct schemas (`client_frames_parse_or_name_the_offending_key`,
+  `client_key_table_matches_frame_structs`,
+  `ws_client_frames_reject_unknown_keys_with_path_and_stay_open`).
+- R31. Generated contracts: hidden `omnicode daemon schema [--out DIR] [--check]`
+  (`omnicode_daemon::schema::write_or_check`) renders, from the Rust types with schemars
+  (utoipa removed), `specs/daemon/openapi.json` (OpenAPI 3.1: every REST route with its grant,
+  typed body/query/response models, standard error responses and the error-code table),
+  `asyncapi.json` (AsyncAPI 2.6: both frame directions with `type` discriminators), `client.ts`
+  (frame interfaces + `ClientFrame`/`ServerFrame` unions) and `client-http.ts` (response models,
+  `Envelope<T>`, `ErrorEnvelope`). `--check` fails naming each stale file; generated files are
+  never hand-edited and the two JSON documents are exempt from the 400-line guard
+  (`generated_contract_files_are_current`, `openapi_lists_every_route_and_every_error_code`,
+  `asyncapi_and_typescript_cover_every_frame`).
+- R32. Response models (`crates/daemon/src/models.rs`): typed response models are the OpenAPI
+  schema source; a contract test deserializes each live response into its model so the document
+  cannot drift from the wire (`typed_response_models_match_live_responses`).
+- R33. Recorder/simulation harness: `tests/common/cassette.rs` records scripted HTTP + WS
+  exchanges into deterministic JSON cassettes with redaction (`<token>`, `<home>`, `<ticket>`,
+  `<session:n>`, `<ts>`, `<hash>`, `<request_id>`…), `tests/common/sim.rs` drives scripted flows
+  and records them, `tests/fixtures/prompt-flow.json` is committed and replayed exactly, and
+  `OMNICODE_DAEMON_RECORD=1` re-records; drift names the first diverging step
+  (`prompt_flow_cassette_replays_exactly`, `cassette_drift_names_the_first_diverging_step`,
+  `redactor_hides_tokens_ids_and_clocks`).
+
 ## Tests
 
 - `crates/daemon/src/{auth,admission,error,shutdown}.rs` unit tests (7): constant-time compare,
   64-hex unique tokens, grant order/parse, request-id validation, token-bucket refill/burst,
   pinned error code table, shutdown latch/wakeup.
+- `crates/daemon/src/contract/client.rs` unit test (1): typed client frames parse with the
+  `type` tag consumed by the dispatcher; unknown, missing and mistyped keys are named by
+  pointer.
 - `crates/daemon/tests/auth.rs` (6): 401 matrix, read-grant limits, interactive logout/revoke,
   password/admin and exchange grants, client identity validation, bootstrap fragment page.
 - `crates/daemon/tests/admission.rs` (7): Host allowlist, Origin/CORS/preflight, body limits
@@ -234,8 +296,8 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   remote shutdown, configured socket/allowed_hosts.
 - `crates/config/src/daemon.rs` (2): defaults/unknown-key rejection, layer merge + config
   round-trip.
-- `apps/cli/tests/daemon_cli.rs` (2): hidden `daemon` / visible `web` help surface, empty-host
-  startup error path.
+- `apps/cli/tests/daemon_cli.rs` (3): hidden `daemon` / visible `web` help surface, empty-host
+  startup error path, `daemon schema` writes then `--check` passes and names a stale file.
 - `crates/daemon/tests/sessions.rs` (2): session CRUD/patch/fork/undo/export/import/delete,
   archive/restore in v1+v2 with include_archived filtering.
 - `crates/daemon/tests/messages.rs` (2): transcript/events pagination + filters, async
@@ -248,13 +310,22 @@ Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics 
   timeout fallback, question round trip/dismissal/no-client, cancel_session, answer parsing.
 - `crates/daemon/tests/approvals.rs` (3): WS approval round trip + HTTP deny + conflict,
   no-interactive fallback, question round trip + recorded note + HTTP dismissal.
+- `crates/daemon/tests/feed.rs` (8): encode-once sharing, no encode without subscribers,
+  slow-subscriber-only eviction, catch-up watermark, full-queue release, ephemeral kind filter,
+  internal kinds, cleanup and non-blocking publication.
+- `crates/daemon/tests/contract.rs` (7): generated files current, OpenAPI routes/error table,
+  AsyncAPI + TypeScript coverage, key table vs struct schemas, client frame parsing/paths,
+  server frame shapes, unknown-key rejection over a live socket.
+- `crates/daemon/tests/models.rs` (1): every live response deserializes into its typed model.
+- `crates/daemon/tests/cassette.rs` (4): cassette replay, drift reporting, redaction and live
+  slow-subscriber eviction.
 - `crates/sdk` tests (238): unchanged suite covers session-approval fingerprints, permission
   modes and existing session lifecycle with the new archive marker/cwd helpers.
 
 ## Out of scope
 
-- 0025c–e: event feed encode-once/generated OpenAPI+TS contracts, config/providers/skills/
-  tools/MCP routes, FS/terminals/uploads/debug routes, terminal binary WS frames.
+- 0025d–e: config/providers/skills/tools/MCP routes, FS/terminals/uploads/debug routes, terminal
+  binary WS frames. SSE transport for the feed (WebSocket only for now).
 - TLS termination, remote (non-loopback) exposure policy and mDNS discovery; the server speaks
   plaintext HTTP and is loopback-only by default.
 - Durable session storage for browser sessions (sessions are per-daemon in memory); explicit

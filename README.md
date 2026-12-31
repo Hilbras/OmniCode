@@ -117,7 +117,7 @@ docs/               documentation source (rendered by apps/site)
 - [Architecture](docs/architecture/overview.md) — crate map, data flow, durability model
 - [Security model](docs/architecture/security.md) — permissions, sandbox, egress, secrets
 - [Configuration](docs/reference/configuration.md) — every config section
-- [Local daemon](docs/reference/daemon.md) — `[daemon]`, auth grants, admission and HTTP API skeleton
+- [Local daemon](docs/reference/daemon.md) — `[daemon]`, auth grants, admission, HTTP + WebSocket API, generated contracts
 - [Roadmap](docs/project/roadmap.md) — what is shipped and what comes next
 
 ## Development
