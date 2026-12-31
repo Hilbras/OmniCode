@@ -20,6 +20,12 @@
             },
             {
               "$ref": "#/components/schemas/QuestionAnswerFrame"
+            },
+            {
+              "$ref": "#/components/schemas/TerminalAttachFrame"
+            },
+            {
+              "$ref": "#/components/schemas/TerminalDetachFrame"
             }
           ]
         },
@@ -55,6 +61,12 @@
             },
             {
               "$ref": "#/components/schemas/QuestionResolvedFrame"
+            },
+            {
+              "$ref": "#/components/schemas/TerminalAttachedFrame"
+            },
+            {
+              "$ref": "#/components/schemas/TerminalDetachedFrame"
             }
           ]
         },
@@ -654,6 +666,106 @@
           "type"
         ],
         "title": "SubscribedFrame",
+        "type": "object"
+      },
+      "TerminalAttachFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"terminal_attach\",\"terminal_id\",\"ticket\",\"offset\"?}`.",
+        "properties": {
+          "offset": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "terminal_id": {
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "type": {
+            "const": "terminal_attach",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "ticket",
+          "type"
+        ],
+        "title": "TerminalAttachFrame",
+        "type": "object"
+      },
+      "TerminalAttachedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "Every server → client frame.\n`{\"type\":\"terminal_attached\",\"terminal_id\",\"role\",\"snapshot\"}`.",
+        "properties": {
+          "role": {
+            "description": "`controller` or `observer`.",
+            "type": "string"
+          },
+          "snapshot": true,
+          "terminal_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "terminal_attached",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "role",
+          "snapshot",
+          "type"
+        ],
+        "title": "TerminalAttachedFrame",
+        "type": "object"
+      },
+      "TerminalDetachFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"terminal_detach\",\"terminal_id\"}`.",
+        "properties": {
+          "terminal_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "terminal_detach",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "type"
+        ],
+        "title": "TerminalDetachFrame",
+        "type": "object"
+      },
+      "TerminalDetachedFrame": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`{\"type\":\"terminal_detached\",\"terminal_id\"}`.",
+        "properties": {
+          "terminal_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "terminal_detached",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_id",
+          "type"
+        ],
+        "title": "TerminalDetachedFrame",
         "type": "object"
       },
       "UnsubscribeFrame": {

@@ -5,6 +5,17 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — WS binary terminal frames (W3-07 / 0054b part 2)
+
+- `/ws` now carries terminals: JSON `terminal_attach` (single-use ticket) replies
+  `terminal_attached {terminal_id, role, snapshot}` and replays the raw tail from `offset` as a
+  binary frame (`seq 0`), then forwards live PTY events as binary frames; `terminal_detach` /
+  `terminal_detached`; client binary input (`0x10`) and resize (`0x11`) are controller-only;
+  malformed binary frames answer `invalid_request` and keep the connection open. New contract
+  frames in client/server/AsyncAPI/TypeScript, specs/daemon regenerated.
+- Tests: daemon +3 (`ws_terminal` unit, `tests/terminals_ws.rs` 2). TUI attach not built (no
+  terminal pane in the TUI yet).
+
 ## Unreleased — PTY roles, attach tickets, daemon terminal routes (W3-07 / 0054b part 1)
 
 - `crates/pty`: controller/observer role table (one controller, promotion demotes the previous

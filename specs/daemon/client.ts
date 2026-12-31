@@ -140,6 +140,30 @@ export interface SubscribedFrame {
   watermark: number;
 }
 
+export interface TerminalAttachFrame {
+  offset?: number | null;
+  terminal_id: string;
+  ticket: string;
+  type: string;
+}
+
+export interface TerminalAttachedFrame {
+  role: string;
+  snapshot: unknown;
+  terminal_id: string;
+  type: string;
+}
+
+export interface TerminalDetachFrame {
+  terminal_id: string;
+  type: string;
+}
+
+export interface TerminalDetachedFrame {
+  terminal_id: string;
+  type: string;
+}
+
 export interface UnsubscribeFrame {
   session_id: string;
   type: string;
@@ -151,7 +175,7 @@ export interface UnsubscribedFrame {
 }
 
 /** Text frame sent by the client on /ws. */
-export type ClientFrame = PingFrame | SubscribeFrame | UnsubscribeFrame | ApprovalDecisionFrame | QuestionAnswerFrame;
+export type ClientFrame = PingFrame | SubscribeFrame | UnsubscribeFrame | ApprovalDecisionFrame | QuestionAnswerFrame | TerminalAttachFrame | TerminalDetachFrame;
 
 /** Text frame received from the daemon on /ws. */
-export type ServerFrame = PongFrame | SubscribedFrame | UnsubscribedFrame | EventFrame | ErrorFrame | ApprovalRequestFrame | ApprovalResolvedFrame | QuestionRequestFrame | QuestionResolvedFrame;
+export type ServerFrame = PongFrame | SubscribedFrame | UnsubscribedFrame | EventFrame | ErrorFrame | ApprovalRequestFrame | ApprovalResolvedFrame | QuestionRequestFrame | QuestionResolvedFrame | TerminalAttachedFrame | TerminalDetachedFrame;

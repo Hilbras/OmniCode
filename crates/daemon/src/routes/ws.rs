@@ -97,7 +97,7 @@ pub async fn ws_handler(
 
 /// One live connection: a bounded event queue fed by the shared feed, an
 /// unbounded control path for broker broadcasts, and inline control replies.
-struct Connection {
+pub(crate) struct Connection {
     socket: WebSocket,
     feed: EventFeed,
     queue: SubscriberQueue,
@@ -105,15 +105,33 @@ struct Connection {
     control: mpsc::UnboundedReceiver<Arc<str>>,
     failures: mpsc::UnboundedReceiver<SubscriberOverflowError>,
     subscriptions: HashMap<String, Subscription>,
+    /// Terminal binary frames queued for this connection (id, encoded frame).
+    pub(crate) terminal_tx: mpsc::UnboundedSender<(String, Vec<u8>)>,
+    pub(crate) terminal_events: mpsc::UnboundedReceiver<(String, Vec<u8>)>,
+    /// Terminals attached over this connection with the granted role.
+    pub(crate) attached_terminals: HashMap<String, omnicode_pty::Role>,
 }
 
 impl Connection {
-    async fn send_text(&mut self, text: &str) -> bool {
+    pub(crate) async fn send_text(&mut self, text: &str) -> bool {
         // The message owns its bytes; the JSON encode itself happened once.
         self.socket
             .send(Message::Text(text.to_owned().into()))
             .await
             .is_ok()
+    }
+
+    /// Send one binary frame (terminal data).
+    pub(crate) async fn send_binary(&mut self, bytes: Vec<u8>) -> bool {
+        self.socket
+            .send(Message::Binary(bytes.into()))
+            .await
+            .is_ok()
+    }
+
+    /// Send an error frame.
+    pub(crate) async fn send_error(&mut self, frame: &ServerFrame) -> bool {
+        self.send_text(&frame.to_text()).await
     }
 
     /// Accepted frames drain before the overflow failure surfaces.
@@ -140,6 +158,7 @@ async fn connection_loop(state: Arc<DaemonState>, socket: WebSocket, auth: AuthC
         .broker()
         .register(auth.grant, auth.identity.clone(), control_tx);
     let (queue, events, failures) = feed.new_queue(conn_id);
+    let (terminal_tx, terminal_events) = mpsc::unbounded_channel::<(String, Vec<u8>)>();
     let mut connection = Connection {
         socket,
         feed: feed.clone(),
@@ -148,6 +167,9 @@ async fn connection_loop(state: Arc<DaemonState>, socket: WebSocket, auth: AuthC
         control,
         failures,
         subscriptions: HashMap::new(),
+        terminal_tx,
+        terminal_events,
+        attached_terminals: HashMap::new(),
     };
     loop {
         tokio::select! {
@@ -165,12 +187,14 @@ async fn connection_loop(state: Arc<DaemonState>, socket: WebSocket, auth: AuthC
                     }
                     Some(Ok(Message::Pong(_))) => {}
                     Some(Ok(Message::Close(_))) | None => break,
-                    Some(Ok(Message::Binary(_))) => {
-                        let error = FrameError::new(
-                            "invalid_request",
-                            "binary frames are not supported yet",
-                        );
-                        if !send_error(&mut connection.socket, &error).await {
+                    Some(Ok(Message::Binary(bytes))) => {
+                        if !crate::routes::ws_terminal::handle_binary(
+                            &state,
+                            &mut connection,
+                            bytes.as_ref(),
+                        )
+                        .await
+                        {
                             break;
                         }
                     }
@@ -196,7 +220,19 @@ async fn connection_loop(state: Arc<DaemonState>, socket: WebSocket, auth: AuthC
                 connection.fail(error).await;
                 break;
             }
+            Some((terminal_id, bytes)) = connection.terminal_events.recv() => {
+                if connection.attached_terminals.contains_key(&terminal_id)
+                    && !connection.send_binary(bytes).await
+                {
+                    break;
+                }
+            }
         }
+    }
+    for terminal_id in connection.attached_terminals.keys() {
+        let _ = state
+            .terminals
+            .detach(terminal_id, &auth.identity.client_id);
     }
     drop(connection.subscriptions);
     feed.remove_connection(conn_id);
@@ -250,6 +286,24 @@ async fn handle_text_frame(
         }
         ClientFrame::QuestionAnswer { id, answer } => {
             handle_question_answer(state, auth, &mut connection.socket, id, answer).await
+        }
+        ClientFrame::TerminalAttach {
+            terminal_id,
+            ticket,
+            offset,
+        } => {
+            crate::routes::ws_terminal::handle_attach(
+                state,
+                auth,
+                connection,
+                terminal_id,
+                ticket,
+                offset,
+            )
+            .await
+        }
+        ClientFrame::TerminalDetach { terminal_id } => {
+            crate::routes::ws_terminal::handle_detach(state, auth, connection, terminal_id).await
         }
     }
 }

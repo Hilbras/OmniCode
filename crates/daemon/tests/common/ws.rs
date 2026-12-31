@@ -150,6 +150,38 @@ impl WsClient {
         self.stream.write_all(bytes).await.expect("write raw frame");
     }
 
+    /// Send a binary frame (masked, client → server).
+    pub async fn send_binary(&mut self, payload: &[u8]) {
+        let frame = encode_client_frame(0x2, payload);
+        self.stream
+            .write_all(&frame)
+            .await
+            .expect("write ws binary frame");
+    }
+
+    /// Receive the next binary frame within `timeout` (skipping text frames).
+    pub async fn recv_binary(&mut self, timeout: Duration) -> Option<Vec<u8>> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return None;
+            }
+            let (opcode, payload) = tokio::time::timeout(remaining, self.read_frame())
+                .await
+                .ok()??;
+            match opcode {
+                0x2 => return Some(payload),
+                0x9 => {
+                    let pong = encode_client_frame(0xA, &payload);
+                    let _ = self.stream.write_all(&pong).await;
+                }
+                0x8 => return None,
+                _ => {}
+            }
+        }
+    }
+
     async fn read_frame(&mut self) -> Option<(u8, Vec<u8>)> {
         loop {
             if let Some(frame) = decode_frame(&self.buffer) {

@@ -58,6 +58,23 @@ pub struct QuestionAnswerFrame {
     pub dismissed: Option<bool>,
 }
 
+/// `{"type":"terminal_attach","terminal_id","ticket","offset"?}`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalAttachFrame {
+    pub terminal_id: String,
+    pub ticket: String,
+    #[serde(default)]
+    pub offset: Option<u64>,
+}
+
+/// `{"type":"terminal_detach","terminal_id"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalDetachFrame {
+    pub terminal_id: String,
+}
+
 /// A parsed client frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClientFrame {
@@ -81,6 +98,14 @@ pub enum ClientFrame {
         id: String,
         answer: QuestionAnswer,
     },
+    TerminalAttach {
+        terminal_id: String,
+        ticket: String,
+        offset: u64,
+    },
+    TerminalDetach {
+        terminal_id: String,
+    },
 }
 
 /// Allowed keys per client frame type; `approval_response` is a legacy alias.
@@ -97,6 +122,11 @@ const CLIENT_KEYS: &[(&str, &[&str])] = &[
         &["type", "id", "approval_id", "decision", "reason"],
     ),
     ("question_answer", &["type", "id", "answers", "dismissed"]),
+    (
+        "terminal_attach",
+        &["type", "terminal_id", "ticket", "offset"],
+    ),
+    ("terminal_detach", &["type", "terminal_id"]),
 ];
 
 /// Allowed keys per client frame type (pinned against the struct schemas).
@@ -278,6 +308,20 @@ pub fn parse_client_frame(frame: &Value) -> Result<ClientFrame, FrameError> {
                 session_id: unsub.session_id,
             })
         }
+        "terminal_attach" => {
+            let attach: TerminalAttachFrame = parse_typed(kind, frame, allowed)?;
+            Ok(ClientFrame::TerminalAttach {
+                terminal_id: attach.terminal_id,
+                ticket: attach.ticket,
+                offset: attach.offset.unwrap_or(0),
+            })
+        }
+        "terminal_detach" => {
+            let detach: TerminalDetachFrame = parse_typed(kind, frame, allowed)?;
+            Ok(ClientFrame::TerminalDetach {
+                terminal_id: detach.terminal_id,
+            })
+        }
         "approval_decision" | "approval_response" => {
             let decision: ApprovalDecisionFrame = parse_typed(kind, frame, allowed)?;
             Ok(ClientFrame::ApprovalDecision {
@@ -328,52 +372,4 @@ fn resolve_answer(frame: QuestionAnswerFrame) -> Result<(String, QuestionAnswer)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    /// Valid frames carry `type`, which the dispatcher consumes before the
-    /// typed parse; the payload structs still reject any other unknown key.
-    #[test]
-    fn typed_frames_parse_with_the_type_tag_and_reject_unknown_keys() {
-        assert_eq!(
-            parse_client_frame(&json!({ "type": "ping", "id": "ready" })).unwrap(),
-            ClientFrame::Ping {
-                id: Some(json!("ready"))
-            }
-        );
-        let subscribe = parse_client_frame(&json!({
-            "type": "subscribe",
-            "session_id": "s-1",
-            "after": 4,
-            "kinds": ["log_sync"],
-        }))
-        .unwrap();
-        assert_eq!(
-            subscribe,
-            ClientFrame::Subscribe {
-                session_id: "s-1".into(),
-                after: 4,
-                kinds: vec!["log_sync".into()],
-            }
-        );
-        let error =
-            parse_client_frame(&json!({ "type": "ping", "id": 1, "bogus": true })).unwrap_err();
-        assert_eq!(
-            (error.code, error.path.as_deref()),
-            ("invalid_request", Some("/bogus"))
-        );
-        // A missing payload field is named, and so is a mistyped one (from
-        // the property schema, since serde's type message names no field).
-        let error = parse_client_frame(&json!({ "type": "subscribe" })).unwrap_err();
-        assert_eq!(error.path.as_deref(), Some("/session_id"));
-        let error =
-            parse_client_frame(&json!({ "type": "subscribe", "session_id": 7 })).unwrap_err();
-        assert_eq!(error.path.as_deref(), Some("/session_id"));
-        let error = parse_client_frame(&json!(
-            { "type": "subscribe", "session_id": "s", "kinds": "log_sync" }
-        ))
-        .unwrap_err();
-        assert_eq!(error.path.as_deref(), Some("/kinds"));
-    }
-}
+mod tests;

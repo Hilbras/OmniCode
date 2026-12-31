@@ -10,7 +10,8 @@ use serde_json::{Map, Value, json};
 use crate::contract::{
     ApprovalDecisionFrame, ApprovalRequestFrame, ApprovalResolvedFrame, ErrorFrame, EventFrame,
     PingFrame, PongFrame, QuestionAnswerFrame, QuestionRequestFrame, QuestionResolvedFrame,
-    SubscribeFrame, SubscribedFrame, UnsubscribeFrame, UnsubscribedFrame,
+    SubscribeFrame, SubscribedFrame, TerminalAttachFrame, TerminalAttachedFrame,
+    TerminalDetachFrame, TerminalDetachedFrame, UnsubscribeFrame, UnsubscribedFrame,
 };
 
 /// Which side sends a frame type.
@@ -61,6 +62,16 @@ pub static FRAMES: &[FrameSpec] = &[
         "question_answer",
         Direction::ClientToServer,
     ),
+    frame::<TerminalAttachFrame>(
+        "TerminalAttachFrame",
+        "terminal_attach",
+        Direction::ClientToServer,
+    ),
+    frame::<TerminalDetachFrame>(
+        "TerminalDetachFrame",
+        "terminal_detach",
+        Direction::ClientToServer,
+    ),
     frame::<PongFrame>("PongFrame", "pong", Direction::ServerToClient),
     frame::<SubscribedFrame>("SubscribedFrame", "subscribed", Direction::ServerToClient),
     frame::<UnsubscribedFrame>(
@@ -88,6 +99,16 @@ pub static FRAMES: &[FrameSpec] = &[
     frame::<QuestionResolvedFrame>(
         "QuestionResolvedFrame",
         "question_resolved",
+        Direction::ServerToClient,
+    ),
+    frame::<TerminalAttachedFrame>(
+        "TerminalAttachedFrame",
+        "terminal_attached",
+        Direction::ServerToClient,
+    ),
+    frame::<TerminalDetachedFrame>(
+        "TerminalDetachedFrame",
+        "terminal_detached",
         Direction::ServerToClient,
     ),
 ];

@@ -91,6 +91,14 @@ impl TerminalService {
         self.pty.replay_from(id, offset).map_err(map_pty)
     }
 
+    /// Subscribe to the ordered PTY event stream of `id` (for WS forwarding).
+    pub fn subscribe(
+        &self,
+        id: &str,
+    ) -> Result<std::sync::mpsc::Receiver<omnicode_pty::PtyEvent>, ApiError> {
+        self.pty.subscribe(id).map_err(map_pty)
+    }
+
     /// Issue a single-use attach ticket (30 s) for `id` and `role`.
     pub fn issue_ticket(&self, id: &str, role: Role) -> Result<(String, u64), ApiError> {
         // The terminal must exist.

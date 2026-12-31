@@ -184,6 +184,8 @@ fn client_key_table_matches_frame_structs() {
             "unsubscribe" => properties::<UnsubscribeFrame>(),
             "approval_decision" | "approval_response" => properties::<ApprovalDecisionFrame>(),
             "question_answer" => properties::<QuestionAnswerFrame>(),
+            "terminal_attach" => properties::<TerminalAttachFrame>(),
+            "terminal_detach" => properties::<TerminalDetachFrame>(),
             other => panic!("table names unknown frame type {other}"),
         };
         assert_eq!(sorted(keys), sorted(expected), "{wire}");

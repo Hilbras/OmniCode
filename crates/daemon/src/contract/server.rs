@@ -114,6 +114,23 @@ pub(crate) fn encode_or_fallback<T: Serialize>(value: &T) -> String {
 }
 
 /// Every server → client frame.
+/// `{"type":"terminal_attached","terminal_id","role","snapshot"}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalAttachedFrame {
+    pub terminal_id: String,
+    /// `controller` or `observer`.
+    pub role: String,
+    pub snapshot: Value,
+}
+
+/// `{"type":"terminal_detached","terminal_id"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerminalDetachedFrame {
+    pub terminal_id: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerFrame {
@@ -126,6 +143,8 @@ pub enum ServerFrame {
     ApprovalResolved(ApprovalResolvedFrame),
     QuestionRequest(QuestionRequestFrame),
     QuestionResolved(QuestionResolvedFrame),
+    TerminalAttached(TerminalAttachedFrame),
+    TerminalDetached(TerminalDetachedFrame),
 }
 
 impl ServerFrame {

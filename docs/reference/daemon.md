@@ -212,6 +212,16 @@ directly). Client and server frames are JSON text frames:
 | client → server | `{"type":"unsubscribe","session_id"}` | Stop live delivery for that session |
 | client → server | `{"type":"approval_decision","id","decision","reason"?}` | Resolve a pending approval (interactive grant) |
 | client → server | `{"type":"question_answer","id","answers"?:{…},"dismissed"?:true}` | Resolve a pending question (interactive grant) |
+| client → server | `{"type":"terminal_attach","terminal_id","ticket","offset"?}` | Attach to a terminal (single-use ticket); reply `terminal_attached {terminal_id, role, snapshot}` then binary frames |
+| client → server | `{"type":"terminal_detach","terminal_id"}` | Detach; reply `terminal_detached {terminal_id}` |
+| server → client | `{"type":"terminal_attached","terminal_id","role","snapshot"}` | Attach reply (`controller` or `observer`) |
+| server → client | `{"type":"terminal_detached","terminal_id"}` | Detach reply |
+
+Terminal data uses **binary** frames: `[kind: u8][id_len: u8][terminal id][payload]`.
+Server → client: `0x01` output (`seq: u64 BE`, bytes; replayed bytes use `seq 0`), `0x02` EOF,
+`0x03` exit (`code: i32 BE`, `i32::MIN` = none), `0x04` resized (`rows: u16 BE`, `cols: u16 BE`).
+Client → server: `0x10` input (bytes), `0x11` resize (`rows`, `cols`). Input and resize are
+controller-only (`forbidden_grant` otherwise).
 | server → client | `{"type":"subscribed","session_id","after","watermark","replay_count","following"}` | Subscription accepted |
 | server → client | `{"type":"event","session_id","event":SdkEvent}` | Replayed or live event (`seq` cursor; ephemeral events have `seq: 0`) |
 | server → client | `{"type":"approval_request","request":{id,session_id,tool_call_id,tool_name,action,args,requested_at_ms,expires_at_ms}}` | Approval requested by a tool |

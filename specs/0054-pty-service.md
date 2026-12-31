@@ -1,8 +1,8 @@
 # 0054 — Persistent PTY service (0054a: service core)
 
-Status: **0054a implemented 2027-01-01** (`crates/pty`); **0054b part 1 implemented 2027-01-01**
-(controller/observer roles, attach tickets, daemon terminal routes). 0054b part 2 (WS binary
-frames for terminals, TUI attach) remains TODO.
+Status: **0054a implemented 2027-01-01** (`crates/pty`); **0054b implemented 2027-01-01**
+(controller/observer roles, attach tickets, daemon terminal routes, WS binary terminal frames).
+TUI attach is not built (there is no terminal pane in the TUI yet).
 
 Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritten not ported.
 
@@ -86,6 +86,23 @@ Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritt
   (`terminal_routes_echo_resize_rows_replay_and_close`,
   `tickets_are_single_use_and_promotion_demotes_the_controller`,
   `terminal_input_validation_and_unknown_ids`).
+- R13. WS terminal frames (`crates/daemon/src/routes/ws_terminal.rs`, `ws.rs`, contract
+  `terminal_attach`/`terminal_detach` client frames and `terminal_attached`/`terminal_detached`
+  server frames, AsyncAPI entries): a client sends `{"type":"terminal_attach","terminal_id",
+  "ticket","offset"?}`; the ticket is consumed (reuse or a ticket for another terminal is an
+  `error` frame), the client is attached with the granted role, `terminal_attached` carries
+  `{terminal_id, role, snapshot}`, the raw replay tail from `offset` follows as one binary
+  output frame with `seq 0`, and live PTY events are forwarded as binary frames. Binary layout
+  `[kind: u8][id_len: u8][id][payload]`: server → client `0x01` output (`seq u64 BE`, bytes),
+  `0x02` EOF, `0x03` exit (`code i32 BE`, `i32::MIN` = none), `0x04` resized (`rows u16 BE`,
+  `cols u16 BE`); client → server `0x10` input (bytes), `0x11` resize (`rows`, `cols`).
+  Input and resize are controller-only (`error` frame `forbidden_grant` otherwise); malformed
+  binary frames answer `invalid_request` and keep the connection open; `terminal_detach`
+  removes the role and replies `terminal_detached`; a dropped connection detaches every
+  attached terminal (`binary_frames_round_trip_and_reject_garbage`,
+  `ws_attach_echoes_binary_output_and_replays_from_offset`,
+  `ws_ticket_reuse_and_unknown_terminals_are_rejected`). TUI attach is out of scope until the
+  TUI has a terminal pane.
 
 ## Tests
 
@@ -101,3 +118,7 @@ Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritt
 - `crates/daemon/tests/terminals.rs` (3): create/echo/rows/resize/replay/close with grants,
   ticket single-use + promotion demoting the previous controller, input validation and unknown
   terminal ids.
+- `crates/daemon/src/routes/ws_terminal.rs` unit test (1): binary frame round trip and
+  malformed frames.
+- `crates/daemon/tests/terminals_ws.rs` (2): attach + binary echo + observer replay + detach;
+  ticket reuse, terminal mismatch, controller-only input, malformed frames and unknown keys.

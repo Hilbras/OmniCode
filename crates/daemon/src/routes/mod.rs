@@ -42,6 +42,7 @@ pub mod uploads;
 pub mod workspaces;
 pub mod ws;
 mod ws_actions;
+mod ws_terminal;
 
 /// Require a grant or render the `403 forbidden_grant` envelope.
 pub(crate) fn require(

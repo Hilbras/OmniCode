@@ -72,8 +72,13 @@ fn spawn_write_resize_snapshot_and_close_round_trip() {
 #[test]
 fn child_exit_and_pty_eof_are_distinct_events() {
     let service = PtyService::new();
-    let id = service.spawn(shell("printf done; exit 3")).expect("spawn");
+    // The child waits for input so EOF/exit are emitted after the
+    // subscription is in place (events are not replayed).
+    let id = service
+        .spawn(shell("read line; printf done; exit 3"))
+        .expect("spawn");
     let events = service.subscribe(&id).expect("subscribe");
+    service.write(&id, b"go\n").expect("write");
 
     let mut eof = false;
     let mut exit_code = None;
