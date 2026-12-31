@@ -18,6 +18,7 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 | `crates/tasks` | Background task records/store, process supervision, task registry and events |
 | `crates/cron` | Cron schedules/jitter/coalescing, durable jobs + executions ledger, automation entities/actions/leader lease |
 | `crates/memory` | Memory model/scope isolation/trust algebra/durable store, lexical retrieval, capture/consolidation/continuity, prompt injection + curated frozen snapshot; tools/config `[memory]`/`/memory` in consumers |
+| `crates/pty` | Persistent PTY service core: per-terminal actor/reader/writer/waiter threads, byte-bounded queues, VT state, replay tail, owned snapshots |
 | `crates/hooks` | External hook rules (`[[hooks]]`), matcher/dedupe, process runner (stdin JSON, process group, timeout, fail-open), decisions and `hook_decision` events |
 | `crates/plugins` | Declarative plugin manifests (validation, permissions, semver engines), install sources, contributions (skills/agents/MCP/hooks/commands/instructions) |
 | `crates/sdk` | Harness/Session facade, event cursor, approvals, channels, compaction, auxiliary model routes/observer hooks, schema generation |

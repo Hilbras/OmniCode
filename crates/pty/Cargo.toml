@@ -1,0 +1,15 @@
+[package]
+name = "omnicode-pty"
+version.workspace = true
+edition.workspace = true
+description = "Persistent PTY service core: PTY actors, bounded queues, VT state, replay, snapshots (spec 0054a)"
+
+[dependencies]
+portable-pty.workspace = true
+vt100.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+libc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

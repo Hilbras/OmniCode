@@ -76,7 +76,9 @@ Current test suite: **1341 tests** across the workspace.
   session, plugins install/enable/remove, GUI client-state store, connections view and gated
   debug routes; `omnicode web` / hidden `omnicode daemon`).
   Planned: terminal routes via the PTY service (0054a–b).
-- Persistent PTY service and terminal attach.
+- Persistent PTY service: 0054a core done (`crates/pty`: `PtyService`, per-terminal actor/reader/
+  writer/waiter threads, byte-bounded queues, VT state, replay tail, snapshots); 0054b controllers/
+  observers/tickets/daemon routes/TUI attach planned.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.
 

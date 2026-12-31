@@ -5,6 +5,20 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — persistent PTY service core (W3-06 / 0054a)
+
+- New leaf crate `crates/pty` (`omnicode-pty`): one `PtyService` owning multiple terminals
+  (`portable-pty` + `vt100`), each with an actor, reader, writer and waiter thread; the VT
+  state lives on the actor thread only.
+- Byte-bounded queues (`writer` 64 KiB with explicit `Backpressure`), output coalescing
+  (8 KiB / 1 ms / before the next non-output command) with contiguous `seq`, raw replay tail
+  (256 KiB, absolute byte offsets, explicit truncation), OSC 0/2 titles with user-rename
+  precedence, ordered resize returning the post-resize VT checkpoint, distinct child-exit and
+  PTY-EOF events, owned snapshots and bounded row reads, idempotent `close`/`shutdown`.
+- Spec `specs/0054-pty-service.md` (0054a); 11 tests (4 unit in `queue`/`replay`/`vt` + 7
+  real-PTY integration in `tests/service.rs`). 0054b (controllers, observers, tickets, daemon
+  routes, TUI attach) remains TODO.
+
 ## Unreleased — daemon plugins, GUI state, connections, gated debug (W3-05 part 3)
 
 - Plugins: `GET/POST /api/v1/plugins`, `PATCH|DELETE /api/v1/plugins/{id}` over
