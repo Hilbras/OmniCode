@@ -17,6 +17,7 @@ thiserror.workspace = true
 getrandom.workspace = true
 libc.workspace = true
 blake3.workspace = true
+omnicode-auth.workspace = true
 omnicode-config.workspace = true
 omnicode-egress.workspace = true
 omnicode-protocol.workspace = true

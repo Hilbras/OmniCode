@@ -78,6 +78,44 @@ with them.
   uses). `GET /api/v1/sessions/{id}/runtime` reports `{session_id, prompt_running,
   permission_mode, plan_mode, last_seq}` for a client that only needs the live flags.
 
+### 0025e-3 — Plugins, GUI state, connections, debug
+
+- R50. Plugins (`routes/plugins.rs`, `service/plugins.rs`): `GET /api/v1/plugins` (read)
+  returns `{plugins, diagnostics, engine_host_version}` from `sdk::plugins_runtime` (installed
+  list from `<home>/plugins/installed.json`, diagnostics from the contribution loader);
+  `POST /api/v1/plugins` (admin) `{source_dir}` installs a local plugin directory through
+  `plugins::sources::install_local` (validated manifest required, `400` otherwise);
+  `PATCH /api/v1/plugins/{id}` (admin) `{enabled}` toggles; `DELETE /api/v1/plugins/{id}`
+  (admin) uninstalls (`404` for unknown ids). Every mutation answers the refreshed list
+  (`plugins_list_install_enable_disable_and_remove`).
+- R51. GUI client state (`routes/gui.rs`, `service/gui_store.rs`): a small JSON object per
+  home at `<home>/gui/state.json` (atomic 0600, at most 128 keys and 256 KiB). `GET
+  /api/v1/gui/state` (read) returns `{values}`; `PUT` (interactive) replaces it; `GET|PUT|DELETE
+  /api/v1/gui/state/{key}` reads, sets (a JSON `null` clears) and removes one key. Keys are
+  `[A-Za-z0-9._:-]{1,64}`; a missing key is `404` (`keys_round_trip_are_bounded_and_null_removes`,
+  `gui_state_round_trips_per_key_and_whole_object`).
+- R52. Connections (`routes/connections.rs`, `service/connections.rs`): `GET
+  /api/v1/connections` (read) composes the providers that are configured or hold a credential
+  (`id`, `label`, `configured`, `has_key`, `denied`, `base_url`), the MCP servers (`name`,
+  `transport`, `enabled`, `auth`, `oauth`, `pending`) and the managed account status
+  (`region`, `base_url`, `has_token`, `has_api_key`) from the existing readers, so it cannot
+  disagree with `/providers`, `/api/v2/mcp` or `/auth/session`
+  (`connections_report_providers_mcp_and_account`).
+- R53. Debug (`routes/debug.rs`, `service/debug.rs`): `/api/v1/debug/*` is admin-only and off
+  by default; every handler answers `403 debug_disabled` unless `[daemon].debug = true` (read
+  from the layered config per request, so `PUT /api/v1/config` enables it live) or
+  `OMNICODE_DAEMON_DEBUG=1`. Endpoints: `GET /debug/subsystems` (home, addresses, feed
+  `encoded` count, session counts, limits), `GET /debug/paths` (the files the daemon writes),
+  `GET /debug/interactions` (pending approvals/questions, live connection count),
+  `GET /debug/models?provider=&model=` (resolved model metadata),
+  `GET /debug/sessions/{id}/events?limit=` (recent raw events + watermark) and
+  `GET /debug/sessions/{id}/transcript?limit=`
+  (`debug_routes_are_gated_off_by_default_and_admin_only_when_enabled`,
+  `debug_routes_follow_the_environment_flag`).
+- Config fix found by the tests: `known_sections()` now derives from the `Config` JSON schema
+  rather than serialized defaults, so sections skipped when default (`daemon`, `models`,
+  `enabled_providers`, …) accept a patch.
+
 ## Tests
 
 - `crates/daemon/src/service/{fs,uploads}.rs` unit tests (5): policy verdicts and display paths,
@@ -90,3 +128,8 @@ with them.
   the disable-then-enable path and the read grant; tasks list/stop, cron list/create/reject/
   delete and the runtime flags with `404`s for unknown sessions; history turns/diff and the
   file-restore gate.
+- `crates/daemon/src/service/gui_store.rs` unit test (1): key round trip, bounds, null removal,
+  atomic 0600 writes.
+- `crates/daemon/tests/plugins_gui_debug_routes.rs` (5): plugin list/install/enable/disable/
+  remove with grants, GUI state per key and whole object with 0600 file, connections view,
+  the debug gate (off by default, live enable via config, admin only) and the environment flag.

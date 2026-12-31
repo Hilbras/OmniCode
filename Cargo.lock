@@ -1872,6 +1872,7 @@ dependencies = [
  "blake3",
  "getrandom 0.2.17",
  "libc",
+ "omnicode-auth",
  "omnicode-config",
  "omnicode-egress",
  "omnicode-protocol",

@@ -76,6 +76,7 @@ Success is `{ok: true, data, request_id}`; errors are
 | `session_busy` | 409 | Writer lease or active prompt belongs to another writer |
 | `managed_policy` | 403 | The config section is locked by the managed document |
 | `forbidden_path` | 403 | Path outside the workspace, hard-denied or sensitive (`details.verdict`) |
+| `debug_disabled` | 403 | `/api/v1/debug/*` called without `[daemon].debug` or `OMNICODE_DAEMON_DEBUG=1` |
 | `internal` | 500 | Internal failure |
 
 **Filesystem policy.** The FS routes resolve every path through the same `PathPolicy` the agent's
@@ -159,6 +160,22 @@ id, so re-sending identical bytes is idempotent.
 | `GET /api/v1/sessions/{id}/history/{turn}` | read | The turn's diff |
 | `POST /api/v1/sessions/{id}/history/{turn}/restore` | interactive | Restore the turn's files; `400` unless the experimental file-restore flag is on |
 | `GET /api/v1/sessions/{id}/runtime` | read | `{session_id, prompt_running, permission_mode, plan_mode, last_seq}` |
+| `GET /api/v1/plugins` | read | `{plugins, diagnostics, engine_host_version}` |
+| `POST /api/v1/plugins` | admin | `{source_dir}` installs a local plugin (validated manifest) |
+| `PATCH /api/v1/plugins/{id}` | admin | `{enabled}` toggles an installed plugin |
+| `DELETE /api/v1/plugins/{id}` | admin | Uninstall a plugin |
+| `GET /api/v1/gui/state` | read | Persisted client UI state `{values}` |
+| `PUT /api/v1/gui/state` | interactive | Replace the whole object (≤ 128 keys, 256 KiB) |
+| `GET /api/v1/gui/state/{key}` | read | One key (`404` when unset) |
+| `PUT /api/v1/gui/state/{key}` | interactive | `{value}`; `null` clears the key |
+| `DELETE /api/v1/gui/state/{key}` | interactive | Remove one key |
+| `GET /api/v1/connections` | read | `{providers, mcp, account}` status composed from the existing readers |
+| `GET /api/v1/debug/subsystems` | admin + debug | Paths, counts, feed `encoded`, limits (`403 debug_disabled` unless enabled) |
+| `GET /api/v1/debug/paths` | admin + debug | Files the daemon writes |
+| `GET /api/v1/debug/interactions` | admin + debug | Pending approvals/questions and connection count |
+| `GET /api/v1/debug/models?provider=&model=` | admin + debug | Resolved model metadata |
+| `GET /api/v1/debug/sessions/{id}/events?limit=` | admin + debug | Recent raw events + watermark |
+| `GET /api/v1/debug/sessions/{id}/transcript?limit=` | admin + debug | Transcript rows |
 | `GET /api/v2/mcp` | read | Configured MCP servers with transport, enabled, target, auth, OAuth status, `pending` |
 | `POST /api/v2/mcp` | admin | `{name, config}` in the `mcpServers` shape; `409 conflict` |
 | `PATCH /api/v2/mcp/{name}` | admin | `{enabled?, config?}` |
@@ -232,4 +249,6 @@ document cannot drift from the daemon.
 
 Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c,
 settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS, workspaces,
-uploads, search and the remaining surfaces are 0025e (`specs/0025e-surfaces.md`).
+uploads, search, memory, tasks, cron, history, plugins, GUI state, connections and the gated
+debug routes are 0025e (`specs/0025e-surfaces.md`). Terminal routes wait for the PTY service
+(0054).

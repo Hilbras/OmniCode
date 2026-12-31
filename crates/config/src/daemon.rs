@@ -33,6 +33,11 @@ pub struct DaemonSection {
     pub rate_limit_per_second: u32,
     /// Token-bucket burst size (0 = disabled).
     pub rate_limit_burst: u32,
+    /// Enable the `/api/v1/debug/*` routes (off by default; also
+    /// `OMNICODE_DAEMON_DEBUG=1`). They expose raw store state, so they are
+    /// admin-only even when enabled.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub debug: bool,
 }
 
 impl Default for DaemonSection {
@@ -46,6 +51,7 @@ impl Default for DaemonSection {
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             rate_limit_per_second: DEFAULT_RATE_LIMIT_PER_SECOND,
             rate_limit_burst: DEFAULT_RATE_LIMIT_BURST,
+            debug: false,
         }
     }
 }
@@ -80,6 +86,9 @@ impl DaemonSection {
         }
         if other.rate_limit_burst != DEFAULT_RATE_LIMIT_BURST {
             self.rate_limit_burst = other.rate_limit_burst;
+        }
+        if other.debug {
+            self.debug = true;
         }
     }
 }

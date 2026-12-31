@@ -3,9 +3,13 @@
 pub mod broker;
 mod broker_respond;
 mod broker_wait;
+pub mod connections;
+pub mod debug;
 pub mod fs;
+pub mod gui_store;
 pub mod mcp;
 pub mod mcp_auth;
+pub mod plugins;
 pub mod providers;
 pub mod providers_edit;
 pub mod providers_view;

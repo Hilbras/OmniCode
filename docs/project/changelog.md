@@ -5,6 +5,23 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon plugins, GUI state, connections, gated debug (W3-05 part 3)
+
+- Plugins: `GET/POST /api/v1/plugins`, `PATCH|DELETE /api/v1/plugins/{id}` over
+  `sdk::plugins::sources` (install from a local directory, enable/disable, uninstall) with
+  diagnostics and the engine host version.
+- GUI client state: `<home>/gui/state.json` (atomic 0600, ≤128 keys / 256 KiB) with whole-object
+  and per-key `GET|PUT|DELETE /api/v1/gui/state`.
+- Connections: `GET /api/v1/connections` composes providers (configured/has_key/denied), MCP
+  servers and the managed account from the existing readers.
+- Debug: `/api/v1/debug/{subsystems,paths,interactions,models,sessions/{id}/events,sessions/{id}/transcript}`
+  are admin-only and answer the new `403 debug_disabled` unless `[daemon].debug = true` (live
+  through `PUT /config`) or `OMNICODE_DAEMON_DEBUG=1`.
+- Fixed `known_sections()` (config patch validation) to read the `Config` JSON schema so
+  sections skipped when default (`daemon`, `models`, …) accept a patch.
+- Tests: daemon +6 (`gui_store` unit, `tests/plugins_gui_debug_routes.rs` 5); contracts
+  regenerated.
+
 ## Unreleased — daemon memory, tasks, cron, history (W3-05 part 2)
 
 - Memory routes per session (`GET /memory`, `GET /memory/{id}`, `POST …/confirm`,

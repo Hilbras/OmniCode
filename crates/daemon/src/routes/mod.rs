@@ -20,11 +20,15 @@ pub mod approvals;
 pub mod auth;
 pub mod bootstrap;
 pub mod config;
+pub mod connections;
+pub mod debug;
 pub mod events;
 pub mod fs;
+pub mod gui;
 pub mod mcp;
 pub mod messages;
 pub mod meta;
+pub mod plugins;
 pub mod prompts;
 pub mod providers;
 pub mod questions;
@@ -119,6 +123,23 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/skills/{name}/activate", post(skills::activate))
         .route("/tools", get(tools::list))
         .route("/search", get(search::search))
+        .route("/connections", get(connections::status))
+        .route("/plugins", get(plugins::list).post(plugins::install))
+        .route(
+            "/plugins/{id}",
+            patch(plugins::enable).delete(plugins::remove),
+        )
+        .route("/gui/state", get(gui::get_state).put(gui::put_state))
+        .route(
+            "/gui/state/{key}",
+            get(gui::get_key).put(gui::put_key).delete(gui::delete_key),
+        )
+        .route("/debug/subsystems", get(debug::subsystems))
+        .route("/debug/paths", get(debug::paths))
+        .route("/debug/interactions", get(debug::interactions))
+        .route("/debug/models", get(debug::model))
+        .route("/debug/sessions/{id}/events", get(debug::events))
+        .route("/debug/sessions/{id}/transcript", get(debug::transcript))
         .route("/sessions/{id}/memory", get(surfaces::memory_list))
         .route("/sessions/{id}/memory/{memory}", get(surfaces::memory_get))
         .route(

@@ -6,7 +6,7 @@ Status: **0025a–0025d implemented 2026-12-31** (`crates/daemon`, `crates/confi
 skeleton, auth, admission, envelope, shutdown, sessions/messages/prompts, WS event stream,
 multi-client writer lease, approvals/questions, encode-once event feed, generated contracts,
 cassette harness, layered config, providers/models, skills, tools and MCP routes are complete.
-0025e (FS/terminals) remains TODO.
+0025e surfaces (FS, workspaces, uploads, search, memory, tasks, cron, history, plugins, GUI state, connections, gated debug) are done in `specs/0025e-surfaces.md`; terminal routes wait for the PTY service (0054).
 
 Behavior reference: `.tmp/plan/archive/14-daemon.md`, opencode server semantics (rewritten, not ported).
 
@@ -343,8 +343,8 @@ Part 0025d (layered config, models, providers, skills, tools, MCP routes) requir
 
 ## Out of scope
 
-- 0025e: FS/terminals/uploads/debug routes, terminal binary WS frames. SSE transport for the
-  feed (WebSocket only for now).
+- Terminal routes over the PTY service (0054a–b) and terminal binary WS frames. SSE
+  transport for the feed (WebSocket only for now).
 - TLS termination, remote (non-loopback) exposure policy and mDNS discovery; the server speaks
   plaintext HTTP and is loopback-only by default.
 - Durable session storage for browser sessions (sessions are per-daemon in memory); explicit

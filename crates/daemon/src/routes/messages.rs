@@ -32,7 +32,7 @@ pub struct MessagesQuery {
     pub limit: Option<usize>,
 }
 
-fn transcript_entry(event: &SdkEvent) -> Option<Value> {
+pub(crate) fn transcript_entry(event: &SdkEvent) -> Option<Value> {
     let payload = &event.payload;
     let text = |key: &str| {
         payload

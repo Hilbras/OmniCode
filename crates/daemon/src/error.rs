@@ -21,6 +21,7 @@ pub enum ApiErrorCode {
     SessionBusy,
     ManagedPolicy,
     ForbiddenPath,
+    DebugDisabled,
     Internal,
 }
 
@@ -41,6 +42,7 @@ impl ApiErrorCode {
         ApiErrorCode::SessionBusy,
         ApiErrorCode::ManagedPolicy,
         ApiErrorCode::ForbiddenPath,
+        ApiErrorCode::DebugDisabled,
         ApiErrorCode::Internal,
     ];
 
@@ -60,6 +62,7 @@ impl ApiErrorCode {
             ApiErrorCode::SessionBusy => "session_busy",
             ApiErrorCode::ManagedPolicy => "managed_policy",
             ApiErrorCode::ForbiddenPath => "forbidden_path",
+            ApiErrorCode::DebugDisabled => "debug_disabled",
             ApiErrorCode::Internal => "internal",
         }
     }
@@ -76,7 +79,9 @@ impl ApiErrorCode {
             ApiErrorCode::NotFound => StatusCode::NOT_FOUND,
             ApiErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ApiErrorCode::Conflict | ApiErrorCode::SessionBusy => StatusCode::CONFLICT,
-            ApiErrorCode::ManagedPolicy | ApiErrorCode::ForbiddenPath => StatusCode::FORBIDDEN,
+            ApiErrorCode::ManagedPolicy
+            | ApiErrorCode::ForbiddenPath
+            | ApiErrorCode::DebugDisabled => StatusCode::FORBIDDEN,
             ApiErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -171,6 +176,7 @@ mod tests {
             (ApiErrorCode::SessionBusy, "session_busy", 409),
             (ApiErrorCode::ManagedPolicy, "managed_policy", 403),
             (ApiErrorCode::ForbiddenPath, "forbidden_path", 403),
+            (ApiErrorCode::DebugDisabled, "debug_disabled", 403),
             (ApiErrorCode::Internal, "internal", 500),
         ];
         assert_eq!(ApiErrorCode::ALL.len(), expected.len());

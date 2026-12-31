@@ -174,11 +174,18 @@ pub(crate) fn edit_user_config(
     parse_toml(&text).map_err(|error| ApiError::new(ApiErrorCode::Internal, error.to_string()))
 }
 
-/// Every top-level section name of `Config`.
+/// Every top-level section name of `Config`. Taken from the derived JSON
+/// schema, not from serialized defaults: sections that are skipped when
+/// default (`daemon`, `models`, …) still accept a patch.
 pub(crate) fn known_sections() -> Vec<String> {
-    serde_json::to_value(Config::default())
+    serde_json::to_value(schemars::schema_for!(Config))
         .ok()
-        .and_then(|value| value.as_object().map(|map| map.keys().cloned().collect()))
+        .and_then(|schema| {
+            schema
+                .get("properties")
+                .and_then(|properties| properties.as_object())
+                .map(|map| map.keys().cloned().collect())
+        })
         .unwrap_or_default()
 }
 

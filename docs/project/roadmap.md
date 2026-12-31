@@ -71,8 +71,11 @@ Current test suite: **1341 tests** across the workspace.
   recorded HTTP/WS cassette replay harness; layered config with a managed tier
   (`OMNICODE_MANAGED_CONFIG`) enforced by the SDK runtime, redacted `GET/PUT /config`, provider
   CRUD + offline catalog + live discovery + runtime check, skills catalog/detail/activation,
-  tools catalog, `/api/v2/mcp` CRUD/test/OAuth; `omnicode web` / hidden `omnicode daemon`).
-  Planned (0025e): FS/terminal routes.
+  tools catalog, `/api/v2/mcp` CRUD/test/OAuth; FS list/read/write under the agent `PathPolicy`,
+  workspace `/add-dir`, bounded uploads, search with live tail, memory/tasks/cron/history per
+  session, plugins install/enable/remove, GUI client-state store, connections view and gated
+  debug routes; `omnicode web` / hidden `omnicode daemon`).
+  Planned: terminal routes via the PTY service (0054a–b).
 - Persistent PTY service and terminal attach.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.

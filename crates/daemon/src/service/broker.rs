@@ -214,6 +214,15 @@ impl Broker {
             .any(|existing| existing == id)
     }
 
+    /// Live interactive WebSocket connections (registered, not yet dropped).
+    pub fn connection_count(&self) -> usize {
+        self.inner
+            .connections
+            .lock()
+            .map(|connections| connections.len())
+            .unwrap_or(0)
+    }
+
     pub fn pending_approvals(&self) -> Vec<ApprovalView> {
         let mut views: Vec<ApprovalView> = self
             .inner

@@ -196,3 +196,59 @@ pub struct CronAddBody {
 pub struct HistoryQuery {
     pub limit: Option<usize>,
 }
+
+/// `POST /api/v1/plugins` (install from a local directory).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PluginInstallBody {
+    pub source_dir: String,
+}
+
+/// `PATCH /api/v1/plugins/{id}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PluginEnableBody {
+    pub enabled: bool,
+}
+
+/// `GET|PUT /api/v1/gui/state`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiStateResponse {
+    pub values: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiStateBody {
+    pub values: Value,
+}
+
+/// `GET|PUT /api/v1/gui/state/{key}`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiValueResponse {
+    pub key: String,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GuiValueBody {
+    pub value: Value,
+}
+
+/// `GET /api/v1/debug/sessions/{id}/events|transcript`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DebugEventsQuery {
+    pub limit: Option<usize>,
+}
+
+/// `GET /api/v1/debug/models`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DebugModelQuery {
+    pub provider: String,
+    pub model: String,
+}

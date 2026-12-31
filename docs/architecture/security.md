@@ -157,7 +157,13 @@ provider edits are admin-only; the MCP document (`mcp.json`) is written atomical
 managed config document (`OMNICODE_MANAGED_CONFIG`, default `/etc/omnicode/config.toml`) locks
 the sections it sets (`403 managed_policy`) and is enforced by the SDK runtime config, not only
 displayed by the API. MCP stdio commands pass the workspace command policy, and OAuth tokens
-live in `<home>/oauth/mcp.json` (0600).
+live in `<home>/oauth/mcp.json` (0600). FS routes resolve every path through the agent's
+`PathPolicy` (workspace + extra roots + `[permissions].hard_deny` + sensitive patterns) and
+answer `403 forbidden_path` otherwise; uploads are basename-only, content-addressed and 0600
+under `<home>/uploads/<session>/`, bounded by the request body limit; GUI client state lives in
+`<home>/gui/state.json` (0600, bounded); `/api/v1/debug/*` exposes raw store state and is
+admin-only and off by default (`[daemon].debug = true` or `OMNICODE_DAEMON_DEBUG=1`, otherwise
+`403 debug_disabled`).
 
 ## Durable integrity
 
