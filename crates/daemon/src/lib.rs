@@ -9,6 +9,7 @@ pub mod contract;
 pub mod envelope;
 pub mod error;
 pub mod feed;
+pub mod fs_models;
 pub mod identity;
 pub mod instance;
 pub mod mcp_models;

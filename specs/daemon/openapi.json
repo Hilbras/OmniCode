@@ -29,7 +29,7 @@
             }
           }
         },
-        "description": "Error envelope: forbidden_grant, host_not_allowed, origin_not_allowed, managed_policy"
+        "description": "Error envelope: forbidden_grant, host_not_allowed, origin_not_allowed, managed_policy, forbidden_path"
       },
       "Internal": {
         "content": {
@@ -618,6 +618,153 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "FsEntry": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/sessions/{id}/fs?path=`.",
+        "properties": {
+          "kind": {
+            "description": "`dir` | `file` | `symlink` | `other`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Workspace-relative, slash-separated.",
+            "type": "string"
+          },
+          "sensitive": {
+            "description": "Matches the sensitive-file patterns (`.env`, keys, credentials).",
+            "type": "boolean"
+          },
+          "size": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "kind",
+          "size",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "FsListQuery": {
+        "additionalProperties": false,
+        "description": "`?path=` of the FS list route (`None` = workspace root).",
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "FsListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FsEntry"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "More than 2000 entries: the listing stopped.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "entries",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "FsReadQuery": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/sessions/{id}/fs/file?path=`.",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "FsReadResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "content": {
+            "description": "UTF-8 text (binary files are refused).",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "content"
+        ],
+        "type": "object"
+      },
+      "FsWriteBody": {
+        "additionalProperties": false,
+        "description": "`PUT /api/v1/sessions/{id}/fs/file`.",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "Required to replace an existing file.",
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object"
+      },
+      "FsWriteResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes"
+        ],
         "type": "object"
       },
       "Health": {
@@ -1655,6 +1802,136 @@
         ],
         "type": "object"
       },
+      "SearchParams": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/search` query.",
+        "properties": {
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`user` | `assistant` | `tool`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Matches the session `work_dir`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since_ms": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Text query (required).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until_ms": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SearchResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/search`.",
+        "properties": {
+          "complete": {
+            "description": "False when a scan budget clipped the result set (`reason` says why).",
+            "type": "boolean"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "hits": {
+            "items": true,
+            "type": "array"
+          },
+          "limit": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "live_tail": {
+            "description": "Unindexed live-tail hits merged from open sessions.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "query",
+          "hits",
+          "has_more",
+          "complete",
+          "offset",
+          "limit",
+          "live_tail"
+        ],
+        "type": "object"
+      },
       "SessionAuth": {
         "additionalProperties": false,
         "description": "`GET /api/v1/auth/session`.",
@@ -2117,6 +2394,66 @@
         ],
         "type": "object"
       },
+      "UploadBody": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/sessions/{id}/uploads` (base64 file body).",
+        "properties": {
+          "data_base64": {
+            "description": "Standard base64 of the file bytes (decoded size capped at 8 MiB).",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "data_base64"
+        ],
+        "type": "object"
+      },
+      "UploadView": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Download path (`/api/v1/sessions/{id}/uploads/{id}`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "bytes",
+          "path"
+        ],
+        "type": "object"
+      },
+      "UploadsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "uploads": {
+            "items": {
+              "$ref": "#/components/schemas/UploadView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "uploads"
+        ],
+        "type": "object"
+      },
       "Version": {
         "additionalProperties": false,
         "description": "Package/protocol/wire versions.",
@@ -2138,6 +2475,60 @@
           "package",
           "protocol",
           "wire"
+        ],
+        "type": "object"
+      },
+      "WorkspaceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "WorkspaceQuery": {
+        "additionalProperties": false,
+        "description": "`DELETE /api/v1/sessions/{id}/workspaces?path=`.",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "WorkspaceResponse": {
+        "additionalProperties": false,
+        "description": "`GET|POST /api/v1/sessions/{id}/workspaces`.",
+        "properties": {
+          "additional_dirs": {
+            "description": "Effective roots: config `[workspace] additional_dirs` + project-local.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "local_dirs": {
+            "description": "Raw `.omnicode/local.toml` entries (`/add-dir` writes here).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work_dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_dir",
+          "additional_dirs",
+          "local_dirs"
         ],
         "type": "object"
       },
@@ -3430,6 +3821,113 @@
         "x-required-grant": "interactive"
       }
     },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "GET_api_v1_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent_id",
+            "required": false,
+            "schema": "string"
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": "string"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": "integer"
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": "integer"
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": "string"
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": "string"
+          },
+          {
+            "in": "query",
+            "name": "since_ms",
+            "required": false,
+            "schema": "integer"
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": "string"
+          },
+          {
+            "in": "query",
+            "name": "until_ms",
+            "required": false,
+            "schema": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SearchResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Search sessions and the live tail (kernel index)",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
     "/api/v1/sessions": {
       "get": {
         "operationId": "GET_api_v1_sessions",
@@ -4200,6 +4698,229 @@
         "x-required-grant": "interactive"
       }
     },
+    "/api/v1/sessions/{id}/fs": {
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__fs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FsListResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "List one workspace directory (path policy enforced)",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/sessions/{id}/fs/file": {
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__fs_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FsReadResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Read one UTF-8 workspace file",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      },
+      "put": {
+        "operationId": "PUT_api_v1_sessions__id__fs_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FsWriteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FsWriteResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Write one UTF-8 workspace file atomically",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
     "/api/v1/sessions/{id}/lease": {
       "delete": {
         "operationId": "DELETE_api_v1_sessions__id__lease",
@@ -4879,6 +5600,363 @@
           }
         },
         "summary": "Undo the last turn",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/sessions/{id}/uploads": {
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__uploads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UploadsResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "List a session's uploads",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v1_sessions__id__uploads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UploadView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Store a base64 upload (8 MiB cap, session scoped)",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/sessions/{id}/workspaces": {
+      "delete": {
+        "operationId": "DELETE_api_v1_sessions__id__workspaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspaceResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Remove a project-local workspace directory",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      },
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__workspaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspaceResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Effective additional workspace roots of a session",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      },
+      "post": {
+        "operationId": "POST_api_v1_sessions__id__workspaces",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspaceResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Add a workspace directory (/add-dir)",
         "tags": [
           "sessions"
         ],
@@ -6158,6 +7236,9 @@
       "status": 409
     },
     "forbidden_grant": {
+      "status": 403
+    },
+    "forbidden_path": {
       "status": 403
     },
     "host_not_allowed": {

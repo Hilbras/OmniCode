@@ -5,6 +5,21 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — daemon FS, workspaces, uploads, search (W3-05 part 1)
+
+- Filesystem routes under the agent's own `PathPolicy`: `GET /sessions/{id}/fs`,
+  `GET|PUT /sessions/{id}/fs/file`; outside/hard-denied/sensitive paths answer the new
+  `403 forbidden_path` with `details.verdict`. Writes are atomic (temp + rename).
+- Workspaces: `GET|POST|DELETE /sessions/{id}/workspaces` reusing `sdk::workspace::add_dir`
+  (`/add-dir`), so a new root immediately counts for the FS routes.
+- Uploads: `POST/GET /sessions/{id}/uploads` and a byte download, base64 in, bounded by
+  `[daemon].max_body_bytes` (≤ 8 MiB decoded), content-addressed and 0600 under
+  `<home>/uploads/<session>/`.
+- Search: `GET /api/v1/search` over the kernel index with the session live tail for
+  session-scoped queries, filters and honest completeness metadata.
+- Tests: daemon +7 (5 unit, `tests/fs_routes.rs` 2, `tests/workspaces_routes.rs` 1,
+  `tests/search_routes.rs` 1); test helper tolerates early body-limit refusals.
+
 ## Unreleased — daemon settings, providers, models, skills, tools, MCP (W3-04)
 
 - Layered config (`crates/config/src/layered.rs`): `read_layered` merges the user

@@ -193,9 +193,12 @@ pub async fn send(daemon: &TestDaemon, request: HttpRequest) -> HttpResponse {
     let mut stream = TcpStream::connect(addr).await.expect("connect tcp");
     let default_host = format!("127.0.0.1:{}", addr.port());
     let bytes = encode(&request, &default_host);
-    stream.write_all(&bytes).await.expect("write tcp");
+    // A daemon that refuses (e.g. body too large) may reset the connection
+    // before the whole request is written: finish writing best-effort, then
+    // read whatever response made it out.
+    let _ = stream.write_all(&bytes).await;
     let mut raw = Vec::new();
-    stream.read_to_end(&mut raw).await.expect("read tcp");
+    let _ = stream.read_to_end(&mut raw).await;
     parse_response(&raw)
 }
 

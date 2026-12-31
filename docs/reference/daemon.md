@@ -75,7 +75,16 @@ Success is `{ok: true, data, request_id}`; errors are
 | `conflict` | 409 | Already resolved, session exists, or lease held by another client |
 | `session_busy` | 409 | Writer lease or active prompt belongs to another writer |
 | `managed_policy` | 403 | The config section is locked by the managed document |
+| `forbidden_path` | 403 | Path outside the workspace, hard-denied or sensitive (`details.verdict`) |
 | `internal` | 500 | Internal failure |
+
+**Filesystem policy.** The FS routes resolve every path through the same `PathPolicy` the agent's
+tools use (workspace + `[workspace] additional_dirs` + `/add-dir`, `[permissions].hard_deny`
+glob patterns, sensitive-file patterns for env/credential/SSH files). Only `Inside` is allowed;
+anything else answers `403 forbidden_path` with `details.verdict` (`outside`, `hard_denied`,
+`sensitive`). Symlinks are resolved before the containment check, so a workspace symlink that
+points outside is refused. Uploads live under `<home>/uploads/<session>/` (0600) with a content
+id, so re-sending identical bytes is idempotent.
 
 ## Routes
 
@@ -127,6 +136,16 @@ Success is `{ok: true, data, request_id}`; errors are
 | `GET /api/v1/skills/{name}?cwd=` | read | `{skill, body}` |
 | `POST /api/v1/skills/{name}/activate` | interactive | `{cwd?, args?}` → `{activation, text}` (user-slash trigger, nothing persisted) |
 | `GET /api/v1/tools` | read | Builtin tool catalog with parameter schemas |
+| `GET /api/v1/search` | read | Kernel index search (`text`, `session_id`, `agent_id`, `project`, `kind`, `since_ms`, `until_ms`, `offset`, `limit` ≤ 100); a session-scoped search also merges that session's live tail |
+| `GET /api/v1/sessions/{id}/workspaces` | read | `{work_dir, additional_dirs, local_dirs}` |
+| `POST /api/v1/sessions/{id}/workspaces` | interactive | `{path}` = `/add-dir`: canonicalized, must be a directory, written to `.omnicode/local.toml` |
+| `DELETE /api/v1/sessions/{id}/workspaces?path=` | interactive | Remove one project-local entry |
+| `GET /api/v1/sessions/{id}/fs?path=` | read | List a workspace directory (dirs first, ≤ 2000 entries, `truncated`, `sensitive` flags) |
+| `GET /api/v1/sessions/{id}/fs/file?path=` | read | Read a UTF-8 file (≤ 2 MiB; binary refused) |
+| `PUT /api/v1/sessions/{id}/fs/file` | interactive | `{path, content, overwrite?}`; atomic temp+rename; `409` unless `overwrite` |
+| `POST /api/v1/sessions/{id}/uploads` | interactive | `{name, data_base64}`; basename only; decoded ≤ `min(8 MiB, 3/4·(max_body_bytes−4 KiB))`; `409` at 200 uploads |
+| `GET /api/v1/sessions/{id}/uploads` | read | Stored uploads (`id`, `name`, `bytes`, `path`) |
+| `GET /api/v1/sessions/{id}/uploads/{upload}` | read | Raw bytes (`application/octet-stream`, `Content-Disposition`) |
 | `GET /api/v2/mcp` | read | Configured MCP servers with transport, enabled, target, auth, OAuth status, `pending` |
 | `POST /api/v2/mcp` | admin | `{name, config}` in the `mcpServers` shape; `409 conflict` |
 | `PATCH /api/v2/mcp/{name}` | admin | `{enabled?, config?}` |
@@ -199,5 +218,5 @@ guard, and `tests/models.rs` deserializes every live response into its model so 
 document cannot drift from the daemon.
 
 Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c,
-settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS/terminal
-routes remain 0025e.
+settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS, workspaces,
+uploads, search and the remaining surfaces are 0025e (`specs/0025e-surfaces.md`).

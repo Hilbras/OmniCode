@@ -21,15 +21,19 @@ pub mod auth;
 pub mod bootstrap;
 pub mod config;
 pub mod events;
+pub mod fs;
 pub mod mcp;
 pub mod messages;
 pub mod meta;
 pub mod prompts;
 pub mod providers;
 pub mod questions;
+pub mod search;
 pub mod sessions;
 pub mod skills;
 pub mod tools;
+pub mod uploads;
+pub mod workspaces;
 pub mod ws;
 mod ws_actions;
 
@@ -112,7 +116,21 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/skills", get(skills::list))
         .route("/skills/{name}", get(skills::detail))
         .route("/skills/{name}/activate", post(skills::activate))
-        .route("/tools", get(tools::list));
+        .route("/tools", get(tools::list))
+        .route("/search", get(search::search))
+        .route(
+            "/sessions/{id}/workspaces",
+            get(workspaces::list)
+                .post(workspaces::add)
+                .delete(workspaces::remove),
+        )
+        .route("/sessions/{id}/fs", get(fs::list))
+        .route("/sessions/{id}/fs/file", get(fs::read).put(fs::write))
+        .route(
+            "/sessions/{id}/uploads",
+            get(uploads::list).post(uploads::add),
+        )
+        .route("/sessions/{id}/uploads/{upload}", get(uploads::download));
     let v2 = Router::new()
         .route("/meta", get(meta::meta_v2))
         .route("/sessions", get(sessions::list))

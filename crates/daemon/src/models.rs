@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::identity::ClientIdentity;
 use crate::service::{ApprovalView, QuestionView, WriterLease};
 
+pub use crate::fs_models::*;
 pub use crate::mcp_models::*;
 pub use crate::settings_models::*;
 
