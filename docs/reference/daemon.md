@@ -176,6 +176,19 @@ id, so re-sending identical bytes is idempotent.
 | `GET /api/v1/debug/models?provider=&model=` | admin + debug | Resolved model metadata |
 | `GET /api/v1/debug/sessions/{id}/events?limit=` | admin + debug | Recent raw events + watermark |
 | `GET /api/v1/debug/sessions/{id}/transcript?limit=` | admin + debug | Transcript rows |
+| `GET /api/v1/terminals` | read | Live terminals (owned snapshots) |
+| `POST /api/v1/terminals` | interactive | `{command?, args?, cwd?, env?, rows?, cols?}` → snapshot |
+| `GET /api/v1/terminals/{id}` | read | Owned snapshot (text, checkpoint, cursor, titles, replay offsets, status) |
+| `DELETE /api/v1/terminals/{id}` | interactive | Close (idempotent) |
+| `GET /api/v1/terminals/{id}/rows?start=&count=` | read | Bounded row read |
+| `GET /api/v1/terminals/{id}/replay?offset=` | read | Raw replay tail from an absolute byte offset |
+| `POST /api/v1/terminals/{id}/input` | interactive | `{text?}` or `{data_base64?}` → `{written}`; full queue `409` |
+| `POST /api/v1/terminals/{id}/resize` | interactive | `{rows, cols}` → `{rows, cols, checkpoint}` |
+| `POST /api/v1/terminals/{id}/title` | interactive | `{title?}` (null clears; OSC title shows again) |
+| `POST /api/v1/terminals/{id}/tickets` | interactive | `{role?}` → `{ticket, expires_in_ms}` single-use 30 s |
+| `POST /api/v1/terminals/{id}/attach` | read | `{ticket, client?}` → `{role, snapshot}` (reuse `401`) |
+| `POST /api/v1/terminals/{id}/promote` | interactive | `{client}` → controller; previous controller stays as observer |
+| `POST /api/v1/terminals/{id}/detach` | read | `{client}` → `{detached}` |
 | `GET /api/v2/mcp` | read | Configured MCP servers with transport, enabled, target, auth, OAuth status, `pending` |
 | `POST /api/v2/mcp` | admin | `{name, config}` in the `mcpServers` shape; `409 conflict` |
 | `PATCH /api/v2/mcp/{name}` | admin | `{enabled?, config?}` |
@@ -250,5 +263,4 @@ document cannot drift from the daemon.
 Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c,
 settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS, workspaces,
 uploads, search, memory, tasks, cron, history, plugins, GUI state, connections and the gated
-debug routes are 0025e (`specs/0025e-surfaces.md`). Terminal routes wait for the PTY service
-(0054).
+debug routes are 0025e (`specs/0025e-surfaces.md`); terminals are 0054b (`specs/0054-pty-service.md`).

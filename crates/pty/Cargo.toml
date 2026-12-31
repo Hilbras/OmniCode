@@ -8,6 +8,7 @@ description = "Persistent PTY service core: PTY actors, bounded queues, VT state
 portable-pty.workspace = true
 vt100.workspace = true
 serde.workspace = true
+getrandom.workspace = true
 thiserror.workspace = true
 libc.workspace = true
 

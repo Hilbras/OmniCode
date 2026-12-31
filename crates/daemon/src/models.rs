@@ -15,6 +15,7 @@ use crate::service::{ApprovalView, QuestionView, WriterLease};
 pub use crate::fs_models::*;
 pub use crate::mcp_models::*;
 pub use crate::settings_models::*;
+pub use crate::terminal_models::*;
 
 /// `GET /healthz`, `GET /api/v1/health`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

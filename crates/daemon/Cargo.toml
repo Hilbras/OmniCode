@@ -22,6 +22,7 @@ omnicode-config.workspace = true
 omnicode-egress.workspace = true
 omnicode-protocol.workspace = true
 omnicode-providers.workspace = true
+omnicode-pty.workspace = true
 omnicode-sdk.workspace = true
 toml.workspace = true
 

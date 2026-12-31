@@ -24,6 +24,7 @@ omnicode-tui = { path = "crates/tui" }
 # --- M1 providers / egress / agent ---
 omnicode-egress = { path = "crates/egress" }
 omnicode-providers = { path = "crates/providers" }
+omnicode-pty = { path = "crates/pty" }
 omnicode-agent = { path = "crates/agent" }
 omnicode-sandbox = { path = "crates/sandbox" }
 omnicode-shell-policy = { path = "crates/shell-policy" }

@@ -10,6 +10,7 @@ use crate::openapi_routes_actions::ACTION_ROUTES;
 use crate::openapi_routes_plugins::PLUGIN_ROUTES;
 use crate::openapi_routes_settings::SETTINGS_ROUTES;
 use crate::openapi_routes_surfaces::SURFACE_ROUTES;
+use crate::openapi_routes_terminals::TERMINAL_ROUTES;
 use crate::routes::auth::ExchangeBody;
 use crate::routes::sessions::{CreateBody, ForkBody, ListQuery, PatchBody};
 use schemars::JsonSchema;
@@ -332,4 +333,5 @@ pub fn routes() -> impl Iterator<Item = &'static RouteSpec> {
         .chain(SETTINGS_ROUTES)
         .chain(SURFACE_ROUTES)
         .chain(PLUGIN_ROUTES)
+        .chain(TERMINAL_ROUTES)
 }

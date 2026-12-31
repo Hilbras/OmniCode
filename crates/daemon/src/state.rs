@@ -11,6 +11,7 @@ use crate::admission::RateLimiter;
 use crate::auth::Auth;
 use crate::error::DaemonError;
 use crate::service::SessionService;
+use crate::service::terminals::TerminalService;
 use crate::shutdown::Shutdown;
 
 /// Runtime state shared by every route, extractor and middleware.
@@ -21,6 +22,7 @@ pub struct DaemonState {
     pub rate_limiter: RateLimiter,
     pub shutdown: Shutdown,
     pub sessions: Arc<SessionService>,
+    pub terminals: Arc<TerminalService>,
     pub allowed_hosts: Vec<String>,
     pub allowed_origins: Vec<String>,
     pub max_body_bytes: usize,
@@ -68,6 +70,7 @@ impl DaemonState {
             rate_limiter: RateLimiter::new(config.rate_limit_per_second, config.rate_limit_burst),
             shutdown: Shutdown::new(),
             sessions,
+            terminals: Arc::new(TerminalService::new()),
             allowed_hosts,
             allowed_origins,
             max_body_bytes: config.max_body_bytes,

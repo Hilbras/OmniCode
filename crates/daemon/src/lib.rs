@@ -20,12 +20,14 @@ pub mod openapi_routes_actions;
 pub mod openapi_routes_plugins;
 pub mod openapi_routes_settings;
 pub mod openapi_routes_surfaces;
+pub mod openapi_routes_terminals;
 pub mod routes;
 pub mod schema;
 pub mod service;
 pub mod settings_models;
 pub mod shutdown;
 pub mod state;
+pub mod terminal_models;
 pub mod typescript;
 
 pub use auth::{Auth, ClientIdentity, ClientUiMode, Grant};

@@ -5,6 +5,19 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — PTY roles, attach tickets, daemon terminal routes (W3-07 / 0054b part 1)
+
+- `crates/pty`: controller/observer role table (one controller, promotion demotes the previous
+  controller to observer without detaching it), `BurstBudget` (a burst that does not fit asks
+  for the observer to be disconnected), single-use 30 s `AttachTickets` (opaque 64-hex,
+  expiry, purge).
+- Daemon `/api/v1/terminals`: create/list/get/rows/replay/input/resize/title/tickets/attach/
+  promote/detach/close over the persistent PTY service on `DaemonState`; reconnect is snapshot
+  + `replay?offset=`; ticket reuse `401`, ticket for another terminal `400`, full writer queue
+  `409`.
+- Tests: pty +3 (roles, burst budget, tickets), daemon +3 (`tests/terminals.rs`). WS binary
+  terminal frames and TUI attach remain for 0054b part 2.
+
 ## Unreleased — persistent PTY service core (W3-06 / 0054a)
 
 - New leaf crate `crates/pty` (`omnicode-pty`): one `PtyService` owning multiple terminals

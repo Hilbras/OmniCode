@@ -36,6 +36,7 @@ pub mod search;
 pub mod sessions;
 pub mod skills;
 pub mod surfaces;
+pub mod terminals;
 pub mod tools;
 pub mod uploads;
 pub mod workspaces;
@@ -123,6 +124,20 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/skills/{name}/activate", post(skills::activate))
         .route("/tools", get(tools::list))
         .route("/search", get(search::search))
+        .route("/terminals", get(terminals::list).post(terminals::create))
+        .route(
+            "/terminals/{id}",
+            get(terminals::get).delete(terminals::close),
+        )
+        .route("/terminals/{id}/rows", get(terminals::rows))
+        .route("/terminals/{id}/replay", get(terminals::replay))
+        .route("/terminals/{id}/input", post(terminals::input))
+        .route("/terminals/{id}/resize", post(terminals::resize))
+        .route("/terminals/{id}/title", post(terminals::title))
+        .route("/terminals/{id}/tickets", post(terminals::ticket))
+        .route("/terminals/{id}/attach", post(terminals::attach))
+        .route("/terminals/{id}/promote", post(terminals::promote))
+        .route("/terminals/{id}/detach", post(terminals::detach))
         .route("/connections", get(connections::status))
         .route("/plugins", get(plugins::list).post(plugins::install))
         .route(

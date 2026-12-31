@@ -78,7 +78,8 @@ Current test suite: **1341 tests** across the workspace.
   Planned: terminal routes via the PTY service (0054a–b).
 - Persistent PTY service: 0054a core done (`crates/pty`: `PtyService`, per-terminal actor/reader/
   writer/waiter threads, byte-bounded queues, VT state, replay tail, snapshots); 0054b controllers/
-  observers/tickets/daemon routes/TUI attach planned.
+  observers/tickets + daemon `/api/v1/terminals` routes done (0054b part 1); WS binary terminal
+  frames and TUI attach planned.
 - Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.
 

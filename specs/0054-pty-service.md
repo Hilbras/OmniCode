@@ -1,7 +1,8 @@
 # 0054 — Persistent PTY service (0054a: service core)
 
-Status: **0054a implemented 2027-01-01** (`crates/pty`). 0054b (controllers, observers, tickets,
-daemon routes, TUI attach) remains TODO.
+Status: **0054a implemented 2027-01-01** (`crates/pty`); **0054b part 1 implemented 2027-01-01**
+(controller/observer roles, attach tickets, daemon terminal routes). 0054b part 2 (WS binary
+frames for terminals, TUI attach) remains TODO.
 
 Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritten not ported.
 
@@ -53,6 +54,39 @@ Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritt
   A Windows pipe transport is out of scope until a Windows host needs it; the service is
   Unix-only through `portable-pty`.
 
+### 0054b — Controllers, observers, tickets, daemon routes
+
+- R9. Roles (`crates/pty/src/controller.rs`): one controller and any number of observers per
+  terminal. `attach(client, role)` grants `controller` only when the slot is free, otherwise
+  `observer` (a re-attach keeps the existing role); `promote(client)` makes an attached client
+  the controller and **demotes the previous controller to observer without detaching it**;
+  `detach` frees the controller slot without auto-promotion; `role_of`/`controller`/`observers`
+  report the table (`attach_grants_controller_first_then_observers_and_promotion_demotes`).
+- R10. Observer bursts (`BurstBudget`): each subscriber has a bounded byte budget; a burst that
+  does not fit answers `BurstVerdict::Disconnect` so a stalled observer is disconnected instead
+  of buffering without bound (`burst_budget_accepts_within_capacity_and_disconnects_on_overflow`).
+- R11. Attach tickets (`crates/pty/src/tickets.rs`): opaque 64-hex single-use tickets naming a
+  terminal and a role, valid for 30 s (`TICKET_TTL_MS`); `consume` removes the ticket and
+  rejects reuse or expiry, `purge` drops expired entries
+  (`tickets_are_single_use_expiring_and_opaque`).
+- R12. Daemon terminal routes (`crates/daemon/src/routes/terminals.rs`,
+  `service/terminals.rs`, `terminal_models.rs`, `openapi_routes_terminals.rs`):
+  `POST /api/v1/terminals` (interactive) `{command?, args?, cwd?, env?, rows?, cols?}` →
+  snapshot; `GET /api/v1/terminals` (read) → `{terminals}`; `GET /api/v1/terminals/{id}`
+  (read) → snapshot; `GET …/rows?start=&count=` (read) → bounded rows;
+  `GET …/replay?offset=` (read) → raw replay tail from an absolute offset (reconnect);
+  `POST …/input` (interactive) `{text?}` or `{data_base64?}` → `{written}` (a full writer queue
+  is `409 conflict`); `POST …/resize` (interactive) `{rows, cols}` → `{rows, cols, checkpoint}`;
+  `POST …/title` (interactive) `{title?}`; `POST …/tickets` (interactive) `{role?}` →
+  `{ticket, expires_in_ms}`; `POST …/attach` (read) `{ticket, client?}` → `{role, snapshot}`
+  (reusing a ticket is `401 unauthorized`, a ticket for another terminal `400`, an unknown
+  terminal `404`); `POST …/promote` (interactive) `{client}` → `{client, role, controller,
+  observers}`; `POST …/detach` (read) `{client}` → `{detached}`; `DELETE …/{id}` (interactive)
+  closes (idempotent). The role table and tickets live in `TerminalService` on `DaemonState`
+  (`terminal_routes_echo_resize_rows_replay_and_close`,
+  `tickets_are_single_use_and_promotion_demotes_the_controller`,
+  `terminal_input_validation_and_unknown_ids`).
+
 ## Tests
 
 - `crates/pty/src/{queue,replay,vt}.rs` unit tests (4): byte queue prefix/close, replay
@@ -62,3 +96,8 @@ Behavior reference: `.tmp/analysis/05-opencode.md` §8 (process daemon), rewritt
   round trip, child exit vs EOF, ordered resize before later output, coalescing and
   contiguous sequence numbers, replay offsets and truncation, bounded row reads and title
   precedence, idempotent shutdown and writer backpressure.
+- `crates/pty/src/{controller,tickets}.rs` unit tests (3): attach/promote/detach roles, burst
+  budget disconnect, single-use expiring tickets.
+- `crates/daemon/tests/terminals.rs` (3): create/echo/rows/resize/replay/close with grants,
+  ticket single-use + promotion demoting the previous controller, input validation and unknown
+  terminal ids.

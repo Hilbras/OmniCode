@@ -17,6 +17,7 @@ pub mod sessions;
 pub mod sessions_actions;
 pub mod settings;
 pub mod surfaces;
+pub mod terminals;
 pub mod uploads;
 pub mod workspaces;
 
