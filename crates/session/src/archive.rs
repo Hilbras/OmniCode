@@ -286,7 +286,14 @@ fn write_zip_atomic(
     }
     let temp = temp_path(output);
     let write = (|| -> TransferResult<()> {
-        let zip_file = fs::File::create(&temp)?;
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let zip_file = options.open(&temp)?;
         let mut zip = ZipWriter::new(std::io::BufWriter::new(zip_file));
         let file_options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)

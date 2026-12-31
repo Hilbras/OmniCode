@@ -256,9 +256,15 @@ pub fn validate_manifest_value(
                 format!("invalid hook rule: {e}"),
             )
         })?;
-        if let Some(cwd) = &hook.cwd
-            && cwd.starts_with("./")
-        {
+        if let Some(cwd) = &hook.cwd {
+            if !cwd.starts_with("./") {
+                return Err(PluginError::field(
+                    &manifest.name,
+                    path,
+                    format!("hooks[{index}].cwd"),
+                    "cwd must be a ./ relative path inside the plugin root",
+                ));
+            }
             ensure_inside(
                 &manifest.name,
                 path,

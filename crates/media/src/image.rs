@@ -106,6 +106,15 @@ pub fn process_image(
             limit: MAX_DECODE_PIXELS,
         });
     }
+    // Bound the decoded RGBA allocation (4 bytes/pixel) before decoding: a
+    // small compressed image can otherwise expand far past the source cap.
+    let rgba_bytes = original_width as u64 * original_height as u64 * 4;
+    if rgba_bytes > MAX_IMAGE_DECODE_BYTES as u64 {
+        return Err(MediaError::DecodeTooLarge {
+            bytes: rgba_bytes.min(usize::MAX as u64) as usize,
+            limit: MAX_IMAGE_DECODE_BYTES,
+        });
+    }
 
     if let Some(region) = options.region {
         if bytes.len() > MAX_IMAGE_DECODE_BYTES {

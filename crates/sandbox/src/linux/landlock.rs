@@ -163,6 +163,9 @@ pub fn build_landlock_ruleset(
 
     let read_access = handled_access_fs
         & (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR);
+    let workspace_canon = std::fs::canonicalize(&workspace)
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|_| workspace.clone());
     let mut rules = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
 
@@ -218,9 +221,24 @@ pub fn build_landlock_ruleset(
                         "write allowlist path escapes workspace: {normalized}"
                     )));
                 }
-                if seen_write.insert(normalized.clone()) {
+                // Follow symlinks before granting access: a workspace symlink
+                // pointing outside must not widen the Landlock ruleset.
+                let checked = match std::fs::canonicalize(&normalized) {
+                    Ok(canon) => {
+                        let canon_text = canon.to_string_lossy().to_string();
+                        if !is_contained(&workspace_canon, &canon_text) {
+                            return Err(SandboxError::PathEscape(format!(
+                                "write allowlist path escapes workspace through a symlink: \
+                                 {normalized} -> {canon_text}"
+                            )));
+                        }
+                        canon_text
+                    }
+                    Err(_) => normalized,
+                };
+                if seen_write.insert(checked.clone()) {
                     rules.push(LandlockPathRule {
-                        path: normalized,
+                        path: checked,
                         access: handled_access_fs,
                     });
                 }

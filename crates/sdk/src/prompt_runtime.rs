@@ -48,12 +48,14 @@ pub fn prompt_input(
     now_ms: u64,
     skills_listing: Option<&str>,
 ) -> PromptInput {
-    prompt_input_with_baseline(config, cwd, home, model, now_ms, skills_listing, None)
+    prompt_input_with_baseline(config, cwd, home, model, now_ms, skills_listing, None, true)
 }
 
 /// [See `prompt_input`]; when `baseline` is present, instruction sources are
 /// rendered from stored values (identity/AGENTS/skills/plugins) instead of
 /// live discovery, keeping the cached prompt prefix stable across turns.
+/// Project-local additional dirs load only when `trusted`.
+#[allow(clippy::too_many_arguments)]
 pub fn prompt_input_with_baseline(
     config: &Config,
     cwd: &Path,
@@ -62,10 +64,11 @@ pub fn prompt_input_with_baseline(
     now_ms: u64,
     skills_listing: Option<&str>,
     baseline: Option<&BTreeMap<String, String>>,
+    trusted: bool,
 ) -> PromptInput {
     let identity = config.identity.resolve();
     let mut input = PromptInput::new(cwd, home);
-    input.additional_dirs = crate::workspace::additional_dir_strings(config, cwd);
+    input.additional_dirs = crate::workspace::additional_dir_strings_trusted(config, cwd, trusted);
     input.product_name = identity.name;
     input.product_slug = identity.slug;
     input.model = model.to_string();
@@ -132,6 +135,7 @@ pub fn system_prompt_for_with_baseline(
         omnicode_kernel::now_ms().max(0) as u64,
         skills_listing,
         baseline,
+        handle.trusted(),
     );
     finalize_prompt(input, plan_mode, plan_file)
 }
@@ -158,6 +162,7 @@ pub fn system_prompt_for_with_memory(
         omnicode_kernel::now_ms().max(0) as u64,
         skills_listing,
         baseline,
+        handle.trusted(),
     );
     input.memory_guidance = memory_guidance;
     finalize_prompt(input, plan_mode, plan_file)

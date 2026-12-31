@@ -56,6 +56,8 @@ impl SubagentRunner {
         config.effort = binding.effort.clone();
         config.system = Some(system);
         config.permission_mode = settings.permission_mode.clone();
+        config.plan_mode = settings.plan_mode;
+        config.plan_file = settings.plan_file.clone();
         config.hard_deny = settings.hard_deny.clone();
         config.home = settings.home.clone();
         config.session_approved = settings.session_approved.clone();

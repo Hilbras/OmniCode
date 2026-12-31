@@ -149,7 +149,8 @@ pub(crate) fn apply_ports(
 ) -> std::sync::Arc<omnicode_history::TurnRecorder> {
     crate::cron_runtime::apply_ports(agent_config, handle, config, cwd);
     crate::memory_runtime::apply_ports(agent_config, handle, config, cwd);
-    agent_config.additional_dirs = crate::workspace::additional_dirs(config, cwd);
+    agent_config.additional_dirs =
+        crate::workspace::additional_dirs_trusted(config, cwd, handle.trusted());
     crate::history_runtime::begin_turn(agent_config, handle, config, cwd)
 }
 

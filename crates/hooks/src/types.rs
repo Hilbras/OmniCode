@@ -104,6 +104,9 @@ pub struct HookDef {
     pub timeout_secs: u64,
     pub cwd: Option<PathBuf>,
     pub env: std::collections::BTreeMap<String, String>,
+    /// Whether this hook may return `approve` (auto-grant an Ask-level tool
+    /// call). Plugin-contributed hooks cannot auto-approve.
+    pub allow_approve: bool,
 }
 
 impl HookDef {
@@ -115,6 +118,7 @@ impl HookDef {
             timeout_secs: DEFAULT_TIMEOUT_SECS,
             cwd: None,
             env: std::collections::BTreeMap::new(),
+            allow_approve: true,
         }
     }
 

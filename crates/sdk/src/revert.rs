@@ -113,6 +113,7 @@ impl SessionHandle {
                     &affected,
                     restore_turn,
                     request.force,
+                    &self.options.cwd,
                     &mut snapshots,
                     &mut restored,
                     &mut deleted,
@@ -150,6 +151,7 @@ fn apply_composite_restore(
     affected: &[omnicode_history::TurnRecord],
     restore_turn: u64,
     force: bool,
+    workspace_root: &Path,
     snapshots: &mut Vec<PreRevertSnapshot>,
     restored: &mut Vec<String>,
     deleted: &mut Vec<String>,
@@ -181,7 +183,9 @@ fn apply_composite_restore(
                 path: path.clone(),
             }));
         }
-        let current = match fs::read(path) {
+        let target =
+            omnicode_history::contained_path(path, workspace_root).map_err(history_error)?;
+        let current = match fs::read(&target) {
             Ok(bytes) => Some(bytes),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(io_error(error)),
@@ -213,14 +217,16 @@ fn apply_composite_restore(
         plan.push((path.clone(), before_bytes, current));
     }
     for (path, before, current) in &plan {
+        let target =
+            omnicode_history::contained_path(path, workspace_root).map_err(history_error)?;
         match before {
             Some(bytes) => {
-                write_atomic(Path::new(path), bytes)?;
+                write_atomic(&target, bytes)?;
                 restored.push(path.clone());
             }
             None => {
                 if current.is_some() {
-                    fs::remove_file(path).map_err(io_error)?;
+                    fs::remove_file(&target).map_err(io_error)?;
                     deleted.push(path.clone());
                 }
             }

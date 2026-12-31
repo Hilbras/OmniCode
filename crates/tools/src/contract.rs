@@ -171,6 +171,10 @@ fn access_conflict(a: &ToolAccess, b: &ToolAccess) -> bool {
 }
 
 fn paths_overlap(a: &Path, ra: bool, b: &Path, rb: bool) -> bool {
+    // Compare normalized spellings so `a`, `./a` and `dir/../a` serialize.
+    let a = crate::path_policy::normalize_lexical(a);
+    let b = crate::path_policy::normalize_lexical(b);
+    let (a, b) = (a.as_path(), b.as_path());
     a == b || (ra && b.starts_with(a)) || (rb && a.starts_with(b))
 }
 

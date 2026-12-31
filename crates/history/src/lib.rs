@@ -106,26 +106,74 @@ pub fn canonicalize_lenient(path: &Path, cwd: &Path) -> std::path::PathBuf {
     } else {
         cwd.join(path)
     };
-    if let Ok(canon) = std::fs::canonicalize(&absolute) {
-        return canon;
-    }
-    let normalized = lexical(&absolute);
-    let mut tail: Vec<std::ffi::OsString> = Vec::new();
-    let mut cursor = normalized.as_path();
-    while let Some(parent) = cursor.parent() {
-        if let Some(name) = cursor.file_name() {
-            tail.push(name.to_os_string());
+    let mut current = lexical(&absolute);
+    for _ in 0..40 {
+        if let Ok(canon) = std::fs::canonicalize(&current) {
+            return canon;
         }
-        if let Ok(canon) = std::fs::canonicalize(parent) {
-            let mut out = canon;
-            for part in tail.iter().rev() {
-                out.push(part);
+        let mut tail: Vec<std::ffi::OsString> = Vec::new();
+        let mut cursor = current.as_path();
+        let mut base: Option<std::path::PathBuf> = None;
+        while let Some(parent) = cursor.parent() {
+            if let Some(name) = cursor.file_name() {
+                tail.push(name.to_os_string());
             }
-            return lexical(&out);
+            if let Ok(canon) = std::fs::canonicalize(parent) {
+                base = Some(canon);
+                break;
+            }
+            cursor = parent;
         }
-        cursor = parent;
+        let Some(mut out) = base else {
+            return lexical(&current);
+        };
+        let mut expanded: Option<std::path::PathBuf> = None;
+        while let Some(part) = tail.pop() {
+            out.push(&part);
+            if let Ok(meta) = std::fs::symlink_metadata(&out)
+                && meta.file_type().is_symlink()
+            {
+                let Ok(target) = std::fs::read_link(&out) else {
+                    break;
+                };
+                let mut next = if target.is_absolute() {
+                    target
+                } else {
+                    out.parent().map(|p| p.join(&target)).unwrap_or(target)
+                };
+                for rest in tail.iter().rev() {
+                    next.push(rest);
+                }
+                expanded = Some(lexical(&next));
+                break;
+            }
+        }
+        match expanded {
+            Some(next) if next != current => current = next,
+            _ => return lexical(&out),
+        }
     }
-    normalized
+    lexical(&current)
+}
+
+/// Resolve a recorded history path against workspace `root` and require the
+/// symlink-resolved path to stay inside it. Rejects absolute paths, `..`, and
+/// symlink targets outside the workspace before any restore IO happens.
+pub fn contained_path(raw: &str, root: &Path) -> Result<std::path::PathBuf> {
+    let candidate = Path::new(raw);
+    let absolute = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        root.join(candidate)
+    };
+    let root_canon = canonicalize_lenient(root, root);
+    let resolved = canonicalize_lenient(&absolute, root);
+    if !resolved.starts_with(&root_canon) {
+        return Err(HistoryError::InvalidPath(format!(
+            "recorded path '{raw}' is outside the workspace"
+        )));
+    }
+    Ok(resolved)
 }
 
 fn lexical(path: &Path) -> std::path::PathBuf {

@@ -3,7 +3,10 @@
 
 use std::path::Path;
 
+use crate::command_args::{dangerous_interpreter_args, is_runner_command, lower_base};
 use crate::policy::PolicyError;
+
+pub use crate::command_args::check_stdio_env;
 
 /// MCP stdio policy error (extends [`PolicyError`] with command resolution).
 pub fn command_policy(
@@ -38,6 +41,18 @@ pub fn resolve_mcp_command(
         return Err(PolicyError::InvalidCommand(command.to_string()));
     }
     let root = canonicalize_lenient(workspace_root);
+    if !allow_workspace_command {
+        let base = lower_base(command);
+        if let Some(reason) = dangerous_interpreter_args(&base, args) {
+            return Err(PolicyError::UnsafeCommand(format!("{command}: {reason}")));
+        }
+        if is_runner_command(&base) && canonicalize_lenient(spawn_cwd).starts_with(&root) {
+            return Err(PolicyError::UnsafeCommand(format!(
+                "{command} would run workspace content from {}",
+                spawn_cwd.display()
+            )));
+        }
+    }
     let resolved = if command.contains('/') || command.contains('\\') {
         let p = Path::new(command);
         let candidate = if p.is_absolute() {

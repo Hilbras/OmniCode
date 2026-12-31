@@ -1,7 +1,7 @@
 //! Background prompt turns: SDK loop on a worker; UI events via mpsc.
 
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use omnicode_sdk::Harness;
@@ -20,10 +20,11 @@ use crate::pages::question::PendingQuestion;
 pub enum TurnMsg {
     Event(SdkEvent),
     Ephemeral(SdkEvent),
-    /// The worker is blocked awaiting a user approval decision.
-    ApprovalRequest(ApprovalRequest),
+    /// The worker is blocked awaiting a user approval decision; the reply
+    /// sender routes the answer to this exact request.
+    ApprovalRequest(ApprovalRequest, Sender<ApprovalResponse>),
     /// The worker is blocked waiting for an AskUserQuestion dialog answer.
-    QuestionRequest(QuestionRequest),
+    QuestionRequest(QuestionRequest, Sender<QuestionAnswer>),
     Finished(Result<usize, String>),
 }
 
@@ -31,8 +32,6 @@ pub enum TurnMsg {
 pub struct ActiveTurn {
     pub rx: Receiver<TurnMsg>,
     pub handle: omnicode_sdk::SessionHandle,
-    pub decision_tx: Sender<ApprovalResponse>,
-    pub question_tx: Sender<QuestionAnswer>,
     /// Streaming text/thinking accumulated for the current step.
     pub streaming_text: String,
     pub streaming_thinking: String,
@@ -90,10 +89,6 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
     app.pending_loop_confirm = None;
     app.turn_number = app.turn_number.saturating_add(1);
     let (tx, rx) = channel::<TurnMsg>();
-    let (decision_tx, decision_rx) = channel::<ApprovalResponse>();
-    let decision_rx = Arc::new(Mutex::new(decision_rx));
-    let (question_tx, question_rx) = channel::<QuestionAnswer>();
-    let question_rx = Arc::new(Mutex::new(question_rx));
 
     // Live subscriber: every durable event + ephemeral delta arrives in order.
     let sub_tx = tx.clone();
@@ -106,28 +101,36 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
         let _ = sub_tx.send(msg);
     });
 
-    // Approval handler: notify the UI and block until a decision arrives.
+    // Approval handler: notify the UI with a per-request reply channel and
+    // block until that exact request is answered (concurrent requests never
+    // share or overwrite one another's response slot).
     let approval_tx = tx.clone();
-    let approval_rx = decision_rx.clone();
     let approval: omnicode_sdk::ApprovalHandler = Arc::new(move |req: ApprovalRequest| {
-        let _ = approval_tx.send(TurnMsg::ApprovalRequest(req));
-        approval_rx
-            .lock()
-            .ok()
-            .and_then(|rx| rx.recv_timeout(Duration::from_secs(600)).ok())
-            .unwrap_or_else(|| ApprovalResponse::deny("approval timed out"))
+        let (reply_tx, reply_rx) = channel::<ApprovalResponse>();
+        if approval_tx
+            .send(TurnMsg::ApprovalRequest(req, reply_tx))
+            .is_err()
+        {
+            return ApprovalResponse::deny("approval channel closed");
+        }
+        reply_rx
+            .recv_timeout(Duration::from_secs(600))
+            .unwrap_or_else(|_| ApprovalResponse::deny("approval timed out"))
     });
     handle.set_approval_handler(approval);
 
-    // Question handler: notify the UI and block until the dialog is answered.
+    // Question handler: notify the UI with a per-request reply channel.
     let question_send_tx = tx.clone();
-    let question_recv_rx = question_rx.clone();
     let question: QuestionHandler = Arc::new(move |req: QuestionRequest| {
-        let _ = question_send_tx.send(TurnMsg::QuestionRequest(req));
-        question_recv_rx
-            .lock()
-            .ok()
-            .and_then(|rx| rx.recv_timeout(Duration::from_secs(600)).ok())
+        let (reply_tx, reply_rx) = channel::<QuestionAnswer>();
+        if question_send_tx
+            .send(TurnMsg::QuestionRequest(req, reply_tx))
+            .is_err()
+        {
+            return QuestionAnswer::Dismissed;
+        }
+        reply_rx
+            .recv_timeout(Duration::from_secs(600))
             .unwrap_or(QuestionAnswer::Dismissed)
     });
     handle.set_question_handler(question);
@@ -148,8 +151,6 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
     app.active_turn = Some(ActiveTurn {
         rx,
         handle,
-        decision_tx,
-        question_tx,
         streaming_text: String::new(),
         streaming_thinking: String::new(),
         live_thinking_index: None,
@@ -338,15 +339,22 @@ impl App {
                         _ => {}
                     }
                 }
-                TurnMsg::ApprovalRequest(req) => {
+                TurnMsg::ApprovalRequest(req, reply) => {
                     self.activity = ActivityMode::Waiting;
-                    self.pending_approval = Some(PendingApproval::new(req));
+                    let pending = PendingApproval::with_reply(req, Some(reply));
+                    if self.pending_approval.is_some() {
+                        self.queued_approvals.push_back(pending);
+                    } else {
+                        self.pending_approval = Some(pending);
+                    }
                 }
-                TurnMsg::QuestionRequest(req) => {
+                TurnMsg::QuestionRequest(req, reply) => {
                     self.activity = ActivityMode::Waiting;
-                    let tx = self.active_turn.as_ref().map(|t| t.question_tx.clone());
-                    if let Some(tx) = tx {
-                        self.pending_question = Some(PendingQuestion::new(req, tx));
+                    let pending = PendingQuestion::new(req, reply);
+                    if self.pending_question.is_some() {
+                        self.queued_questions.push_back(pending);
+                    } else {
+                        self.pending_question = Some(pending);
                     }
                 }
                 TurnMsg::Finished(result) => {

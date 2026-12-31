@@ -23,6 +23,7 @@ struct ClientKey {
 
 pub struct LspPool {
     workspace_root: PathBuf,
+    trusted: bool,
     config: Mutex<Option<LspConfig>>,
     clients: Mutex<HashMap<ClientKey, Arc<LspClient>>>,
 }
@@ -45,8 +46,16 @@ impl LspPool {
     /// Create a pool for `workspace_root`; `.omnicode/lsp.toml` is loaded
     /// lazily on first use.
     pub fn new(workspace_root: impl Into<PathBuf>) -> Self {
+        Self::new_trusted(workspace_root, true)
+    }
+
+    /// Create a pool for `workspace_root`; project `.omnicode/lsp.toml` server
+    /// overrides (command/args/env) load only when `trusted`. An untrusted
+    /// workspace uses the built-in server defaults.
+    pub fn new_trusted(workspace_root: impl Into<PathBuf>, trusted: bool) -> Self {
         Self {
             workspace_root: absolute(&workspace_root.into()),
+            trusted,
             config: Mutex::new(None),
             clients: Mutex::new(HashMap::new()),
         }
@@ -56,6 +65,7 @@ impl LspPool {
     pub fn with_config(workspace_root: impl Into<PathBuf>, config: LspConfig) -> Self {
         Self {
             workspace_root: absolute(&workspace_root.into()),
+            trusted: true,
             config: Mutex::new(Some(config)),
             clients: Mutex::new(HashMap::new()),
         }
@@ -69,7 +79,11 @@ impl LspPool {
         if let Some(config) = lock(&self.config).clone() {
             return Ok(config);
         }
-        let config = LspConfig::load(&self.workspace_root)?;
+        let config = if self.trusted {
+            LspConfig::load(&self.workspace_root)?
+        } else {
+            LspConfig::default()
+        };
         *lock(&self.config) = Some(config.clone());
         Ok(config)
     }

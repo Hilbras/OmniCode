@@ -184,13 +184,17 @@ fn seccomp_filter_builder_blocks_dangerous_syscalls() {
     assert_eq!(x86[3].k, 0, "load seccomp_data.nr");
     assert_eq!(x86.last().unwrap().k, SECCOMP_RET_ALLOW);
     let denies = SeccompArch::X86_64.denied_syscalls();
-    assert_eq!(x86.len(), 5 + 2 * denies.len());
+    // 5 prologue insns + x32 JSET/EPERM pair + 2 per denied syscall + ALLOW.
+    assert_eq!(x86.len(), 7 + 2 * denies.len());
+    assert_eq!(x86[4].code, 0x45, "x32 ABI rejection test");
+    assert_eq!(x86[4].k, 0x4000_0000);
+    assert_eq!(x86[5].k, SECCOMP_RET_ERRNO_EPERM);
     for nr in [101u32, 165, 321, 323] {
         assert!(denies.contains(&nr));
         assert!(PreparedSeccomp::new(SeccompArch::X86_64).denies(nr));
     }
     assert!(!PreparedSeccomp::new(SeccompArch::X86_64).denies(1));
-    for pair in x86[4..x86.len() - 1].chunks(2) {
+    for pair in x86[6..x86.len() - 1].chunks(2) {
         assert_eq!(pair[0].code, 0x15);
         assert_eq!(pair[0].jf, 1);
         assert_eq!(pair[1].k, SECCOMP_RET_ERRNO_EPERM);

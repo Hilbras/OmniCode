@@ -53,14 +53,7 @@ impl PermissionPage {
                     let (name, _) = permission_copy(mode);
                     return PageAction::Notice(format!("Permission mode unchanged: {name}."));
                 }
-                state.permission_mode = mode;
-                state.save_config();
-                let (name, desc) = permission_copy(mode);
-                if mode == PermissionMode::Manual {
-                    PageAction::Notice(format!("Permission mode: {name}"))
-                } else {
-                    PageAction::Notice(format!("Permission mode: {name}\n{desc}"))
-                }
+                PageAction::PermissionMode(mode)
             }
         }
     }

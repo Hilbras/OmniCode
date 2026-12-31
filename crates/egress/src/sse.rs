@@ -3,6 +3,11 @@
 //! Handles chunk splits (including multi-byte UTF-8), CRLF, comments, and
 //! multi-line `data:` fields. Callers feed bytes and receive complete events.
 
+/// Maximum bytes buffered for one unterminated SSE line.
+pub const MAX_SSE_BUFFER_BYTES: usize = 8 * 1024 * 1024;
+/// Maximum bytes in one pending SSE event (all `data:` lines together).
+pub const MAX_SSE_EVENT_BYTES: usize = 8 * 1024 * 1024;
+
 /// One decoded SSE event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SseEvent {
@@ -36,7 +41,26 @@ impl SseDecoder {
     }
 
     /// Feed a chunk of bytes; returns every event completed by this chunk.
+    /// Any pending buffer exceeding the limits is dropped.
     pub fn feed(&mut self, chunk: &[u8]) -> Vec<SseEvent> {
+        match self.try_feed(chunk) {
+            Ok(events) => events,
+            Err(_) => {
+                self.buf.clear();
+                self.event = None;
+                self.id = None;
+                self.data.clear();
+                Vec::new()
+            }
+        }
+    }
+
+    /// Bounded [`feed`](Self::feed): returns an error when the pending line or
+    /// event would exceed the decoder's size limits.
+    pub fn try_feed(&mut self, chunk: &[u8]) -> Result<Vec<SseEvent>, &'static str> {
+        if self.buf.len().saturating_add(chunk.len()) > MAX_SSE_BUFFER_BYTES {
+            return Err("sse line exceeds size limit");
+        }
         self.buf.extend_from_slice(chunk);
         let mut out = Vec::new();
         while let Some(pos) = self.buf.iter().position(|b| *b == b'\n') {
@@ -48,7 +72,14 @@ impl SseDecoder {
             let text = String::from_utf8_lossy(&line).into_owned();
             self.line(&text, &mut out);
         }
-        out
+        let pending = self.buf.len()
+            + self.event.as_ref().map_or(0, String::len)
+            + self.id.as_ref().map_or(0, String::len)
+            + self.data.iter().map(String::len).sum::<usize>();
+        if pending > MAX_SSE_EVENT_BYTES {
+            return Err("sse event exceeds size limit");
+        }
+        Ok(out)
     }
 
     /// Flush any trailing line + pending event at end of stream.

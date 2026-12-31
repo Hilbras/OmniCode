@@ -117,6 +117,17 @@ pub(super) fn resolve_cwd(args: &Value, ctx: &ToolContext) -> Result<PathBuf, St
     let Some(raw) = args.get("cwd").and_then(|v| v.as_str()) else {
         return Ok(ctx.cwd.clone());
     };
+    if let Some(policy) = &ctx.path_policy {
+        match policy.check(raw) {
+            crate::path_policy::PathVerdict::HardDenied => {
+                return Err(format!("path '{raw}' is blocked by hard-deny policy"));
+            }
+            crate::path_policy::PathVerdict::Sensitive => {
+                return Err(format!("cwd '{raw}' is a sensitive location"));
+            }
+            _ => {}
+        }
+    }
     let path = ctx.guard_path(raw)?;
     if !path.is_dir() {
         return Err(format!("\"{raw}\" is not a directory."));

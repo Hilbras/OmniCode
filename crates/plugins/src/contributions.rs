@@ -166,6 +166,8 @@ pub fn plugin_hook_def(
         .timeout
         .unwrap_or(crate::limits::default_timeout_secs());
     def.cwd = Some(cwd);
+    // Plugin hooks may block or allow, but cannot auto-approve Ask-level tools.
+    def.allow_approve = false;
     for (key, value) in &hook.env {
         def.env.insert(key.clone(), value.clone());
     }

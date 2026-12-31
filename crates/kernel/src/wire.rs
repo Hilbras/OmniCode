@@ -59,12 +59,27 @@ impl WireLog {
             }
         }
         if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                std::fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(parent)?;
+            }
+            #[cfg(not(unix))]
+            {
+                fs::create_dir_all(parent)?;
+            }
         }
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)?;
+        let mut options = OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&self.path)?;
         file.write_all(&line)?;
         file.write_all(b"\n")?;
         file.sync_data()?;
@@ -74,22 +89,35 @@ impl WireLog {
     /// Read all valid records, stopping at the first broken link/corrupt line.
     pub fn scan(&self) -> Result<WireScan> {
         let file = fs::File::open(&self.path)?;
-        let reader = BufReader::new(file);
+        let mut reader = BufReader::new(file);
         let mut records: Vec<EventRecord> = Vec::new();
         let mut valid_bytes: u64 = 0;
         let mut dropped_tail = 0usize;
-        for (idx, line) in reader.lines().enumerate() {
-            let line = match line {
-                Ok(l) => l,
-                Err(_) => {
-                    dropped_tail += 1;
-                    continue;
-                }
+        let mut buf: Vec<u8> = Vec::new();
+        loop {
+            buf.clear();
+            let read = reader.read_until(b'\n', &mut buf)?;
+            if read == 0 {
+                break;
+            }
+            // A valid record line ends with '\n'. A torn final line without a
+            // newline is dropped so the next append cannot concatenate lines.
+            if !buf.ends_with(b"\n") {
+                dropped_tail += 1;
+                break;
+            }
+            let mut body = &buf[..buf.len() - 1];
+            if body.ends_with(b"\r") {
+                body = &body[..body.len() - 1];
+            }
+            let Ok(line) = std::str::from_utf8(body) else {
+                dropped_tail += 1;
+                break;
             };
             if line.trim().is_empty() {
                 break;
             }
-            let parsed: std::result::Result<EventRecord, _> = serde_json::from_str(&line);
+            let parsed: std::result::Result<EventRecord, _> = serde_json::from_str(line);
             let record = match parsed {
                 Ok(r) => r,
                 Err(_) => {
@@ -105,9 +133,8 @@ impl WireLog {
                 dropped_tail += 1;
                 break;
             }
-            valid_bytes += line.len() as u64 + 1;
+            valid_bytes += read as u64;
             records.push(record);
-            let _ = idx;
         }
         Ok(WireScan {
             records,

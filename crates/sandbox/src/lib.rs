@@ -175,6 +175,16 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
                 message: sandbox_required_denial_message(&selection.message),
             };
         }
+        if !policy.deny_read_paths.is_empty() {
+            return SandboxPreparation::Denied {
+                message: format!(
+                    "Command not run: deny_read_paths is configured but no OS sandbox backend that \
+                     can enforce it is available ({}). Install a backend that supports read \
+                     denial (bubblewrap + landlock, or landlock on Linux) or remove deny_read_paths.",
+                    selection.message
+                ),
+            };
+        }
         return SandboxPreparation::Direct {
             reason: Some(selection.message),
         };
@@ -187,13 +197,18 @@ pub fn prepare(req: PrepareRequest<'_>) -> SandboxPreparation {
     match plan_result {
         Ok(plan) => SandboxPreparation::Sandbox(plan),
         Err(err) => {
+            // A probed-available backend that fails to build must fail closed:
+            // never silently run the command unsandboxed.
             if mode == SandboxMode::Required {
                 SandboxPreparation::Denied {
                     message: sandbox_required_denial_message(&err.to_string()),
                 }
             } else {
-                SandboxPreparation::Direct {
-                    reason: Some(err.to_string()),
+                SandboxPreparation::Denied {
+                    message: format!(
+                        "Command not run: sandbox backend '{backend}' failed to prepare this \
+                         command ({err}). The command was not executed unsandboxed."
+                    ),
                 }
             }
         }

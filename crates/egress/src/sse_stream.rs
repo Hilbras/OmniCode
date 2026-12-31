@@ -57,7 +57,12 @@ impl SseStream {
                     if !is_keepalive_chunk(&chunk) {
                         deadline = Instant::now() + self.idle_timeout;
                     }
-                    let events = self.decoder.feed(&chunk);
+                    let events =
+                        self.decoder
+                            .try_feed(&chunk)
+                            .map_err(|_| EgressError::BodyTooLarge {
+                                limit: crate::sse::MAX_SSE_BUFFER_BYTES,
+                            })?;
                     if !events.is_empty() {
                         self.pending = events;
                         return Ok(Some(self.pending.remove(0)));

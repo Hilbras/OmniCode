@@ -19,6 +19,8 @@ pub struct PendingApproval {
     pub expanded: bool,
     /// Scroll offset of the preview body.
     pub scroll: usize,
+    /// Reply channel for this exact request (None in UI-only tests).
+    pub reply: Option<std::sync::mpsc::Sender<ApprovalResponse>>,
 }
 
 /// One choice in the approval panel.
@@ -95,6 +97,7 @@ pub fn approval_lines(
     let rows = crate::pages::widgets_text::wrap_text_all(&detail, inner.saturating_sub(2));
     const VISIBLE_ROWS: usize = 8;
     let hidden = rows.len().saturating_sub(VISIBLE_ROWS);
+    let clipped_word = rows.iter().any(|row| row.ends_with('…'));
     for row in rows.iter().take(VISIBLE_ROWS) {
         lines.push(Line::from(Span::styled(
             format!("  {row}"),
@@ -104,6 +107,11 @@ pub fn approval_lines(
     if hidden > 0 {
         lines.push(Line::from(Span::styled(
             format!("  … {hidden} more line(s) hidden (ctrl+e to preview)"),
+            palette.fg(palette.text_muted),
+        )));
+    } else if clipped_word {
+        lines.push(Line::from(Span::styled(
+            "  … clipped line(s) hidden (ctrl+e to preview)".to_string(),
             palette.fg(palette.text_muted),
         )));
     }
@@ -160,6 +168,14 @@ pub enum ApprovalKey {
 
 impl PendingApproval {
     pub fn new(request: ApprovalRequest) -> Self {
+        Self::with_reply(request, None)
+    }
+
+    /// Build a pending approval bound to one request's reply channel.
+    pub fn with_reply(
+        request: ApprovalRequest,
+        reply: Option<std::sync::mpsc::Sender<ApprovalResponse>>,
+    ) -> Self {
         Self {
             request,
             // Old default: Reject (index 2).
@@ -168,6 +184,7 @@ impl PendingApproval {
             feedback_mode: false,
             expanded: false,
             scroll: 0,
+            reply,
         }
     }
 

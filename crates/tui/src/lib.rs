@@ -82,7 +82,7 @@ pub mod task_rows;
 pub mod theme;
 pub mod todo_panel;
 pub mod transcript;
-mod trust_store;
+pub mod trust_store;
 pub mod usage_panel;
 
 #[cfg(test)]

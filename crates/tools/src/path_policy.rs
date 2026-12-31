@@ -6,9 +6,11 @@
 //! (`isSensitiveFile` in `tool/path-access.ts`) plus OmniCode's own secret
 //! stores (`.omnicode/credentials.json`, `.omnicode/mcp.json`).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use globset::{GlobBuilder, GlobMatcher};
+
+pub use crate::path_resolve::{canonicalize_lenient, normalize_lexical};
 
 /// Result of evaluating a path against the policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +40,9 @@ impl PathPolicy {
     ) -> Self {
         let workspace_root = workspace_root.into();
         let canonical_root = canonicalize_lenient(&workspace_root);
-        let home = home.into();
+        // Canonicalize home too so `~` patterns and resolved paths agree when
+        // $HOME itself traverses a symlink.
+        let home = canonicalize_lenient(&home.into());
         let mut compiled = Vec::new();
         for raw in hard_deny {
             let pattern = expand_home(raw, &home);
@@ -62,11 +66,22 @@ impl PathPolicy {
     pub fn with_additional_roots(mut self, roots: impl IntoIterator<Item = PathBuf>) -> Self {
         for root in roots {
             let canonical = canonicalize_lenient(&root);
+            if self.is_unsafe_extra_root(&canonical) {
+                continue;
+            }
             if !self.additional_roots.contains(&canonical) {
                 self.additional_roots.push(canonical);
             }
         }
         self
+    }
+
+    /// Reject filesystem roots, home and its ancestors, and ancestors of the
+    /// workspace: widening the boundary that far disables outside-write checks.
+    fn is_unsafe_extra_root(&self, root: &Path) -> bool {
+        root.parent().is_none()
+            || self.home.starts_with(root)
+            || (root != self.canonical_root && self.canonical_root.starts_with(root))
     }
 
     /// Additional workspace roots currently allowed.
@@ -149,23 +164,14 @@ impl PathPolicy {
         is_sensitive_file(path)
     }
 
-    /// The first shell token that resolves to a hard-denied path, if any.
+    /// The first shell word that resolves to a hard-denied path, if any.
     pub fn command_hard_denied(&self, command: &str) -> Option<String> {
-        for token in shell_tokens(command) {
-            if !looks_like_path(token) {
-                continue;
-            }
-            if self.is_hard_denied(&self.resolve(token)) {
-                return Some(token.to_string());
-            }
-        }
-        None
+        crate::path_commands::command_hard_denied(self, command)
     }
 
-    /// Whether a shell command mentions a sensitive file token.
+    /// Whether a shell command mentions a sensitive file path.
     pub fn command_touches_sensitive(&self, command: &str) -> bool {
-        shell_tokens(command)
-            .any(|token| looks_like_path(token) && is_sensitive_file(&self.resolve(token)))
+        crate::path_commands::command_touches_sensitive(self, command)
     }
 
     /// Lexical (non-symlink-resolved) absolute form, for pre-existence checks.
@@ -189,51 +195,6 @@ pub fn expand_home(path: &str, home: &Path) -> PathBuf {
         return home.join(rest);
     }
     PathBuf::from(path)
-}
-
-/// Remove `.` and resolve `..` lexically (no filesystem access).
-pub fn normalize_lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() && !path.is_absolute() {
-                    out.push("..");
-                }
-            }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    if out.as_os_str().is_empty() {
-        PathBuf::from(".")
-    } else {
-        out
-    }
-}
-
-/// Canonicalize as much of the path as exists, then re-append the rest.
-pub fn canonicalize_lenient(path: &Path) -> PathBuf {
-    if let Ok(canon) = std::fs::canonicalize(path) {
-        return canon;
-    }
-    let normalized = normalize_lexical(path);
-    let mut tail: Vec<std::ffi::OsString> = Vec::new();
-    let mut cursor = normalized.as_path();
-    while let Some(parent) = cursor.parent() {
-        if let Some(name) = cursor.file_name() {
-            tail.push(name.to_os_string());
-        }
-        if let Ok(canon) = std::fs::canonicalize(parent) {
-            let mut out = canon;
-            for part in tail.iter().rev() {
-                out.push(part);
-            }
-            return normalize_lexical(&out);
-        }
-        cursor = parent;
-    }
-    normalized
 }
 
 /// Whether `path` is inside `root` (both already canonical/absolute).
@@ -308,25 +269,6 @@ pub fn is_machine_path_rest(rest: &str) -> bool {
     rest.starts_with('~') || is_windows_path_rest(rest) || rest.starts_with('\\')
 }
 
-fn shell_tokens(command: &str) -> impl Iterator<Item = &str> {
-    command
-        .split(|c: char| {
-            c.is_whitespace()
-                || matches!(
-                    c,
-                    ';' | '|' | '&' | '<' | '>' | '(' | ')' | '`' | '"' | '\'' | '\\'
-                )
-        })
-        .filter(|t| !t.is_empty())
-}
-
-fn looks_like_path(token: &str) -> bool {
-    token.starts_with('~')
-        || token.starts_with('/')
-        || token.starts_with('.')
-        || token.contains('/')
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -394,5 +336,34 @@ mod tests {
         );
         assert_eq!(p.command_hard_denied("echo hello"), None);
         assert!(p.command_touches_sensitive("cat /home/u/x/id_rsa"));
+    }
+
+    #[test]
+    fn quoting_and_home_expansion_do_not_hide_hard_denied_paths() {
+        let p = policy();
+        assert_eq!(
+            p.command_hard_denied("cat ~/.ss''h/id_rsa"),
+            Some("~/.ssh/id_rsa".to_string())
+        );
+        assert_eq!(
+            p.command_hard_denied("cat \"$HOME/.aws/credentials\""),
+            Some("/home/u/.aws/credentials".to_string())
+        );
+        assert_eq!(
+            p.command_hard_denied("cat ${HOME}/.ssh/id_ed25519"),
+            Some("/home/u/.ssh/id_ed25519".to_string())
+        );
+    }
+
+    #[test]
+    fn additional_roots_reject_broad_roots() {
+        let p = policy().with_additional_roots(vec![
+            PathBuf::from("/"),
+            PathBuf::from("/home"),
+            PathBuf::from("/home/u"),
+            PathBuf::from("/data/shared"),
+        ]);
+        assert_eq!(p.additional_roots(), &[PathBuf::from("/data/shared")]);
+        assert_eq!(p.check("/data/shared/x"), PathVerdict::Inside);
     }
 }

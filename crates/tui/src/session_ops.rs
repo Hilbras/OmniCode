@@ -176,6 +176,14 @@ impl App {
                     {
                         plan_mode = Some(enabled);
                     }
+                    if let Some(mode) = event
+                        .payload
+                        .get("permission_mode")
+                        .and_then(|v| v.as_str())
+                        && let Some(parsed) = omnicode_config::PermissionMode::parse(mode)
+                    {
+                        self.state.permission_mode = parsed;
+                    }
                 }
                 "swarm_mode_enter" => {
                     self.state.swarm_mode = true;

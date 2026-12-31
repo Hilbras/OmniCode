@@ -35,6 +35,10 @@ pub enum Permission {
 pub struct CallDecision {
     pub permission: Permission,
     pub reason: Option<String>,
+    /// The Ask came from a safety escalation (sensitive file, outside write,
+    /// unrestricted file access), not from the mode default. Shell-policy
+    /// `allow` verdicts may relax the mode default but never this.
+    pub safety_ask: bool,
 }
 
 impl CallDecision {
@@ -42,18 +46,21 @@ impl CallDecision {
         Self {
             permission: Permission::Allow,
             reason: None,
+            safety_ask: false,
         }
     }
-    fn ask(reason: impl Into<String>) -> Self {
+    fn ask_safety(reason: impl Into<String>) -> Self {
         Self {
             permission: Permission::Ask,
             reason: Some(reason.into()),
+            safety_ask: true,
         }
     }
     fn deny(reason: impl Into<String>) -> Self {
         Self {
             permission: Permission::Deny,
             reason: Some(reason.into()),
+            safety_ask: false,
         }
     }
 }
@@ -77,7 +84,15 @@ pub fn action_fingerprint(tool: &str, args: &Value) -> String {
     if tool == "Bash"
         && let Some(command) = args.get("command").and_then(|v| v.as_str())
     {
-        return format!("Bash:{}", command.trim());
+        let cwd = args
+            .get("cwd")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        return match cwd {
+            Some(cwd) => format!("Bash[{cwd}]:{}", command.trim()),
+            None => format!("Bash:{}", command.trim()),
+        };
     }
     let json = serde_json::to_string(args).unwrap_or_else(|_| "null".to_string());
     format!("{tool}:{json}")
@@ -202,21 +217,25 @@ pub fn decide_call(
         }
         PolicyEffect::Ask => {
             if let Some(path) = sensitive {
-                return CallDecision::ask(format!("sensitive file '{path}'"));
+                return CallDecision::ask_safety(format!("sensitive file '{path}'"));
             }
             if let Some(path) = outside_write {
-                return CallDecision::ask(format!("write outside the workspace: '{path}'"));
+                return CallDecision::ask_safety(format!("write outside the workspace: '{path}'"));
             }
             if all_access
                 && meta.side_effect == omnicode_tools::SideEffect::Workspace
                 && meta.name != "Bash"
                 && !yolo
             {
-                return CallDecision::ask(format!("{} has unrestricted file access", meta.name));
+                return CallDecision::ask_safety(format!(
+                    "{} has unrestricted file access",
+                    meta.name
+                ));
             }
             CallDecision {
                 permission: Permission::Ask,
                 reason: None,
+                safety_ask: false,
             }
         }
     }

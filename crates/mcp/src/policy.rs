@@ -22,6 +22,8 @@ pub enum PolicyError {
     Unresolved(String),
     #[error("command {0} is inside the workspace; set allow_workspace_command to allow")]
     WorkspaceCommand(String),
+    #[error("refused unsafe MCP command: {0} (set allow_workspace_command to allow)")]
+    UnsafeCommand(String),
     #[error("empty command")]
     EmptyCommand,
     #[error("invalid command {0:?}")]

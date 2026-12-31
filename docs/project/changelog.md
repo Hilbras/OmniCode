@@ -5,6 +5,26 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — security hardening
+
+- Trust-gated project integrations: `.omnicode/lsp.toml` server overrides and `.omnicode/local.toml`
+  additional dirs load only for a trusted workspace; headless CLI entry points consult
+  `trust.json`; project skill roots stop at the workspace unless anchored by `.git`.
+- Path policy: dangling symlinks resolve to their targets, broad additional roots are rejected,
+  Bash `cwd` is policy-checked and part of the approval fingerprint/preview, and the shell
+  hard-deny scan tracks quoting, `$HOME`, simple assignments and `cd`/`pushd`.
+- Tool/approval safety: Grep no longer regex-tests sensitive files; Grep/Glob skip symlinks;
+  exec-policy `allow` never downgrades a safety Ask; Bash `cwd` shown in approvals; approval
+  previews wrap long lines; concurrent approvals/questions are per-request queued; TUI permission
+  changes write the durable session note and replay hydrates it.
+- Imports/storage: blob CAS keys must be 64-char hex; history restore/revert confined to the
+  workspace; session/plugin imports strip authorization state; archive import caps sizes; session
+  stores use 0700 dirs and 0600 files; wire scan byte offsets are CRLF-safe.
+- MCP/plugins/sandbox/egress: interpreter/runner/env workspace guards, `MCP_*`/`OMNICODE_*` bearer
+  env vars only, bounded stdio/SSE lines, plugin hooks cannot auto-approve and cannot shadow config
+  hooks, fail-closed sandbox preparation, Landlock symlink containment, seccomp x32/clone3,
+  expanded private-IP ranges, broker header control-char rejection and credential TLS guard.
+
 ## v0.1.0 — Wave 0 and runtime foundation
 
 ### Core runtime

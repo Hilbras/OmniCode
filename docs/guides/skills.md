@@ -38,7 +38,10 @@ Skills are discovered from these roots, highest priority first:
 | 90 | `~/.agents/skills` (unless `OMNICODE_USER_GENERIC_SKILLS=false`) | `User` |
 
 Project roots are only included when the workspace is trusted. A folder that is not trusted
-activates nothing from the project.
+activates nothing from the project. Headless CLI entry points (`omnicode prompt`, `sdk serve`,
+`session compact`/`revert`) read the same `<home>/trust.json` record as the TUI; an untrusted
+folder activates no project roots. When no `.git` marker exists on the parent chain, only the
+workspace directory itself is scanned (never shared parents such as `/tmp` or `/`).
 
 ## Trust
 

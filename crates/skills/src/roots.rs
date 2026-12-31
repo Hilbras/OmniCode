@@ -57,6 +57,7 @@ pub fn project_roots(cwd: &Path) -> Vec<SkillRoot> {
     let mut out = Vec::new();
     let mut priority = 200u32;
     let mut dir = Some(cwd.to_path_buf());
+    let mut anchored = false;
     while let Some(current) = dir {
         out.push(SkillRoot::new(
             current.join(".omnicode").join("skills"),
@@ -70,9 +71,15 @@ pub fn project_roots(cwd: &Path) -> Vec<SkillRoot> {
         ));
         priority = priority.saturating_sub(10);
         if current.join(".git").exists() {
+            anchored = true;
             break;
         }
         dir = current.parent().map(|p| p.to_path_buf());
+    }
+    if !anchored {
+        // No git marker anywhere on the chain: only the workspace itself is a
+        // project root, never shared parents such as /tmp or /.
+        out.truncate(2.min(out.len()));
     }
     out
 }

@@ -92,6 +92,9 @@ pub struct SubagentSettings {
     pub hooks: Option<omnicode_hooks::HookRunner>,
     /// Per-turn hard budget inherited from `[budgets]` (spec 0023e).
     pub turn_budget: Option<omnicode_agent::TurnBudget>,
+    /// Parent plan-mode guard inherited by child turns (read-only planning).
+    pub plan_mode: bool,
+    pub plan_file: Option<PathBuf>,
 }
 
 impl SubagentSettings {
@@ -146,6 +149,8 @@ impl SubagentSettings {
             credential_pool: None,
             hooks: None,
             turn_budget: None,
+            plan_mode: false,
+            plan_file: None,
         }
     }
 

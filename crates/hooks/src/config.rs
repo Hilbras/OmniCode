@@ -33,6 +33,7 @@ pub fn def_from_config(hook: &HookConfig, index: usize) -> Result<HookDef, Strin
             .filter(|cwd| !cwd.trim().is_empty())
             .map(std::path::PathBuf::from),
         env: hook.env.clone().into_iter().collect(),
+        allow_approve: true,
     };
     def.validate()
         .map_err(|err| format!("hooks[{index}]: {err}"))?;

@@ -38,14 +38,54 @@ impl CredentialStore {
 
     fn write_values(&self, map: &Map<String, Value>) -> Result<(), EgressError> {
         if let Some(parent) = self.path.parent() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                std::fs::DirBuilder::new()
+                    .recursive(true)
+                    .mode(0o700)
+                    .create(parent)
+                    .map_err(|e| EgressError::Http(format!("credentials dir: {e}")))?;
+            }
+            #[cfg(not(unix))]
             std::fs::create_dir_all(parent)
                 .map_err(|e| EgressError::Http(format!("credentials dir: {e}")))?;
         }
         let text = serde_json::to_vec_pretty(map)
             .map_err(|e| EgressError::Http(format!("credentials encode: {e}")))?;
-        std::fs::write(&self.path, text)
-            .map_err(|e| EgressError::Http(format!("credentials write: {e}")))?;
-        restrict_permissions(&self.path);
+        let parent = self
+            .path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let temp = parent.join(format!(
+            ".credentials.json.tmp-{}-{nanos}",
+            std::process::id()
+        ));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let write = (|| -> std::io::Result<()> {
+            use std::io::Write as _;
+            let mut file = options.open(&temp)?;
+            file.write_all(&text)?;
+            file.sync_data()?;
+            drop(file);
+            std::fs::rename(&temp, &self.path)?;
+            Ok(())
+        })();
+        if let Err(error) = write {
+            let _ = std::fs::remove_file(&temp);
+            return Err(EgressError::Http(format!("credentials write: {error}")));
+        }
         Ok(())
     }
 
@@ -187,15 +227,6 @@ pub fn redact_keys(text: &str, keys: &[String]) -> String {
     }
     out
 }
-
-#[cfg(unix)]
-fn restrict_permissions(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
-}
-
-#[cfg(not(unix))]
-fn restrict_permissions(_path: &Path) {}
 
 #[cfg(test)]
 mod tests {

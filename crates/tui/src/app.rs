@@ -33,10 +33,12 @@ pub struct App {
     pub provider_scope: Option<Vec<String>>,
     /// Running prompt turn (background thread + event channel).
     pub active_turn: Option<ActiveTurn>,
-    /// Tool approval currently waiting for the user.
+    /// Tool approval currently waiting for the user (plus queued requests).
     pub pending_approval: Option<PendingApproval>,
-    /// Pending AskUserQuestion dialog (blocks the worker until answered).
+    pub queued_approvals: std::collections::VecDeque<PendingApproval>,
+    /// Pending AskUserQuestion dialog (plus queued dialogs).
     pub pending_question: Option<PendingQuestion>,
+    pub queued_questions: std::collections::VecDeque<PendingQuestion>,
     /// Activity-pane mode (waiting / thinking / tool / hidden).
     pub activity: ActivityMode,
     /// Wall-clock ms of the last animation tick.
@@ -119,7 +121,9 @@ impl App {
             provider_scope: None,
             active_turn: None,
             pending_approval: None,
+            queued_approvals: std::collections::VecDeque::new(),
             pending_question: None,
+            queued_questions: std::collections::VecDeque::new(),
             activity: ActivityMode::Hidden,
             now_ms: 0,
             started_at: Instant::now(),
@@ -197,6 +201,7 @@ impl App {
                 if let Some(pending) = pending {
                     let _ = pending.tx.send(answer);
                 }
+                self.pending_question = self.queued_questions.pop_front();
                 self.activity = ActivityMode::Waiting;
             }
             return true;
@@ -247,12 +252,7 @@ impl App {
 
         if let Some(pending) = self.pending_approval.as_mut() {
             if let Some(response) = crate::pages::approval::handle_approval_key(pending, ev) {
-                if let Some(turn) = &self.active_turn {
-                    let _ = turn.decision_tx.send(response.clone());
-                }
-                let note = crate::pages::approval::decision_note(response.decision);
-                self.pending_approval = None;
-                self.add_transcript(TranscriptKind::Notice, note);
+                self.resolve_pending_approval(response);
             }
             return true;
         }

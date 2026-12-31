@@ -15,7 +15,10 @@ pub const SECCOMP_MODE_FILTER: usize = 2;
 
 const BPF_LD_W_ABS: u16 = 0x20;
 const BPF_JMP_JEQ_K: u16 = 0x15;
+const BPF_JMP_JSET_K: u16 = 0x45;
 const BPF_RET_K: u16 = 0x06;
+/// x86_64 x32 ABI syscalls carry this bit in `nr` with the same audit arch.
+const X32_SYSCALL_BIT: u32 = 0x4000_0000;
 
 const SECCOMP_DATA_NR_OFFSET: u32 = 0;
 const SECCOMP_DATA_ARCH_OFFSET: u32 = 4;
@@ -91,6 +94,7 @@ impl SeccompArch {
                 320, // kexec_file_load
                 321, // bpf
                 323, // userfaultfd
+                435, // clone3
             ],
             Self::Aarch64 => &[
                 39,  // umount2
@@ -121,6 +125,7 @@ impl SeccompArch {
                 280, // bpf
                 282, // userfaultfd
                 294, // kexec_file_load
+                435, // clone3
             ],
         }
     }
@@ -157,6 +162,22 @@ pub fn build_seccomp_filter(arch: SeccompArch) -> Vec<BpfInsn> {
             k: SECCOMP_DATA_NR_OFFSET,
         },
     ];
+    if arch == SeccompArch::X86_64 {
+        // Reject the x32 ABI: its syscalls share AUDIT_ARCH_X86_64 and would
+        // otherwise fall through the deny list via the 0x4000_0000 bit.
+        insns.push(BpfInsn {
+            code: BPF_JMP_JSET_K,
+            jt: 0,
+            jf: 1,
+            k: X32_SYSCALL_BIT,
+        });
+        insns.push(BpfInsn {
+            code: BPF_RET_K,
+            jt: 0,
+            jf: 0,
+            k: SECCOMP_RET_ERRNO_EPERM,
+        });
+    }
     for nr in arch.denied_syscalls() {
         insns.push(BpfInsn {
             code: BPF_JMP_JEQ_K,

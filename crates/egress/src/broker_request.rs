@@ -145,7 +145,15 @@ pub(crate) fn read_request(
         if !valid_header_name(name.trim()) {
             return Err(ProxyError::bad_request("invalid header name"));
         }
-        headers.push((name.trim().to_string(), value.trim().to_string()));
+        let value = value.trim();
+        // Reject bare CR/LF and other control characters: they would smuggle
+        // extra headers or a second request past the broker's filtering.
+        if value.bytes().any(|b| (b < 0x20 && b != 0x09) || b == 0x7f) {
+            return Err(ProxyError::bad_request(
+                "invalid control character in header value",
+            ));
+        }
+        headers.push((name.trim().to_string(), value.to_string()));
     }
     if headers.iter().any(|(name, value)| {
         name.eq_ignore_ascii_case("transfer-encoding")

@@ -121,22 +121,26 @@ Automatic selection order is `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`, `
 `appcontainer`; non-native backends probe unavailable, so macOS selects `seatbelt` and Windows
 probes `appcontainer`. When `deny_read_paths` is non-empty, only `bwrap+landlock`, `landlock`,
 `seatbelt` and `appcontainer` are considered for auto selection; an explicit pin that is
-unavailable (or cannot enforce the policy) refuses instead of substituting. On Windows,
-`prepare` currently refuses the `appcontainer` backend (typed error) rather than running
-unsandboxed because AppContainer process/ACL/Job application is not yet wired into the task
-launcher; the pure builder and probe are available for tooling and conformance. `bwrap+landlock` needs the `omnicode-sandbox-exec` helper beside the executable (or in
+unavailable (or cannot enforce the policy) refuses instead of substituting. Auto mode fails
+closed (`Denied`, never unsandboxed) when the selected backend fails to build, when
+`deny_read_paths` is set but no capable backend is available, or when the Windows `appcontainer`
+backend is selected (its process/ACL/Job application is not yet wired into the task launcher; the
+pure builder and probe remain available for tooling and conformance). `bwrap+landlock` needs the `omnicode-sandbox-exec` helper beside the executable (or in
 an ancestor, `PATH`, or `OMNICODE_SANDBOX_HELPER`); without it the composed backend probes
 unavailable and auto selection falls to `landlock`. `deny_read_paths` are enforced by splitting an
 allowed directory into create/remove rights on the parent plus explicit rules for non-denied
 children (symlinks are not followed; new files created directly in a directory containing a denied
-path are not readable). Optional cgroup v2 limits use a writable delegated root
+path are not readable). `write_allowlist` entries are canonicalized and re-checked against the
+workspace so a workspace symlink cannot widen the Landlock ruleset. The seccomp filter rejects the
+x86_64 x32 ABI bit (`0x4000_0000`) and `clone3`. Optional cgroup v2 limits use a writable delegated root
 (`OMNICODE_SANDBOX_CGROUP_ROOT`, default `/sys/fs/cgroup`); unprivileged hosts usually report
 cgroup limits unavailable.
 
 Modes:
 
 - `off` — never wrap commands.
-- `auto` — wrap when a backend is available; otherwise run directly and record the reason.
+- `auto` — wrap when a backend is available; otherwise run directly and record the reason (a
+  probed backend that fails to build, or a configured `deny_read_paths`, still refuses).
 - `required` — refuse to run when no backend is available.
 
 ## Egress broker

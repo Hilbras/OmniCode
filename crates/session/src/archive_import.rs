@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use omnicode_protocol::{EventRecord, SessionId, SessionMeta};
@@ -13,11 +13,17 @@ use zip::ZipArchive;
 
 use crate::archive::{ImportOptions, ImportResult, unique_suffix};
 use crate::archive_format::{
-    ARCHIVE_KIND_SESSION, ArchiveManifest, ArchivePath, classify_archive_path, validate_wire_bytes,
+    ARCHIVE_KIND_SESSION, ArchiveManifest, ArchivePath, classify_archive_path,
+    is_import_authorization_event, reseal_wire_bytes, validate_wire_bytes,
 };
 use crate::crypto;
 use crate::transfer_error::{ImportConflictError, SessionTransferError, TransferResult};
 use crate::{MAIN_AGENT, SessionStore};
+
+/// Import safety caps (zip-bomb and unbounded-buffering guards).
+pub const MAX_ARCHIVE_ENTRIES: usize = 4096;
+pub const MAX_ARCHIVE_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_ARCHIVE_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 
 impl SessionStore {
     /// Import a session archive from a path.
@@ -45,9 +51,21 @@ impl SessionStore {
         } else {
             raw.to_vec()
         };
+        if zip_bytes.len() as u64 > MAX_ARCHIVE_TOTAL_BYTES {
+            return Err(SessionTransferError::InvalidArchive(format!(
+                "archive exceeds {MAX_ARCHIVE_TOTAL_BYTES} bytes"
+            )));
+        }
         let mut zip = ZipArchive::new(Cursor::new(&zip_bytes))
             .map_err(|error| SessionTransferError::Zip(error.to_string()))?;
+        if zip.len() > MAX_ARCHIVE_ENTRIES {
+            return Err(SessionTransferError::InvalidArchive(format!(
+                "archive has too many entries ({})",
+                zip.len()
+            )));
+        }
         let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        let mut total_bytes: u64 = 0;
         for index in 0..zip.len() {
             let mut member = zip
                 .by_index(index)
@@ -66,8 +84,26 @@ impl SessionStore {
                     "duplicate archive entry '{name}'"
                 )));
             }
+            if member.size() > MAX_ARCHIVE_ENTRY_BYTES {
+                return Err(SessionTransferError::InvalidArchive(format!(
+                    "archive entry '{name}' exceeds {MAX_ARCHIVE_ENTRY_BYTES} bytes"
+                )));
+            }
             let mut bytes = Vec::new();
-            std::io::copy(&mut member, &mut bytes)?;
+            (&mut member)
+                .take(MAX_ARCHIVE_ENTRY_BYTES + 1)
+                .read_to_end(&mut bytes)?;
+            if bytes.len() as u64 > MAX_ARCHIVE_ENTRY_BYTES {
+                return Err(SessionTransferError::InvalidArchive(format!(
+                    "archive entry '{name}' exceeds {MAX_ARCHIVE_ENTRY_BYTES} bytes"
+                )));
+            }
+            total_bytes = total_bytes.saturating_add(bytes.len() as u64);
+            if total_bytes > MAX_ARCHIVE_TOTAL_BYTES {
+                return Err(SessionTransferError::InvalidArchive(format!(
+                    "archive expands beyond {MAX_ARCHIVE_TOTAL_BYTES} bytes"
+                )));
+            }
             files.insert(name, bytes);
         }
         let manifest_bytes = files
@@ -92,11 +128,18 @@ impl SessionStore {
 
         let mut wires: Vec<(String, Vec<u8>, Vec<EventRecord>)> = Vec::new();
         let mut blob_entries: Vec<(String, &Vec<u8>)> = Vec::new();
+        let mut history: Option<&Vec<u8>> = None;
         for (path, bytes) in &files {
             match classify_archive_path(path) {
                 ArchivePath::Wire { agent } => {
-                    let records = validate_wire_bytes(bytes, &meta.id, &agent)?;
-                    wires.push((agent, bytes.clone(), records));
+                    let mut records = validate_wire_bytes(bytes, &meta.id, &agent)?;
+                    // Drop forged permission/approval/swarm/compaction state so
+                    // an imported session cannot change local enforcement.
+                    records.retain(|record| {
+                        !is_import_authorization_event(&record.kind, &record.payload)
+                    });
+                    let sealed = reseal_wire_bytes(&records)?;
+                    wires.push((agent, sealed, records));
                 }
                 ArchivePath::Blob { hash } => {
                     let actual = crate::archive_format::blake3_hex(bytes);
@@ -109,9 +152,11 @@ impl SessionStore {
                     }
                     blob_entries.push((hash, bytes));
                 }
+                ArchivePath::History => {
+                    history = Some(bytes);
+                }
                 ArchivePath::Meta
                 | ArchivePath::State
-                | ArchivePath::History
                 | ArchivePath::Plan
                 | ArchivePath::IgnoreLog => {}
                 ArchivePath::Debug | ArchivePath::Disallowed => {
@@ -120,6 +165,9 @@ impl SessionStore {
                     )));
                 }
             }
+        }
+        if let Some(bytes) = history {
+            validate_history(bytes)?;
         }
         if !wires.iter().any(|(agent, _, _)| agent == MAIN_AGENT) {
             return Err(SessionTransferError::InvalidArchive(
@@ -177,6 +225,51 @@ impl SessionStore {
             events,
         })
     }
+}
+
+/// Validate imported `history/turns.jsonl`: every line must be a JSON object
+/// and every file hash must be a valid 64-char lowercase hex digest (or null).
+fn validate_history(bytes: &[u8]) -> TransferResult<()> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| SessionTransferError::InvalidArchive("history is not UTF-8".into()))?;
+    for (index, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let value: Value = serde_json::from_str(line).map_err(|error| {
+            SessionTransferError::InvalidArchive(format!(
+                "history line {} is not valid JSON: {error}",
+                index + 1
+            ))
+        })?;
+        let Some(files) = value.get("files").and_then(Value::as_array) else {
+            continue;
+        };
+        for file in files {
+            match file.get("path").and_then(Value::as_str) {
+                Some(path) if !path.is_empty() && !path.contains('\0') => {}
+                _ => {
+                    return Err(SessionTransferError::InvalidArchive(format!(
+                        "history line {} has an invalid file path",
+                        index + 1
+                    )));
+                }
+            }
+            for field in ["before_hash", "after_hash"] {
+                match file.get(field) {
+                    None | Some(Value::Null) => {}
+                    Some(Value::String(hash)) if crate::archive_format::is_hex_hash(hash) => {}
+                    _ => {
+                        return Err(SessionTransferError::InvalidArchive(format!(
+                            "history line {} has an invalid {field}",
+                            index + 1
+                        )));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn verify_manifest(

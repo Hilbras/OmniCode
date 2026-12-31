@@ -246,7 +246,7 @@ fn prepare_with_probe_builds_each_backend() {
     }
     assert!(matches!(
         prepare(req(SandboxMode::Auto, denied, &probe, Some("bwrap"))),
-        SandboxPreparation::Direct { reason: Some(reason) } if reason.contains("deny_read_paths")
+        SandboxPreparation::Denied { message } if message.contains("deny_read_paths")
     ));
 
     // Public builder entry points are callable directly.

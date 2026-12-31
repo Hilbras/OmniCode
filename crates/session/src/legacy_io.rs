@@ -52,10 +52,7 @@ impl SessionStore {
         let log = WireLog::new(self.wire_path(&id, &AgentId::parse(MAIN_AGENT)?));
         for val in records_val {
             let rec: EventRecord = serde_json::from_value(val.clone())?;
-            if matches!(
-                rec.kind.as_str(),
-                "execution_claimed" | "execution_released"
-            ) {
+            if crate::archive_format::is_import_authorization_event(&rec.kind, &rec.payload) {
                 continue;
             }
             let copy = EventRecord::new(id.as_str(), MAIN_AGENT, rec.kind, rec.ts, rec.payload);

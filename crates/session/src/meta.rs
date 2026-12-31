@@ -64,7 +64,19 @@ pub(crate) fn write_meta(path: &Path, meta: &SessionMeta) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(meta)?)?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    {
+        use std::io::Write as _;
+        options
+            .open(&tmp)?
+            .write_all(&serde_json::to_vec_pretty(meta)?)?;
+    }
     fs::rename(&tmp, path)?;
     Ok(())
 }

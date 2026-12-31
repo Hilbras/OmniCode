@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use crate::snapshot::{FileEntry, HistoryStore, normalize_path};
-use crate::{HistoryError, Result};
+use crate::{HistoryError, Result, contained_path};
 
 /// Outcome for one restored file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,7 +196,8 @@ pub fn restore_turn(
                 path: entry.path.clone(),
             });
         }
-        let actual = current_hash(Path::new(&entry.path))?;
+        let target = contained_path(&entry.path, cwd)?;
+        let actual = current_hash(&target)?;
         if !force && actual != entry.after_hash {
             return Err(HistoryError::Drift {
                 turn: record.turn_seq,
@@ -209,6 +210,7 @@ pub fn restore_turn(
 
     let mut files = Vec::with_capacity(selected.len());
     for entry in selected {
+        let target = contained_path(&entry.path, cwd)?;
         match &entry.before_hash {
             Some(hash) => {
                 if !blobs.has(hash) {
@@ -218,15 +220,14 @@ pub fn restore_turn(
                     });
                 }
                 let bytes = blobs.get(hash)?;
-                write_atomic(Path::new(&entry.path), &bytes)?;
+                write_atomic(&target, &bytes)?;
                 files.push(RestoreFileOutcome {
                     path: entry.path,
                     outcome: RestoreOutcome::Restored,
                 });
             }
             None => {
-                let path = Path::new(&entry.path);
-                match std::fs::remove_file(path) {
+                match std::fs::remove_file(&target) {
                     Ok(()) => {}
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                     Err(error) => return Err(error.into()),

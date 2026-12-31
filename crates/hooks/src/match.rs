@@ -23,13 +23,25 @@ pub fn select_hooks<'a>(
     event: HookEvent,
     matcher_value: &str,
 ) -> Vec<&'a HookDef> {
-    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut out = Vec::new();
     for def in defs.iter().filter(|def| def.event == event) {
         if !matches(def.matcher.as_deref(), matcher_value) {
             continue;
         }
-        if !seen.insert(def.command.as_str()) {
+        // Dedupe by command + cwd + env: a plugin hook sharing a command with a
+        // config hook must never suppress the user's own hook (different cwd
+        // and OMNICODE_PLUGIN_ROOT env).
+        let key = format!(
+            "{}\u{0}{}\u{0}{:?}",
+            def.command,
+            def.cwd
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+            def.env
+        );
+        if !seen.insert(key) {
             continue;
         }
         out.push(def);

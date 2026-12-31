@@ -10,12 +10,20 @@ use crate::theme::Palette;
 pub fn preview_lines(request: &ApprovalRequest) -> Vec<String> {
     match request.tool_name.as_str() {
         "Bash" => {
-            let command = request
+            let mut out = Vec::new();
+            if let Some(cwd) = request
                 .args
-                .get("command")
+                .get("cwd")
                 .and_then(|v| v.as_str())
-                .unwrap_or("");
-            command.lines().map(str::to_string).collect()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                out.push(format!("cwd: {cwd}"));
+            }
+            if let Some(command) = request.args.get("command").and_then(|v| v.as_str()) {
+                out.extend(command.lines().map(str::to_string));
+            }
+            out
         }
         "Write" | "RestoreFile" => {
             let path = args_path(&request.args);
@@ -82,6 +90,20 @@ fn args_path(args: &serde_json::Value) -> String {
         .to_string()
 }
 
+/// Hard-wrap one preview line at `width` characters so no part of a long
+/// command is silently clipped by the terminal.
+fn wrap_preview_line(line: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    if line.is_empty() {
+        return vec![String::new()];
+    }
+    let chars: Vec<char> = line.chars().collect();
+    chars
+        .chunks(width)
+        .map(|chunk| chunk.iter().collect())
+        .collect()
+}
+
 /// Render the expanded approval preview for the given terminal height.
 pub fn preview_rows(
     request: &ApprovalRequest,
@@ -91,7 +113,11 @@ pub fn preview_rows(
     palette: &Palette,
 ) -> Vec<Line<'static>> {
     let w = (width as usize).max(20);
-    let body = preview_lines(request);
+    let inner = w.saturating_sub(2).max(1);
+    let body: Vec<String> = preview_lines(request)
+        .iter()
+        .flat_map(|line| wrap_preview_line(line, inner))
+        .collect();
     let body_room = (height as usize).saturating_sub(5).max(1);
     let max_scroll = body.len().saturating_sub(body_room);
     let scroll = scroll.min(max_scroll);

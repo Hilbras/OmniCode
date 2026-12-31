@@ -44,7 +44,16 @@ pub fn run(cmd: &SdkCmd, home: &Path) -> Result<(), String> {
         }
         SdkCmd::Serve => {
             let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-            let harness = std::sync::Arc::new(Harness::open(home).map_err(|e| e.to_string())?);
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let trusted = omnicode_tui::trust_store::is_trusted(home, &cwd);
+            let harness = std::sync::Arc::new(
+                Harness::with_options(
+                    omnicode_sdk::harness::HarnessOptions::new(home)
+                        .with_cwd(&cwd)
+                        .with_trusted(trusted),
+                )
+                .map_err(|e| e.to_string())?,
+            );
             let dispatcher = std::sync::Arc::new(Dispatcher::new(harness));
             let mut channel = StdioChannel::new();
             rt.block_on(channel.serve_stdio(dispatcher))

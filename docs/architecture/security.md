@@ -16,8 +16,9 @@ independent of model behavior.
 | Tool → filesystem | Path policy, read-before-write cache, plan-mode guard, sandbox |
 | Tool → network | Egress broker (https only, no private targets unless allowed, redirect re-check) |
 | Tool child → secrets | Egress injects provider keys; children get a minimal environment |
-| Plugin / skill / hook → code | Declarative manifests, explicit permissions, fail-open hooks |
-| Session storage | Hash-chained logs, atomic writes, typed corruption handling |
+| Plugin / skill / hook → code | Declarative manifests, explicit permissions, plugin hooks cannot auto-approve, fail-open hooks |
+| Session storage | Hash-chained logs, atomic writes, typed corruption handling, 0700 dirs / 0600 files |
+| Imported sessions | Untrusted: repeated paths/hashes validated, authorization events stripped, restore confined to workspace |
 
 ## Permission layers
 
@@ -37,7 +38,8 @@ independent of model behavior.
 4. **Shell policy** parses `Bash` commands with tree-sitter-bash; dangerous commands ask and
    exec-policy rules can deny in every mode.
 5. **Hooks** run after static/shell denies and before approval; an approve can never override a
-   static deny.
+   static deny. Plugin-contributed hooks may block or allow but can never auto-approve
+   (`allow_approve = false`); a plugin hook with the same command never suppresses a config hook.
 6. **Approval** is the last step only when the decision is `ask`.
 
 `manual` asks for nearly everything, `auto` asks for risky actions, `yolo` never asks — but
@@ -54,7 +56,14 @@ paths consult a machine case-insensitivity hook when known.
 
 Default hard-deny: `~/.ssh/**`, `~/.aws/**`, `~/.gnupg/**`, `**/.env`, `**/.env.*`. A hard deny is
 refused regardless of mode or approval. Sensitive files and outside-workspace writes escalate to
-`ask` in `auto` mode.
+`ask` in `auto` mode. The Bash hard-deny scan reconstructs shell words (quotes, backslashes,
+`$HOME`/`${HOME}`, simple `var=path` assignments, `cd`/`pushd` directory changes) so quoting and
+relative-path tricks do not hide a hard-denied path from the policy layer; the OS sandbox remains
+the enforcement boundary. Path resolution follows dangling symlinks, so a workspace symlink aimed
+outside the workspace cannot hide its target, and `additional_dirs` roots that are `/`, home, or
+ancestors of home/the workspace are rejected. Project `.omnicode/local.toml` additional dirs and
+`.omnicode/lsp.toml` server overrides load only for a trusted workspace (the TUI trust gate, or
+`<home>/trust.json` for headless CLI entry points).
 
 ## Sandbox
 
@@ -70,7 +79,12 @@ Seatbelt (plain `bwrap` and `seccomp` refuse it; AppContainer models it in its p
 cgroup v2 memory/pids limits apply when a writable delegated cgroup root is available. Modes:
 `off`, `auto`, `required`; auto chooses by `bwrap`, `bwrap+landlock`, `landlock`, `seccomp`,
 `seatbelt`, `appcontainer` order (non-native probes unavailable) and a backend pin never
-substitutes another backend. Required mode refuses when no usable backend exists.
+substitutes another backend. Required mode refuses when no usable backend exists. Auto mode also
+fails closed (`Denied`, never unsandboxed) when the selected backend fails to build, when
+`deny_read_paths` is configured but no capable backend is available, and when AppContainer
+execution is not wired. `write_allowlist` entries are canonicalized before containment is checked
+so a workspace symlink cannot widen the ruleset; the seccomp filter rejects the x86_64 x32 ABI bit
+(`0x4000_0000`) and `clone3`.
 
 ## Egress
 
@@ -86,14 +100,25 @@ All outbound HTTP uses `crates/egress` over rustls:
   for plain HTTP, DNS pinning with private-address refusal, and a minimal proxy-only child
   environment (secret env vars dropped). HTTPS `CONNECT` tunnels are allowlisted and DNS-pinned but
   not TLS-terminated. Without a proxy path (network-isolated sandbox and no explicit
-  `network_shared`) the command is refused with the existing hosts copy.
+  `network_shared`) the command is refused with the existing hosts copy. Because proxy environment
+  variables are cooperative, a `hosts` rule is not a hard confinement boundary for an uncooperative
+  process without an isolated network namespace.
+- Private-address checks also reject NAT64 (`64:ff9b::/32`), 6to4 (`2002::/16`), Teredo
+  (`2001::/32`), multicast, site-local, `0.0.0.0/8`, multicast and reserved IPv4 ranges.
+- The broker rejects control characters in header names/values (no bare CR/LF smuggling), refuses
+  plaintext `http://` requests for hosts with injected credentials (use `CONNECT`), and SSE/stdio
+  MCP streams are size-bounded.
 
 ## Secrets
 
 - Provider API keys live in `~/.omnicode/credentials.json` (mode 0600) or environment variables.
 - Keys are injected only by the egress broker at request time; tool children receive a minimal
   environment.
-- MCP stdio children run with a sanitized environment unless `inherit_env` is set.
+- MCP stdio children run with a sanitized environment unless `inherit_env` is set. Unless
+  `allow_workspace_command` is set, interpreter inline/loader flags (`node -e`, `python3 -m`,
+  `sh -c`, ...), runner commands in the workspace (`npm`/`npx`/`cargo`/`make`, ...) and
+  code-injecting environment keys (`NODE_OPTIONS`, `PYTHONPATH`, `LD_PRELOAD`, ...) are refused.
+  Remote `bearer_token_env_var` may only name `MCP_*` or `OMNICODE_*` variables.
 - Hooks receive only a minimal environment whitelist plus their rule `env`.
 - Memory records marked `secret` never reach retrieval, prompt injection, exports or providers.
 
@@ -107,4 +132,9 @@ non-secret records auto-inject into prompts.
 
 Every event is hash-chained with BLAKE3. Corruption is repaired to the valid prefix with a typed
 error; the store never panics on a corrupt log. The SQLite projection is rebuildable and never the
-source of truth.
+source of truth. Blob keys must be 64-character lowercase hex digests (no path traversal). Session
+archive import caps entry count/size (zip-bomb guard) and legacy JSON import drops authorization
+state (`note.permission_mode`, `approval_decided`, swarm/plan toggles, `compaction_applied`).
+History restore/revert resolves recorded paths and refuses any target outside the session
+workspace (including symlink targets). Wire scanning and import agree on byte offsets (raw lines,
+CRLF-safe, blank lines rejected by import).

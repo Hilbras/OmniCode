@@ -36,7 +36,17 @@ fn resolve_lenient(raw: &str, work_dir: &Path) -> Option<PathBuf> {
 
 /// Effective additional workspace roots: config `[workspace] additional_dirs`
 /// followed by `.omnicode/local.toml` entries, deduped in order.
+///
+/// Project-local `.omnicode/local.toml` entries are honored only for a
+/// trusted workspace ([`additional_dirs_trusted`]).
 pub fn additional_dirs(config: &Config, work_dir: &Path) -> Vec<PathBuf> {
+    additional_dirs_trusted(config, work_dir, true)
+}
+
+/// Like [`additional_dirs`], but `.omnicode/local.toml` (repo-controlled) is
+/// ignored unless `trusted`. Config `[workspace] additional_dirs` come from
+/// user-owned config and always apply.
+pub fn additional_dirs_trusted(config: &Config, work_dir: &Path, trusted: bool) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     let mut push = |raw: &str| {
         if let Some(path) = resolve_lenient(raw, work_dir)
@@ -48,7 +58,7 @@ pub fn additional_dirs(config: &Config, work_dir: &Path) -> Vec<PathBuf> {
     for raw in &config.workspace.additional_dirs {
         push(raw);
     }
-    if let Ok(local) = read_local_workspace(work_dir) {
+    if trusted && let Ok(local) = read_local_workspace(work_dir) {
         for raw in &local.additional_dirs {
             push(raw);
         }
@@ -58,7 +68,16 @@ pub fn additional_dirs(config: &Config, work_dir: &Path) -> Vec<PathBuf> {
 
 /// Effective additional workspace roots as display strings (prompt context).
 pub fn additional_dir_strings(config: &Config, work_dir: &Path) -> Vec<String> {
-    additional_dirs(config, work_dir)
+    additional_dir_strings_trusted(config, work_dir, true)
+}
+
+/// Like [`additional_dir_strings`], gating project-local entries on trust.
+pub fn additional_dir_strings_trusted(
+    config: &Config,
+    work_dir: &Path,
+    trusted: bool,
+) -> Vec<String> {
+    additional_dirs_trusted(config, work_dir, trusted)
         .into_iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect()

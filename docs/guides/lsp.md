@@ -70,6 +70,12 @@ Unknown keys, empty commands/extensions and custom servers missing
 selected by their `extensions`; `language_ids` overrides extension → languageId
 mapping.
 
+**Trust:** `.omnicode/lsp.toml` server overrides (including `command`/`args`/`env`)
+load only for a **trusted** workspace (the TUI trust gate, or `<home>/trust.json`
+for headless CLI entry points). An untrusted workspace uses the built-in server
+defaults only. The trust screen discloses a project LSP config before trusting,
+because it runs the commands it defines.
+
 ## Lifecycle and SDK wiring
 
 `crates/lsp` (`omnicode-lsp`) runs a JSON-RPC client over the child's

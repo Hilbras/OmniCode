@@ -221,7 +221,6 @@ pub(crate) fn execute_prompt_turn(
         handle.home(),
     )?);
     agent_config.statement_policy = crate::policy_gate::policy(config);
-
     // Per-session AGENTS.md hints: skip files already in the startup prompt.
     crate::runtime_helpers::configure_session_runtime(&mut agent_config, handle, cwd);
 
@@ -249,7 +248,6 @@ pub(crate) fn execute_prompt_turn(
     );
     let swarm_mode_active =
         crate::swarm_runtime::apply_agent_config(&mut agent_config, handle, &swarm_settings);
-
     // Request projection: the model sees a projected clone of the history.
     agent_config.project_request = crate::compaction_runtime::request_projector(config, window);
     agent_config.ask_user = question.map(omnicode_tools::question::QuestionHook::from_callback);
@@ -266,6 +264,8 @@ pub(crate) fn execute_prompt_turn(
         approval.clone(),
         agent_config.shell_policy.clone(),
         cancel.clone(),
+        plan_mode,
+        plan_file.as_deref(),
     )?;
     agent_config.subagent_port = Some(Arc::new(subagent_runner));
     agent_config.task_port = Some(task_manager.clone());

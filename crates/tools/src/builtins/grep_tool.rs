@@ -160,14 +160,19 @@ impl Tool for GrepTool {
                 break;
             }
             let Ok(entry) = entry else { continue };
+            // Never follow symlinked walker entries: denial/sensitive checks
+            // are lexical and would miss a link's target.
+            if entry.path_is_symlink() {
+                continue;
+            }
             let path = entry.path();
             if !path.is_file() {
                 continue;
             }
+            // Sensitive files are filtered by path only; never read or regex-
+            // test their contents (a match test would be a content oracle).
             if crate::sensitive::is_sensitive_file(path) {
-                if sensitive_would_match(&regex, multiline, path) {
-                    filtered.push(display_rel(&ctx.cwd, &root, path));
-                }
+                filtered.push(display_rel(&ctx.cwd, &root, path));
                 continue;
             }
             if ctx.search_path_blocked(path) {
@@ -235,33 +240,6 @@ impl Tool for GrepTool {
             output_truncated,
         };
         render(files, &opts)
-    }
-}
-
-/// Test whether a sensitive file would have matched, without ever exposing its
-/// content: only the path/count is reported as filtered.
-fn sensitive_would_match(regex: &regex::Regex, multiline: bool, path: &std::path::Path) -> bool {
-    if std::fs::metadata(path)
-        .ok()
-        .is_some_and(|meta| meta.len() > SEARCH_MAX_FILE_BYTES)
-    {
-        return false;
-    }
-    let Ok(bytes) = std::fs::read(path) else {
-        return false;
-    };
-    if bytes.contains(&0) {
-        return false;
-    }
-    let Ok(text) = std::str::from_utf8(&bytes) else {
-        return false;
-    };
-    if multiline {
-        regex.is_match(text)
-    } else {
-        split_lines_with_starts(text)
-            .iter()
-            .any(|(_, line)| regex.is_match(line))
     }
 }
 

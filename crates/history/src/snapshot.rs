@@ -212,11 +212,24 @@ impl HistoryStore {
         if record.files.is_empty() {
             return Ok(false);
         }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&self.root)?;
+        }
+        #[cfg(not(unix))]
         std::fs::create_dir_all(&self.root)?;
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.turns_path())?;
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(self.turns_path())?;
         let line = serde_json::to_string(&record)?;
         file.write_all(line.as_bytes())?;
         file.write_all(b"\n")?;

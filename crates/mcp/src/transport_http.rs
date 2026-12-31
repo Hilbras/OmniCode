@@ -73,11 +73,24 @@ pub fn remote_headers_with(
     Ok(headers)
 }
 
-/// Environment-backed [`remote_headers_with`] (`std::env::var`).
+/// Environment-backed [`remote_headers_with`] (`std::env::var`). Only
+/// dedicated `MCP_*` / `OMNICODE_*` variables may be read from the ambient
+/// process environment, so a config cannot exfiltrate provider credentials.
 pub fn remote_headers(
     config: &RemoteConfig,
     transport_label: &str,
 ) -> crate::Result<Vec<(String, String)>> {
+    if let Some(var) = config
+        .bearer_token_env_var
+        .as_deref()
+        .map(str::trim)
+        .filter(|var| !var.is_empty())
+        && !(var.starts_with("MCP_") || var.starts_with("OMNICODE_"))
+    {
+        return Err(McpError::Config(format!(
+            "MCP {transport_label} bearer token env var \"{var}\" must start with MCP_ or OMNICODE_"
+        )));
+    }
     remote_headers_with(config, transport_label, |var| std::env::var(var).ok())
 }
 

@@ -146,8 +146,13 @@ pub fn revert(
     files: bool,
     force: bool,
 ) -> Result<(), String> {
-    let harness = Harness::with_options(HarnessOptions::new(home).with_cwd(cwd))
-        .map_err(|error| error.message)?;
+    let trusted = omnicode_tui::trust_store::is_trusted(home, cwd);
+    let harness = Harness::with_options(
+        HarnessOptions::new(home)
+            .with_cwd(cwd)
+            .with_trusted(trusted),
+    )
+    .map_err(|error| error.message)?;
     let request = omnicode_sdk::RevertRequest { turn, files, force };
     let report = harness
         .revert_session(id, request)

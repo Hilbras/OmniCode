@@ -51,6 +51,8 @@ pub enum KernelError {
     SessionExists(String),
     #[error("invalid state: {0}")]
     InvalidState(String),
+    #[error("invalid blob key: {0:?}")]
+    InvalidBlobKey(String),
     #[error(
         "inbox conflict for item {item_id}: already admitted as {existing_kind} in session {existing_session} (requested {requested_kind} in {requested_session})"
     )]

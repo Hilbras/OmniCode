@@ -9,9 +9,10 @@ use omnicode_lsp::{LspError, LspOutput, LspPool};
 use omnicode_tools::{LspOperation, LspPort, LspRequest, LspResult};
 
 /// Default host LSP port for a session rooted at `workspace` (lazy pool).
-pub fn lsp_port_for(workspace: &Path) -> Arc<dyn LspPort> {
+/// Project `.omnicode/lsp.toml` server overrides load only when `trusted`.
+pub fn lsp_port_for(workspace: &Path, trusted: bool) -> Arc<dyn LspPort> {
     Arc::new(SessionLspPort {
-        pool: Arc::new(LspPool::new(workspace)),
+        pool: Arc::new(LspPool::new_trusted(workspace, trusted)),
     })
 }
 
@@ -20,7 +21,7 @@ pub fn port_for(options: &crate::harness::HarnessOptions) -> Arc<dyn LspPort> {
     options
         .lsp_port
         .clone()
-        .unwrap_or_else(|| lsp_port_for(&options.cwd))
+        .unwrap_or_else(|| lsp_port_for(&options.cwd, options.trusted))
 }
 
 impl crate::session::SessionHandle {

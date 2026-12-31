@@ -90,7 +90,7 @@ pub enum ArchivePath {
     Disallowed,
 }
 
-fn is_hex_hash(value: &str) -> bool {
+pub fn is_hex_hash(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
@@ -143,6 +143,34 @@ pub fn classify_archive_path(path: &str) -> ArchivePath {
     ArchivePath::Disallowed
 }
 
+/// Events that grant permissions/approval state (or derived history state)
+/// and must never be imported from an untrusted session document or archive.
+pub(crate) fn is_import_authorization_event(kind: &str, payload: &serde_json::Value) -> bool {
+    match kind {
+        "execution_claimed" | "execution_released" | "approval_requested" | "approval_decided"
+        | "swarm_mode_enter" | "swarm_mode_exit" | "compaction_applied" => true,
+        "note" => payload.get("permission_mode").is_some() || payload.get("plan_mode").is_some(),
+        _ => false,
+    }
+}
+
+/// Rebuild a wire log from records with a fresh valid BLAKE3 chain (used after
+/// import-time filtering).
+pub(crate) fn reseal_wire_bytes(records: &[EventRecord]) -> TransferResult<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut prev = String::new();
+    for (index, record) in records.iter().enumerate() {
+        let mut copy = record.clone();
+        let seq = index as u64 + 1;
+        omnicode_kernel::chain::seal(&mut copy, seq, &prev);
+        prev = copy.hash.clone();
+        let line = serde_json::to_vec(&copy)?;
+        out.extend_from_slice(&line);
+        out.push(b'\n');
+    }
+    Ok(out)
+}
+
 /// Parse and validate one agent's wire log bytes (chain links, ids, seqs).
 pub fn validate_wire_bytes(
     bytes: &[u8],
@@ -156,7 +184,10 @@ pub fn validate_wire_bytes(
     let mut next_seq = 1u64;
     for (line_idx, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
-            continue;
+            return Err(SessionTransferError::InvalidArchive(format!(
+                "wire line {} is blank",
+                line_idx + 1
+            )));
         }
         let record: EventRecord = serde_json::from_str(line).map_err(|error| {
             SessionTransferError::InvalidArchive(format!(

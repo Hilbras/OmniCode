@@ -20,8 +20,10 @@ pub fn run_prompt(
     agent: Option<&AgentSelection>,
 ) -> Result<(), String> {
     let cwd = cwd.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let trusted = omnicode_tui::trust_store::is_trusted(home, &cwd);
     let mut options = omnicode_sdk::harness::HarnessOptions::new(home)
         .with_cwd(&cwd)
+        .with_trusted(trusted)
         .with_print_mode(true);
     options.skills_enabled = true;
     let harness = Harness::with_options(options).map_err(|e| e.message)?;

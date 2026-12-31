@@ -151,6 +151,39 @@ impl HookSet {
             })
             .collect();
         let decision = resolve_decision(event, &results);
+        // Hooks that may not approve (plugin-contributed) cannot contribute an
+        // Approve decision: downgrade their approval to a plain allow.
+        let decision = match decision {
+            Some(decision) => {
+                let approved_only_by_restricted = matched.iter().enumerate().all(|(index, def)| {
+                    def.allow_approve
+                        || results
+                            .get(index)
+                            .is_none_or(|result| result.action != crate::types::HookAction::Approve)
+                });
+                if approved_only_by_restricted {
+                    Some(decision)
+                } else {
+                    let effective: Vec<crate::types::HookResult> = results
+                        .iter()
+                        .zip(matched.iter())
+                        .map(|(result, def)| {
+                            if !def.allow_approve
+                                && result.action == crate::types::HookAction::Approve
+                            {
+                                let mut downgraded = result.clone();
+                                downgraded.action = crate::types::HookAction::Allow;
+                                downgraded
+                            } else {
+                                result.clone()
+                            }
+                        })
+                        .collect();
+                    resolve_decision(event, &effective)
+                }
+            }
+            None => None,
+        };
         HookOutcome {
             matched: matched.len(),
             results,

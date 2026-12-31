@@ -87,6 +87,16 @@ fn long_command_shows_hidden_lines_hint_and_full_preview() {
     ));
     assert!(rendered.contains("Approval preview · Bash"), "{rendered}");
     assert!(rendered.contains("ctrl+e/Esc back"), "{rendered}");
+    // The wrapped preview keeps the tail reachable (no silent horizontal clip).
+    let tail_view = render_text(&omnicode_tui::pages::approval_preview::preview_rows(
+        &pending.request,
+        usize::MAX,
+        70,
+        20,
+        &palette,
+    ));
+    let compact: String = tail_view.chars().filter(|c| *c != '\n').collect();
+    assert!(compact.contains("evil.example"), "{tail_view}");
 
     // Esc collapses the preview; Esc again rejects; nothing responds while previewing.
     assert!(handle_approval_key(&mut pending, &key(KeyCode::Escape)).is_none());

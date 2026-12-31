@@ -59,6 +59,9 @@ pub enum PageAction {
     Exit,
     /// Close and show a notice in the transcript.
     Notice(String),
+    /// Permission mode chosen from the picker: sync the durable session
+    /// override, persist config and show the notice.
+    PermissionMode(omnicode_config::PermissionMode),
     /// Close and print an error in the transcript.
     Error(String),
     /// First-run trust accepted (close + mark trusted).

@@ -107,6 +107,11 @@ impl Tool for GlobTool {
                 break;
             }
             let Ok(entry) = entry else { continue };
+            // Skip symlinks: a link to a sensitive/outside file must not be
+            // listed or counted under its innocuous name.
+            if entry.path_is_symlink() {
+                continue;
+            }
             let path = entry.path();
             if !path.is_file() {
                 continue;

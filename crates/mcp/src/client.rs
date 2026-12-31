@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::command_policy::resolve_mcp_command;
+use crate::command_policy::{check_stdio_env, resolve_mcp_command};
 use crate::config::ServerConfig;
 use crate::policy::endpoint_policy;
 use crate::protocol::{
@@ -53,6 +53,10 @@ impl McpClient {
             .unwrap_or_else(crate::oauth::default_oauth_store_path);
         let (transport, timeout): (Arc<dyn Transport>, u64) = match config {
             ServerConfig::Stdio(s) => {
+                let allow_workspace = s.allow_workspace_command.unwrap_or(false);
+                if !allow_workspace {
+                    check_stdio_env(&s.env).map_err(|e| McpError::Policy(e.to_string()))?;
+                }
                 let env = child_env(s.inherit_env.unwrap_or(false), &s.env);
                 let spawn_cwd = match s.cwd.as_deref() {
                     Some(c) => {
@@ -72,7 +76,7 @@ impl McpClient {
                     &spawn_cwd,
                     cwd,
                     path_env,
-                    s.allow_workspace_command.unwrap_or(false),
+                    allow_workspace,
                 )
                 .map_err(|e| McpError::Policy(e.to_string()))?;
                 let t = StdioTransport::start(&program, &s.args, &env, Some(&spawn_cwd)).await?;

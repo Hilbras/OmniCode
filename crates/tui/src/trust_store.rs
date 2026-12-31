@@ -78,7 +78,8 @@ pub fn trust(home: &Path, work_dir: &Path) -> Result<(), String> {
 }
 
 /// What trusting `work_dir` would activate: existing project skill roots that
-/// contain at least one `SKILL.md`.
+/// contain at least one `SKILL.md`, a project LSP config (which can name
+/// server commands) and project-local additional workspace dirs.
 pub fn disclosure_sources(state: &crate::state::AppState) -> Vec<String> {
     let roots = omnicode_sdk::skills::project_roots(&state.work_dir);
     let mut out = Vec::new();
@@ -96,6 +97,18 @@ pub fn disclosure_sources(state: &crate::state::AppState) -> Vec<String> {
         if has_skill {
             out.push(format!("Project skills: {}", root.path.display()));
         }
+    }
+    let lsp = state.work_dir.join(".omnicode").join("lsp.toml");
+    if lsp.is_file() {
+        out.push(format!(
+            "Project LSP config: {} (runs the commands it defines)",
+            lsp.display()
+        ));
+    }
+    if let Ok(dirs) = omnicode_sdk::workspace::local_dirs(&state.work_dir)
+        && !dirs.is_empty()
+    {
+        out.push(format!("Project additional dirs: {}", dirs.join(", ")));
     }
     out
 }

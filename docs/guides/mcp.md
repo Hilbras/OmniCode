@@ -44,7 +44,9 @@ server's tools stay hidden until the model calls `SelectTools` with the tool nam
 Remote HTTP/SSE fields are `url`, `headers`, `bearer_token_env_var`, `auth` (`oauth` enables the OAuth token
 store), `allow_private_network`, `startup_timeout_ms` and `tool_timeout_ms`. `bearer_token_env_var` injects
 `Authorization: Bearer <token>` from the named environment variable, replacing any configured
-`Authorization` header; a missing or empty variable is a config error.
+`Authorization` header; a missing or empty variable is a config error. Only variables named
+`MCP_*` or `OMNICODE_*` may be read from the ambient process environment (other names are
+refused, so a config cannot forward provider keys).
 
 ## Transports
 
@@ -57,6 +59,11 @@ store), `allow_private_network`, `startup_timeout_ms` and `tool_timeout_ms`. `be
 
 Stdio children run with a sanitized environment (PATH, HOME, TMPDIR, TERM, LANG unless
 `inherit_env` is true) plus configured overrides. The command is resolved through the policy layer.
+Unless `allow_workspace_command` is set, the policy also refuses interpreter inline/loader flags
+(`node -e`, `python3 -m`, `sh -c`, `perl -e`, ...), runner commands that execute workspace content
+(`npm`/`npx`/`yarn`/`pnpm`/`cargo`/`make`/`uv`/... when the spawn cwd is inside the workspace) and
+code-injecting environment keys (`NODE_OPTIONS`, `PYTHONPATH`, `LD_PRELOAD`, `LD_LIBRARY_PATH`,
+`PERL5OPT`, `RUBYOPT`, `BASH_ENV`, ...). Stdio and SSE lines/events are size-bounded.
 
 Legacy SSE opens `GET` with `Accept: text/event-stream`, waits for the server's `endpoint` event,
 POSTs JSON-RPC requests to that endpoint and reads responses from `message` events. Relative

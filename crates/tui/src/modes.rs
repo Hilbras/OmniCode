@@ -285,8 +285,9 @@ impl App {
             _ => None,
         };
         if let Some(mode) = new_mode {
-            self.state.permission_mode = mode;
-            self.state.save_config();
+            if !crate::goal_ops::set_permission_for_goal(self, mode) {
+                return;
+            }
             let (name, desc) = crate::state::permission_copy(mode);
             self.add_transcript(TranscriptKind::Notice, format!("Permission mode: {name}"));
             self.add_transcript(TranscriptKind::Notice, desc);

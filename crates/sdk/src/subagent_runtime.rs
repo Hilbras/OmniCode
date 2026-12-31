@@ -171,6 +171,8 @@ pub(crate) fn build_subagent_runner(
     approval: ApprovalHandler,
     shell_policy: Option<omnicode_agent::ShellPolicy>,
     parent_cancel: omnicode_agent::CancelToken,
+    plan_mode: bool,
+    plan_file: Option<&Path>,
 ) -> SdkResult<SubagentRunner> {
     let mut options = DiscoveryOptions::new(cwd, handle.home());
     options.extra_dirs = config.agents.resolved_dirs(handle.home());
@@ -251,6 +253,8 @@ pub(crate) fn build_subagent_runner(
         }
     }));
     settings.permission_mode = runtime.permission_mode.clone();
+    settings.plan_mode = plan_mode;
+    settings.plan_file = plan_file.map(Path::to_path_buf);
     settings.hard_deny = config.permissions.hard_deny.clone();
     settings.shell_policy = shell_policy;
     settings.statement_policy = crate::policy_gate::policy(config);

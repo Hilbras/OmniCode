@@ -64,6 +64,21 @@ pub use transfer_error::{
 /// Default primary agent id.
 pub const MAIN_AGENT: &str = "main";
 
+/// Create a state directory with owner-only permissions (`0700` on Unix).
+fn create_private_dir(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(path)?;
+    }
+    #[cfg(not(unix))]
+    fs::create_dir_all(path)?;
+    Ok(())
+}
+
 /// Session store rooted at a home directory.
 pub struct SessionStore {
     home: PathBuf,
@@ -75,9 +90,9 @@ impl SessionStore {
     /// Open (creating if needed) the store at `home`.
     pub fn open(home: impl Into<PathBuf>) -> Result<Self> {
         let home = home.into();
-        fs::create_dir_all(home.join("sessions"))?;
-        fs::create_dir_all(home.join("index"))?;
-        fs::create_dir_all(home.join("blobs"))?;
+        create_private_dir(&home.join("sessions"))?;
+        create_private_dir(&home.join("index"))?;
+        create_private_dir(&home.join("blobs"))?;
         let index = Index::open(&home.join("index").join("omnicode.db"))?;
         let blobs = BlobStore::new(home.join("blobs"));
         Ok(Self { home, index, blobs })

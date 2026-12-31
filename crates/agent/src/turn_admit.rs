@@ -80,8 +80,13 @@ impl<H: crate::TurnHooks> Batch<'_, H> {
                     decision.reason = Some(reason);
                 }
                 Some(ShellVerdict::Allow) => {
-                    decision.permission = Permission::Allow;
-                    decision.reason = None;
+                    // An exec-policy allow rule relaxes the mode default Ask,
+                    // but never a safety escalation (sensitive file / outside
+                    // write) computed by decide_call.
+                    if !decision.safety_ask {
+                        decision.permission = Permission::Allow;
+                        decision.reason = None;
+                    }
                 }
                 None => {}
             }

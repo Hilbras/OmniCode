@@ -157,6 +157,32 @@ impl App {
                 self.add_transcript(TranscriptKind::Notice, text);
                 true
             }
+            PageAction::PermissionMode(mode) => {
+                self.page = None;
+                self.provider_scope = None;
+                let previous = self.state.permission_mode;
+                self.state.permission_mode = mode;
+                self.state.save_config();
+                if let Ok(handle) = crate::modes::open_handle(self) {
+                    let value = crate::pages::permission::mode_value(mode);
+                    if let Err(err) = handle.set_permission(&value) {
+                        self.state.permission_mode = previous;
+                        self.state.save_config();
+                        self.add_transcript(TranscriptKind::Error, err.message);
+                        return true;
+                    }
+                }
+                let (name, desc) = crate::state::permission_copy(mode);
+                if mode == omnicode_config::PermissionMode::Manual {
+                    self.add_transcript(TranscriptKind::Notice, format!("Permission mode: {name}"));
+                } else {
+                    self.add_transcript(
+                        TranscriptKind::Notice,
+                        format!("Permission mode: {name}\n{desc}"),
+                    );
+                }
+                true
+            }
             PageAction::Error(text) => {
                 self.page = None;
                 self.provider_scope = None;
@@ -176,6 +202,24 @@ impl App {
 }
 
 impl App {
+    /// Send an approval decision to its own request channel, show the notice
+    /// and advance to the next queued approval (if any).
+    pub(crate) fn resolve_pending_approval(
+        &mut self,
+        response: omnicode_sdk::approvals::ApprovalResponse,
+    ) {
+        if let Some(reply) = self
+            .pending_approval
+            .as_mut()
+            .and_then(|pending| pending.reply.take())
+        {
+            let _ = reply.send(response.clone());
+        }
+        let note = crate::pages::approval::decision_note(response.decision);
+        self.pending_approval = self.queued_approvals.pop_front();
+        self.add_transcript(TranscriptKind::Notice, note);
+    }
+
     /// Old `hasActiveAgentSwarmToolCall`: a live swarm panel whose tool call
     /// has not ended yet.
     pub fn has_active_swarm_tool_call(&self) -> bool {

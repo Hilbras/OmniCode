@@ -8,11 +8,20 @@ use crate::{CancelToken, GuardConfig, RetryPolicy, ShellPolicy};
 
 pub(crate) fn describe_call(name: &str, args: &Value) -> String {
     match name {
-        "Bash" => args
-            .get("command")
-            .and_then(|v| v.as_str())
-            .map(|c| format!("run `{c}`"))
-            .unwrap_or_else(|| "run a shell command".into()),
+        "Bash" => {
+            let command = args.get("command").and_then(|v| v.as_str());
+            let cwd = args
+                .get("cwd")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|value| !value.is_empty());
+            match (command, cwd) {
+                (Some(c), Some(cwd)) => format!("run `{c}` in {cwd}"),
+                (Some(c), None) => format!("run `{c}`"),
+                (None, Some(cwd)) => format!("run a shell command in {cwd}"),
+                (None, None) => "run a shell command".into(),
+            }
+        }
         "Write" | "Edit" | "ApplyPatch" => args
             .get("path")
             .or_else(|| args.get("file_path"))

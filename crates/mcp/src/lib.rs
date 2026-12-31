@@ -6,6 +6,7 @@
 //! ```
 
 pub mod client;
+mod command_args;
 pub mod command_policy;
 pub mod config;
 pub mod elicitation;

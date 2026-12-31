@@ -14,6 +14,40 @@ use tokio::sync::{Mutex, oneshot};
 
 use crate::protocol::{JsonRpcMessage, McpError, RpcError};
 
+/// Maximum bytes in one MCP stdio line/message (unbounded lines from a
+/// malicious server would otherwise exhaust memory).
+const MAX_MCP_LINE_BYTES: usize = 32 * 1024 * 1024;
+
+/// Read one `\n`-terminated line with a hard byte cap; returns `Ok(0)` at EOF.
+async fn read_line_bounded<R: tokio::io::AsyncBufRead + Unpin>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+) -> std::io::Result<usize> {
+    buf.clear();
+    loop {
+        let available = reader.fill_buf().await?;
+        if available.is_empty() {
+            return Ok(buf.len());
+        }
+        let (take, done) = match available.iter().position(|b| *b == b'\n') {
+            Some(pos) => (pos + 1, true),
+            None => (available.len(), false),
+        };
+        if buf.len().saturating_add(take) > MAX_MCP_LINE_BYTES {
+            reader.consume(take);
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "MCP stdio line exceeds size limit",
+            ));
+        }
+        buf.extend_from_slice(&available[..take]);
+        reader.consume(take);
+        if done {
+            return Ok(buf.len());
+        }
+    }
+}
+
 /// Transport abstraction: one request/response channel to an MCP server.
 #[async_trait]
 pub trait Transport: Send + Sync {
@@ -111,9 +145,15 @@ impl StdioTransport {
         let pending_r = pending.clone();
         let notif_r = notifications.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                let Ok(msg) = serde_json::from_str::<JsonRpcMessage>(&line) else {
+            let mut reader = BufReader::new(stdout);
+            let mut buf = Vec::new();
+            loop {
+                match read_line_bounded(&mut reader, &mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                let line = String::from_utf8_lossy(&buf);
+                let Ok(msg) = serde_json::from_str::<JsonRpcMessage>(line.trim_end()) else {
                     continue;
                 };
                 if msg.is_response() {
@@ -145,10 +185,17 @@ impl StdioTransport {
         if let Some(stderr) = stderr {
             let tail_w = tail.clone();
             tokio::spawn(async move {
-                let mut lines = BufReader::new(stderr).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
+                let mut reader = BufReader::new(stderr);
+                let mut buf = Vec::new();
+                loop {
+                    match read_line_bounded(&mut reader, &mut buf).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {}
+                    }
+                    let line = String::from_utf8_lossy(&buf);
+                    let line = line.trim_end();
                     if let Ok(mut t) = tail_w.lock() {
-                        t.push_str(&line);
+                        t.push_str(line);
                         t.push('\n');
                         if t.len() > 8192 {
                             let cut = t.len() - 8192;

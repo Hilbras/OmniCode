@@ -92,6 +92,18 @@ fn handle_http(
     if !host_allowed(&shared.config.allowed_hosts, &host) {
         return Err(ProxyError::forbidden(&host, &shared.config.allowed_hosts));
     }
+    // Plaintext http must never carry injected credentials for a host that
+    // has one configured: require CONNECT (https) instead of downgrading.
+    if shared
+        .config
+        .credentials
+        .iter()
+        .any(|credential| host_allowed(std::slice::from_ref(&credential.host), &host))
+    {
+        return Err(ProxyError::bad_request(format!(
+            "refusing plaintext http request for credential host {host}; use CONNECT (https)"
+        )));
+    }
     let port = url.port().unwrap_or(80);
     let pinned = shared.pinner.pin(&host, port).map_err(map_pin_error)?;
     let mut upstream = connect_pinned(&pinned, shared.config.connect_timeout)?;
