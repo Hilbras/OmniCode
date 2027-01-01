@@ -61,7 +61,7 @@ Current test suite: **1497 tests** — 1473 Rust across 354 test binaries plus 2
 
 ## Wave 3 — surfaces (in progress)
 
-- Daemon: 0025a–d done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
+- Daemon: 0025a–e done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
   exact Host/Origin/CORS admission, structured envelope, rate/body limits, graceful shutdown;
   session CRUD/patch/fork/undo/export/import + archive/restore (v1/v2), paged transcript/events,
   prompt/steer/cancel/queue, WS `/ws` ticket handshake with seq reconnect, multi-client
@@ -75,7 +75,6 @@ Current test suite: **1497 tests** — 1473 Rust across 354 test binaries plus 2
   workspace `/add-dir`, bounded uploads, search with live tail, memory/tasks/cron/history per
   session, plugins install/enable/remove, GUI client-state store, connections view and gated
   debug routes; `omnicode web` / hidden `omnicode daemon`).
-  Planned: terminal routes via the PTY service (0054a–b).
 - Persistent PTY service: 0054a core done (`crates/pty`: `PtyService`, per-terminal actor/reader/
   writer/waiter threads, byte-bounded queues, VT state, replay tail, snapshots); 0054b controllers/
   observers/tickets + daemon `/api/v1/terminals` routes + WS binary terminal frames done (0054b);

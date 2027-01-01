@@ -34,6 +34,7 @@ ignored for typed overrides.
 | --- | --- |
 | `OMNICODE_PASSWORD` | Optional second root secret for the local daemon (exchanged for `read`/`interactive` sessions or used as an `admin` bearer credential); unset disables password auth |
 | `OMNICODE_NO_BROWSER` | Set to `1`/`true` to stop `omnicode web` from opening a browser (same as `--no-open`) |
+| `OMNICODE_DAEMON_DEBUG` | Set to `1`/`true` to enable the admin-only `/api/v1/debug/*` routes (same as `[daemon].debug = true`) |
 
 ## Provider parity
 

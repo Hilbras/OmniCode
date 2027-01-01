@@ -29,8 +29,8 @@ http://127.0.0.1:5175/#token=<daemon token>&api=http://127.0.0.1:4040
 npm run web:dev        # Vite dev server on :5175
 npm run web:build      # production build in apps/web/dist
 npm run web:test       # Vitest (happy-dom)
-npm run web:typecheck  # tsc against apps/web/tsconfig.json
-npm run web:lint       # Biome over the web sources and tests
+npm run web:typecheck  # vue-tsc against tsconfig.json (web-local TypeScript 5)
+npm run web:lint       # Biome over the web sources, tests and scripts
 ```
 
 ## What it does
@@ -51,8 +51,7 @@ npm run web:lint       # Biome over the web sources and tests
 | **Memory** | Status filter, confirm (unverified → trusted), forget with a reason |
 | **Tasks & settings** | Background tasks of the session; theme, default model and provider rows |
 
-The last four rows cover read-mostly surfaces; destructive provider/MCP credential editing stays in
-the TUI and CLI for now.
+Destructive provider and MCP credential editing stays in the TUI and CLI for now.
 
 ## How it is wired
 
@@ -71,11 +70,11 @@ apps/web/src/
   (copy-on-write), moves the `seq` cursor forward only, and turns unknown event kinds into a notice
   instead of dropping them. A test asserts replaying a prefix then the rest equals replaying it all.
 - **Generated contract, never hand-written types.** `api/client.ts` and `api/models.ts` are copies of
-  `specs/daemon`, and a test fails when they drift. Regenerate with
-  `omnicode daemon schema --out specs/daemon` and re-copy.
+  `specs/daemon/client.ts` and `specs/daemon/client-http.ts`, and a test fails when they drift.
+  Regenerate with `omnicode daemon schema --out specs/daemon` and re-copy both files.
 - **Runtime frame guards.** The generated frame interfaces declare `type: string` (not a literal
   union), so `ServerFrame` does not narrow in TypeScript; the client exposes `isEventFrame`,
-  `isApprovalRequest`, `isApprovalQuestion`, … instead.
+  `isApprovalRequest`, `isApprovalResolved`, `isQuestionRequest` and `isQuestionResolved` instead.
 - **Reconnect.** The socket subscribes with an `after` cursor and reconnects with capped exponential
   backoff (1 s → 15 s); the reducer makes the replay idempotent.
 - **Terminal frames.** `[kind][id_len][terminal id][payload]` — `0x01` output (`seq u64`), `0x02`

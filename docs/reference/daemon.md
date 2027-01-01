@@ -22,6 +22,7 @@ for the auth/admission rationale.
 | `max_body_bytes` | `2097152` | Maximum request body size in bytes (must be > 0) |
 | `rate_limit_per_second` | `50` | Sustained requests/sec per credential key (`0` disables) |
 | `rate_limit_burst` | `100` | Token-bucket burst size (`0` disables) |
+| `debug` | `false` | Enable the admin-only `/api/v1/debug/*` routes (also `OMNICODE_DAEMON_DEBUG=1`) |
 
 Loopback names with the bound port (`127.0.0.1`, `localhost`, `[::1]`) and their `http://` origins
 are always allowed. The daemon speaks plaintext HTTP and binds loopback by default. Configuration
@@ -35,6 +36,8 @@ layers merge non-default `[daemon]` fields; managed policy replaces the section 
 | `<home>/daemon.token` | `0600` | Per-start 64-hex bearer/bootstrap token |
 | `<home>/daemon.pid` | `0600` | Running instance JSON `{pid, http, socket?, started_at_ms}` |
 | `<home>/daemon.lock` | `0600` | Single-instance `flock` lock |
+| `<home>/uploads/<session>/` | `0600` | Session upload store (`upload.json` + content-id files) |
+| `<home>/gui/state.json` | `0600` | Persisted GUI client state (≤ 128 keys, 256 KiB) |
 
 Clean shutdown removes the socket, pid and per-start token files and releases the lock.
 
@@ -203,7 +206,7 @@ id, so re-sending identical bytes is idempotent.
 ## WebSocket protocol
 
 Connect to `GET /ws?ticket=<ticket>` (or send `Authorization: Bearer` / the session cookie
-directly). Client and server frames are JSON text frames:
+directly). Control frames are JSON text frames; terminal data uses binary frames (below):
 
 | Direction | Frame | Meaning |
 | --- | --- | --- |
@@ -216,12 +219,6 @@ directly). Client and server frames are JSON text frames:
 | client → server | `{"type":"terminal_detach","terminal_id"}` | Detach; reply `terminal_detached {terminal_id}` |
 | server → client | `{"type":"terminal_attached","terminal_id","role","snapshot"}` | Attach reply (`controller` or `observer`) |
 | server → client | `{"type":"terminal_detached","terminal_id"}` | Detach reply |
-
-Terminal data uses **binary** frames: `[kind: u8][id_len: u8][terminal id][payload]`.
-Server → client: `0x01` output (`seq: u64 BE`, bytes; replayed bytes use `seq 0`), `0x02` EOF,
-`0x03` exit (`code: i32 BE`, `i32::MIN` = none), `0x04` resized (`rows: u16 BE`, `cols: u16 BE`).
-Client → server: `0x10` input (bytes), `0x11` resize (`rows`, `cols`). Input and resize are
-controller-only (`forbidden_grant` otherwise).
 | server → client | `{"type":"subscribed","session_id","after","watermark","replay_count","following"}` | Subscription accepted |
 | server → client | `{"type":"event","session_id","event":SdkEvent}` | Replayed or live event (`seq` cursor; ephemeral events have `seq: 0`) |
 | server → client | `{"type":"approval_request","request":{id,session_id,tool_call_id,tool_name,action,args,requested_at_ms,expires_at_ms}}` | Approval requested by a tool |
@@ -229,6 +226,13 @@ controller-only (`forbidden_grant` otherwise).
 | server → client | `{"type":"question_request","request":{id,session_id,tool_call_id,questions,requested_at_ms,expires_at_ms}}` | Question asked by a tool |
 | server → client | `{"type":"question_resolved","id","session_id","dismissed","answers","decided_by"?}` | First answer or dismissal |
 | server → client | `{"type":"error","code","message","path"?}` | Invalid frame, forbidden grant or unknown session (connection stays open); `subscriber_overflow` closes it |
+
+Terminal data uses **binary** frames: `[kind: u8][id_len: u8][terminal id][payload]`.
+Server → client: `0x01` output (`seq: u64 BE`, bytes; replayed bytes use `seq 0`), `0x02` EOF,
+`0x03` exit (`code: i32 BE`, `i32::MIN` = none), `0x04` resized (`rows: u16 BE`, `cols: u16 BE`).
+Client → server: `0x10` input (bytes), `0x11` resize (`rows`, `cols`). Input and resize are
+controller-only (`forbidden_grant` otherwise); malformed binary frames answer `invalid_request`
+and keep the connection open.
 
 Every frame is a typed contract (`crates/daemon/src/contract/{mod,client,server}.rs`). Client frames are
 `extra = forbid`: an unknown key is rejected with `code: "invalid_request"` and `path`, the JSON

@@ -24,16 +24,17 @@ event-sourced wire log, the agent loop, tool scheduling, policy, shell parsing, 
 the terminal UI — is native Rust. Durable state is append-only and hash-chained, derived indexes are
 rebuildable, and every security decision is explicit.
 
-> **Status:** active development. Wave 0, Wave 1 (runtime services, 16/16), Wave 2 (platform services, 21/21) and
-> Wave 3 (daemon, PTY, surfaces — 9/14) are in progress: **1497 tests passing** (1473 Rust across 354
-> test binaries + 24 web), clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
-> snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
+> **Status:** active development. Wave 0, Wave 1 (runtime services, 16/16) and Wave 2 (platform
+> services, 21/21) are complete; Wave 3 (daemon, PTY, surfaces) is at 9/14: **1497 tests passing**
+> (1473 Rust across 354 test binaries + 24 web), clippy `-D warnings`, fmt, file-size/layering/naming
+> guards, prompt-surface snapshots and SDK/daemon schema drift all green. See
+> [Roadmap](docs/project/roadmap.md).
 
 ## Why OmniCode
 
 | | |
 |---|---|
-| **Rust-native core** | 25 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, auth, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, media, lsp, SDK, TUI. No Node runtime in the hot path. |
+| **Rust-native core** | 27 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, auth, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, media, lsp, SDK, TUI, daemon, PTY. No Node runtime in the hot path. |
 | **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Write-ahead execution claims, bounded crash recovery, durable inbox, session log follow, content-addressed file-history snapshots with bounded diffs/restore, searchable transcript FTS with live tail and optional LLM summaries, provider usage anchors and fork/undo/export/import are first-class. |
 | **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards, composable policy algebra with case-aware path matching, hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap/Landlock/seccomp-bpf/Seatbelt/AppContainer sandbox (deny-read paths, cgroup limits), per-run token-authenticated egress broker with SSRF/redirect checks, host allowlist + credential injection + DNS pinning. |
 | **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
@@ -80,6 +81,7 @@ crates/tools        tool contract, registry, scheduler, truncation/spill, builti
 crates/skills       SKILL.md parser, roots, discovery, trust, catalog, activation, scan
 crates/mcp          MCP client (stdio + Streamable HTTP + in-process), config, policy, naming, grants, pool, OAuth store
 crates/egress       policy-checked HTTP/SSE client over rustls (no OpenSSL)
+crates/auth         managed account: OAuth 2.0 device flow, regions, 0600 token store, login/logout
 crates/providers    5 wire adapters: OpenAI Chat/Responses, Anthropic, Google GenAI, Vertex AI + 18 presets
 crates/sandbox      Linux/macOS/Windows sandbox plans (bwrap/Landlock/seccomp/Seatbelt/AppContainer), probes, selection
 crates/shell-policy tree-sitter-bash parsing, dangerous-command guard, exec policy rules
@@ -94,11 +96,11 @@ crates/history      content-addressed file snapshots, bounded diffs, restore, re
 crates/media        image decode/resize/region crop/budget compression and video frame limits
 crates/lsp          stdio LSP client pool, server defaults/.omnicode/lsp.toml, code-intelligence formatting
 crates/sdk          Harness/Session facade, event cursor, approvals, JSON-RPC, schema generation
-crates/daemon       local daemon: axum over UDS + loopback, auth grants, admission, error envelope, shutdown
+crates/daemon       local daemon: axum HTTP + WS API (sessions, settings, surfaces, terminals), auth grants, admission, generated contracts
 crates/pty          persistent PTY service core: actor/reader/writer threads, bounded queues, VT state, replay, snapshots
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; web/daemon, session, tools, skills, sdk, prompt
-apps/web            Vue 3 web renderer: generated daemon client, event reducer, stores, shell/chat/composer
+apps/web            Vue 3 web renderer: generated daemon client, event reducer, stores, shell/chat/dialogs/panels/terminal
 apps/site           Astro 7 + Starlight docs/marketing site (consumes docs/)
 scripts/            guards (file size, legacy naming, layering) + prompt-surface gate
 specs/              testable requirements + generated SDK and prompt-surface contracts
@@ -136,6 +138,13 @@ node scripts/guard-legacy-naming.mjs
 node scripts/guard-layering.mjs
 node scripts/prompt_surface.mjs --check
 cargo run -q -p omnicode -- sdk schema --check
+cargo run -q -p omnicode -- daemon schema --check
+
+# Web UI
+npm run web:test
+npm run web:typecheck
+npm run web:lint
+npm run web:build
 
 # Docs site
 npm install

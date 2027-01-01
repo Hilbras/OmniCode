@@ -5,6 +5,23 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — wave-3 recheck: W3-06..W3-09 audit, docs and CI fixes
+
+- Fixed `npm run web:typecheck`: `vue-tsc` is hoisted to the root workspace where TypeScript 7
+  no longer exports `typescript/lib/tsc`; `apps/web/scripts/typecheck.mjs` now hands vue-tsc the
+  web-local TypeScript 5.9.3 `tsc` path (18 `.vue` files checked).
+- CI runs `omnicode daemon schema --check` in the Rust job and a new `web` job with
+  `web:test`, `web:typecheck`, `web:lint` and `web:build` (previously only `site:build` ran).
+- Docs corrected to match the implementation: `specs/0026-web-ui.md` test count (12 → 24),
+  bundle size (445 kB / 124 kB gzip), the stale "out of scope (0026b–c)" section and test list
+  order; README crate count (25 → 27, `crates/auth` row, `daemon`/`PTY` in the core row) plus
+  web and daemon-schema commands; `AGENTS.md` crate table completed (all 27 crates,
+  `apps/web`/`apps/site`), stale planned lists removed and web commands added; daemon reference
+  `[daemon].debug` row, uploads/GUI state files and the WebSocket table/binary-frame layout;
+  `docs/guides/web.md` guard names (`isApprovalResolved`/`isQuestionRequest`/`isQuestionResolved`)
+  and typecheck command; `docs/architecture/security.md` terminal grants/tickets/controller-only
+  input; roadmap `0025a–e` and the stale "planned terminal routes" line removed.
+
 ## Unreleased — web panels: terminal, search, usage, MCP, skills/plugins, memory (W3-09 / 0026b part 2)
 
 - Terminal panel with xterm.js on the daemon PTY over `/ws` binary frames; the frame codec is a

@@ -149,7 +149,12 @@ contract (unknown keys rejected with the offending key's JSON pointer), live eve
 once into a server-scoped feed and offered non-blockingly to per-connection bounded queues
 (4,096 frames) so a slow or malicious reader is evicted alone (`subscriber_overflow`) without
 stalling the agent or other clients, and the REST/WS contract is generated from Rust types with
-a drift gate (`omnicode daemon schema --check`). Settings routes never return secrets: `GET
+a drift gate (`omnicode daemon schema --check`). Terminal routes use the same grants: starting a
+terminal, writing input, resizing, renaming, minting tickets, promoting and closing require
+`interactive`; attach tickets are opaque single-use 30 s values; on `/ws` only the controller may
+send input or resize binary frames (observers get `forbidden_grant`), malformed binary frames are
+rejected without closing the socket, and a stalled observer is disconnected by its byte budget
+rather than buffering without bound. Settings routes never return secrets: `GET
 /api/v1/config` redacts key-like values (`api_key`, `token`, `custom_headers` values, …),
 provider entries store only env-var names (`api_key_env`) and keys live in the 0600 credential
 store, and `POST /providers/{id}/check` reports the SDK's own key-free error text. Config and

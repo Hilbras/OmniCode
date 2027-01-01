@@ -372,7 +372,7 @@ Env: `OMNICODE_MEMORY_ENABLED`, `OMNICODE_MEMORY_DIR`, `OMNICODE_MEMORY_MAX_CONT
 | `disabled` | Plugin ids always disabled (wins over `enabled`) |
 
 See [Plugins](../guides/plugins.md) for manifests and management. Daemon settings
-(`[daemon]`: host, port, socket, allowlists, limits) are in [Daemon reference](daemon.md).
+(`[daemon]`: host, port, socket, allowlists, limits, debug) are in [Daemon reference](daemon.md).
 
 ## `[workspace]`
 

@@ -43,13 +43,16 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   italics, links — model text is never trusted markup) and a token counter.
 - R6. Composer (`features/composer/Composer.vue`): textarea, Enter sends / Shift+Enter newline,
   disabled while sending, inline error and the current `seq`.
-- R7. Tokens and theme (`style.css`, `stores/ui.ts`): gold accent, dark/light tokens via
-  `data-theme` on `<html>`; components carry scoped styles.
-- R8. Gates: `npm run test --workspace @omnicode/web` (Vitest + happy-dom, 12 tests),
-  `vue-tsc`/`tsc --noEmit` clean, Biome clean, `npm run build --workspace @omnicode/web`
-  (~88 kB JS / 34 kB gzip), file-size/stray-naming guards. A Playwright smoke against a real
-  daemon is deferred to 0026c (no browser is installed here); `tests/shell.test.ts` drives the
-  same flow against a fake client: open session → send prompt → streamed answer → tool card.
+- R7. Tokens and theme (`style.css`, `stores/ui.ts`): dark/light themes via `data-theme` on
+  `<html>` (the semantic palette is specified in R14); components carry scoped styles.
+- R8. Gates: `npm run web:test` (Vitest + happy-dom, 24 tests), `npm run web:typecheck`
+  (`vue-tsc` driven through `apps/web/scripts/typecheck.mjs` with the web-local TypeScript 5,
+  because the root workspace's TypeScript 7 no longer exports `typescript/lib/tsc`), Biome clean,
+  `npm run web:build` (~445 kB JS / 124 kB gzip; xterm is the bulk — route-level chunk splitting
+  is 0026c), file-size/stray-naming guards. A Playwright smoke against a real daemon is deferred
+  to 0026c (no browser is installed here); `tests/shell.test.ts` drives the same flow against a
+  fake client: open session → send prompt → streamed answer → tool card.
+
 ### 0026b — Approvals, questions, plan review
 
 - R9. Approval dialog (`features/approvals/{approval.ts,ApprovalDialog.vue}`,
@@ -108,14 +111,15 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
 - `apps/web/tests/shell.test.ts` (2): shell smoke (mount, open, prompt, streamed markdown answer,
   tool card status) and the no-token banner.
 - `apps/web/tests/generated.test.ts` (1): the bundled contract copies match `specs/daemon`.
-
-## Out of scope (0026b–c)
-
-Approvals/questions/plan-review dialogs, terminal/files/search/usage panels, provider/MCP/skills/
-plugins/memory management, i18n en/zh, Playwright against a live daemon, virtualized transcript
-(the current list is plain until transcripts get large).
 - `apps/web/tests/dialogs.test.ts` (9): approval keys/default/feedback/Esc, question
   single/multi/free-text payloads and tab wrap, the dialogs mounted against the store (decide and
   answer POST the right bodies and clear the pending row) and frame-driven add/remove.
 - `apps/web/tests/terminalFrames.test.ts` (3): input/resize encoding and output/EOF/exit/resize
   decoding match the Rust layout, truncated and unknown frames are rejected.
+
+24 tests in total.
+
+## Out of scope (0026c)
+
+i18n en/zh, Playwright against a live daemon, files/editor preview, route-level chunk splitting
+and a virtualized transcript (the current list is plain until transcripts get large).

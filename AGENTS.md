@@ -11,25 +11,37 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 | `crates/kernel` | Wire log (BLAKE3 chain), blob CAS, SQLite projection, replay |
 | `crates/session` | Session lifecycle: create/open/fork/undo/export/import, events, durable inbox, execution claims, log |
 | `crates/config` | Layered TOML config (global → project → managed policy), including `[compaction]` and `[auxiliary.<task>]` |
+| `crates/prompt` | Layered system prompt, AGENTS.md / SYSTEM.md / SOUL.md, reminders, prompt context |
 | `crates/tools` | Tool contract, registry, scheduler, truncation/spill, builtin tools |
 | `crates/skills` | SKILL.md parser, roots, discovery, trust, catalog, activation, scan, lock |
-| `crates/mcp` | MCP client, config, policy, naming, grants, transports, pool, in-process server |
+| `crates/mcp` | MCP client, config, policy, naming, grants, transports (stdio, Streamable HTTP, SSE), pool, in-process server |
+| `crates/egress` | Policy-checked HTTP/SSE client over rustls, egress broker, DNS pinning, credential injection |
+| `crates/auth` | Managed account: OAuth 2.0 device flow, regions, 0600 token store, login/logout |
+| `crates/providers` | Provider wire adapters (OpenAI Chat/Responses, Anthropic, Google GenAI, Vertex AI) and presets |
+| `crates/sandbox` | Linux (bwrap/Landlock/seccomp/cgroups), macOS Seatbelt and Windows AppContainer sandbox plans |
+| `crates/shell-policy` | tree-sitter-bash parsing, dangerous-command guard, exec policy rules |
+| `crates/agent` | Turn state machine (prompt → model → tool calls → settle), policy algebra and statements |
 | `crates/subagent` | Subagent profiles, agent `.md` files, scoped discovery, templates, secondary-model pool |
 | `crates/tasks` | Background task records/store, process supervision, task registry and events |
 | `crates/cron` | Cron schedules/jitter/coalescing, durable jobs + executions ledger, automation entities/actions/leader lease |
 | `crates/memory` | Memory model/scope isolation/trust algebra/durable store, lexical retrieval, capture/consolidation/continuity, prompt injection + curated frozen snapshot; tools/config `[memory]`/`/memory` in consumers |
-| `crates/pty` | Persistent PTY service core: per-terminal actor/reader/writer/waiter threads, byte-bounded queues, VT state, replay tail, owned snapshots |
 | `crates/hooks` | External hook rules (`[[hooks]]`), matcher/dedupe, process runner (stdin JSON, process group, timeout, fail-open), decisions and `hook_decision` events |
 | `crates/plugins` | Declarative plugin manifests (validation, permissions, semver engines), install sources, contributions (skills/agents/MCP/hooks/commands/instructions) |
+| `crates/history` | Content-addressed file snapshots, bounded diffs, restore, retention, git checkpoints, transcript FTS search |
+| `crates/media` | Image decode/resize/region crop/budget compression and video frame limits |
+| `crates/lsp` | stdio LSP client pool, server defaults/`.omnicode/lsp.toml`, code-intelligence formatting |
+| `crates/pty` | Persistent PTY service core: per-terminal actor/reader/writer/waiter threads, byte-bounded queues, VT state, replay tail, owned snapshots, controller/observer roles, attach tickets |
+| `crates/daemon` | Local daemon: axum HTTP + WS API (sessions, settings, surfaces, terminals), auth grants, admission, generated OpenAPI/AsyncAPI/TypeScript contracts |
 | `crates/sdk` | Harness/Session facade, event cursor, approvals, channels, compaction, auxiliary model routes/observer hooks, schema generation |
 | `crates/tui` | Interactive terminal UI (ratatui): trust gate, welcome, editor, footer, pages for `/yolo`, `/model`, `/providers`, `/mcp`, `/skills`, `/help` |
-| `apps/cli` | Thin `omnicode` binary — no args opens the TUI; subcommands: session, tools, skills, sdk |
+| `apps/cli` | Thin `omnicode` binary — no args opens the TUI; subcommands: session, tools, skills, mcp, sdk, prompt, web, hidden daemon, login/logout |
+| `apps/web` | Vue 3.5 + Pinia browser renderer over the generated daemon contract: shell, chat, dialogs, panels, xterm terminal |
+| `apps/site` | Astro 7 + Starlight documentation site consuming `docs/` |
 
-Layer order: `cli → tui → sdk → session → kernel → protocol`, `tools → skills`, `cron`/`mcp`/`memory` standalone
-(enforced by `scripts/guard-layering.mjs`).
+Layer order: `prompt < protocol < kernel < session < auth < sdk < tui`; `tools → skills`,
+`daemon`/`pty`/`cron`/`mcp`/`memory` standalone (direction enforced by `scripts/guard-layering.mjs`).
 
-Planned crates (see `.tmp/STACK.md`): agent, policy, sandbox, egress, providers, daemon.
-Planned apps: `apps/web` (Vue 3.6 Vapor), `apps/desktop` (native Rust GPU app — no Electron), `apps/site` (Astro + Starlight).
+Planned app: `apps/desktop` (native Rust GPU app — no Electron; W4-01).
 
 ## Commands
 
@@ -46,6 +58,11 @@ node scripts/guard-layering.mjs
 node scripts/prompt_surface.mjs --check
 omnicode sdk schema --out specs/sdk --check
 omnicode daemon schema --out specs/daemon --check
+npm run web:test
+npm run web:typecheck
+npm run web:lint
+npm run web:build
+npm run site:build
 ```
 
 ## Rules
