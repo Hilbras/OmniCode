@@ -5,7 +5,7 @@
    hover/selected/disabled/focus states. The default ("oc-2") palette is used. */
 
 :root,
-:root[data-theme='dark'] {
+:root[data-theme="dark"] {
   color-scheme: dark;
 
   /* Palette */
@@ -106,7 +106,7 @@
   --fg: var(--text-base);
 }
 
-:root[data-theme='light'] {
+:root[data-theme="light"] {
   color-scheme: light;
   --palette-neutral: #f7f7f7;
   --palette-ink: #171311;
@@ -187,7 +187,9 @@ button {
   border: 1px solid var(--border-muted);
   background: var(--surface-base);
   padding: 6px 10px;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 button:hover:not(:disabled) {
   background: var(--surface-raised);
@@ -217,8 +219,8 @@ a:focus-visible {
   outline-offset: 1px;
 }
 
-input[type='search'],
-input[type='text'],
+input[type="search"],
+input[type="text"],
 textarea {
   padding: 6px 8px;
   border-radius: var(--radius-md);

@@ -5,6 +5,20 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — web panels: terminal, search, usage, MCP, skills/plugins, memory (W3-09 / 0026b part 2)
+
+- Terminal panel with xterm.js on the daemon PTY over `/ws` binary frames; the frame codec is a
+  byte-exact mirror of the Rust one, unit-tested (`tests/terminalFrames.test.ts`).
+- Search (index + kind filter), usage/context (`/runtime` flags), MCP manager (add stdio,
+  enable/disable, remove, test, OAuth start), skills & plugins catalog (enable/disable,
+  diagnostics), memory (status filter, confirm, forget), plus the existing tasks and settings
+  panels — all reachable from the sidebar rail with typed empty/error states.
+- Design tokens now mirror the reference UI package (palette + 12-step grey ramp + semantic
+  background/text/icon/border/surface groups, 13/14/16/20 px type, 440/530/670 weights, Inter,
+  2–10 px radii plus the 12 px dock) and the shell follows its dock layout.
+- web 24 tests, tsc/Biome clean, build 445 kB JS (124 kB gzip — xterm is the bulk; chunk
+  splitting is a 0026c item).
+
 ## Unreleased — web approval/question/plan-review dialogs (W3-09 / 0026b part 1)
 
 - Approval dialog with the TUI's four choices (Reject preselected), keys 1–4/Enter/Esc,

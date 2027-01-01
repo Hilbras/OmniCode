@@ -4,6 +4,12 @@ import { useUiStore } from '../../stores/ui';
 import ChatPane from '../chat/ChatPane.vue';
 import Composer from '../composer/Composer.vue';
 import InteractionHost from '../interactions/InteractionHost.vue';
+import McpPanel from '../panels/McpPanel.vue';
+import MemoryPanel from '../panels/MemoryPanel.vue';
+import SearchPanel from '../panels/SearchPanel.vue';
+import SkillsPanel from '../panels/SkillsPanel.vue';
+import TerminalPanel from '../panels/TerminalPanel.vue';
+import UsagePanel from '../panels/UsagePanel.vue';
 import SettingsPanel from './SettingsPanel.vue';
 import Sidebar from './Sidebar.vue';
 import TasksPanel from './TasksPanel.vue';
@@ -22,7 +28,13 @@ const ui = useUiStore();
       </p>
       <template v-else>
         <ChatPane v-if="ui.panel === 'chat'" />
+        <TerminalPanel v-else-if="ui.panel === 'terminal'" :client="props.client" />
         <TasksPanel v-else-if="ui.panel === 'tasks'" />
+        <SearchPanel v-else-if="ui.panel === 'search'" :client="props.client" />
+        <UsagePanel v-else-if="ui.panel === 'usage'" :client="props.client" />
+        <McpPanel v-else-if="ui.panel === 'mcp'" :client="props.client" />
+        <SkillsPanel v-else-if="ui.panel === 'skills'" :client="props.client" />
+        <MemoryPanel v-else-if="ui.panel === 'memory'" :client="props.client" />
         <SettingsPanel v-else />
         <Composer v-if="ui.panel === 'chat'" :client="props.client" />
       </template>

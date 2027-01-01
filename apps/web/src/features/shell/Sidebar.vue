@@ -52,8 +52,33 @@ async function createSession() {
       <p v-if="!sessions.visible.length" class="empty">No sessions yet.</p>
     </nav>
     <footer>
-      <button type="button" class="ghost" @click="ui.setPanel('tasks')">Tasks</button>
-      <button type="button" class="ghost" @click="ui.setPanel('settings')">Settings</button>
+      <nav class="rail">
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'chat' }" @click="ui.setPanel('chat')">
+          Chat
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'terminal' }" @click="ui.setPanel('terminal')">
+          Terminal
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'tasks' }" @click="ui.setPanel('tasks')">
+          Tasks
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'search' }" @click="ui.setPanel('search')">
+          Search
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'usage' }" @click="ui.setPanel('usage')">
+          Usage
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'mcp' }" @click="ui.setPanel('mcp')">MCP</button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'skills' }" @click="ui.setPanel('skills')">
+          Skills
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'memory' }" @click="ui.setPanel('memory')">
+          Memory
+        </button>
+        <button type="button" class="ghost" :class="{ on: ui.panel === 'settings' }" @click="ui.setPanel('settings')">
+          Settings
+        </button>
+      </nav>
       <span class="status" :class="{ live: chat.connected }">
         {{ chat.connected ? 'live' : 'offline' }}
       </span>
@@ -79,6 +104,23 @@ footer {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+footer {
+  flex-direction: column;
+  align-items: stretch;
+}
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.rail button {
+  font-size: var(--font-size-small);
+  padding: 4px 8px;
+}
+.rail button.on {
+  background: var(--surface-raised);
+  border-color: var(--border-weak);
 }
 .sessions {
   display: flex;

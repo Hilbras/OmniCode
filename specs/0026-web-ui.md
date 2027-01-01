@@ -1,8 +1,8 @@
 # 0026 — Web UI (Vue 3 renderer over the daemon)
 
-Status: **0026a implemented 2027-01-01**; **0026b part 1 implemented 2027-01-01** (approval,
-question and plan-review dialogs). 0026b part 2 (the panel set) and 0026c (i18n/themes/Playwright)
-remain TODO.
+Status: **0026a implemented 2027-01-01**; **0026b implemented 2027-01-01** (approval/question/
+plan-review dialogs and the panel set). 0026c (i18n en/zh, Playwright against a live daemon,
+chunk splitting, files/editor preview) remains TODO.
 
 Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was ported).
 
@@ -81,6 +81,23 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   `type: string`, so the client exposes runtime guards (`isApprovalRequest`, …) instead of
   relying on union narrowing (`tracks approval_request / approval_resolved frames`).
 
+- R13. Panels (`features/panels/*`), reachable from the sidebar rail and rendered in the main
+  dock: **terminal** (xterm.js bound to a daemon PTY over the `/ws` binary protocol —
+  `lib/terminalFrames.ts` mirrors the Rust codec byte for byte with `lib/terminalFrames` unit
+  tests; the panel creates/attaches/resizes/closes terminals via `stores/terminals.ts`),
+  **search** (kernel index with kind filter and honest completeness), **usage** (event cursor,
+  context tokens, `/runtime` flags), **MCP** (list, add stdio, enable/disable, remove, test,
+  start OAuth which opens the authorization URL), **skills & plugins** (catalog, diagnostics,
+  enable/disable), **memory** (status filter, confirm, forget), **tasks** and **settings**
+  (theme, default model, provider rows). Every panel has a typed empty state and surfaces the
+  daemon's error message.
+- R14. Design system: tokens mirror the reference UI (`palette` neutral/ink/primary/accent/
+  success/warning/error/info/diff for the default `oc-2` theme, a 12-step grey ramp with alpha
+  variants, semantic `background`/`text`/`icon`/`border`/`surface` groups with
+  hover/selected/focus states, the 13/14/16/20 px type scale at weights 440/530/670 with Inter,
+  radii 2–10 px plus a 12 px dock, xs/md shadows, focus-visible rings, thin scrollbars, reduced
+  motion) and the shell uses the dock idiom (padded canvas, rounded dock surfaces).
+
 ## Tests
 
 - `apps/web/tests/events.test.ts` (6): user/assistant streaming, second turn, tool cards
@@ -100,3 +117,5 @@ plugins/memory management, i18n en/zh, Playwright against a live daemon, virtual
 - `apps/web/tests/dialogs.test.ts` (9): approval keys/default/feedback/Esc, question
   single/multi/free-text payloads and tab wrap, the dialogs mounted against the store (decide and
   answer POST the right bodies and clear the pending row) and frame-driven add/remove.
+- `apps/web/tests/terminalFrames.test.ts` (3): input/resize encoding and output/EOF/exit/resize
+  decoding match the Rust layout, truncated and unknown frames are rejected.

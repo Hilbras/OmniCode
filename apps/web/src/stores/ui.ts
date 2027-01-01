@@ -2,7 +2,8 @@
 
 import { defineStore } from 'pinia';
 
-export type DockPanel = 'chat' | 'tasks' | 'settings';
+export type DockPanel =
+  'chat' | 'terminal' | 'tasks' | 'search' | 'usage' | 'mcp' | 'skills' | 'memory' | 'settings';
 
 interface UiState {
   currentSession?: string;
