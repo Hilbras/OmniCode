@@ -21,8 +21,7 @@ export default defineConfig({
   webServer: {
     // Bind IPv4 explicitly: on CI runners `localhost` may resolve to ::1,
     // while the checks below and the page target 127.0.0.1.
-    command:
-      'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
