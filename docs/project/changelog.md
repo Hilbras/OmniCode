@@ -5,6 +5,32 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — CLI subcommands parity (W3-11 / 0027a)
+
+- New `provider` family (`apps/cli/src/{provider_args,provider_cmd}.rs`): `list [--json]`,
+  `add`, `add-manual`, `add-builtin`, `catalog list|add`, `edit`, `remove`, `auth` (status /
+  `--api-key KEY|-` stdin / `--remove`). Delegates to the daemon provider services
+  (`providers_edit::{add,update,remove}`, `providers_view::list`) so config.toml entries,
+  validation and the 0600 credential store match the HTTP API and TUI.
+- New `auth status|login|logout` family (`auth_cmd.rs`) reporting region/endpoints/token/API-key
+  and `managed:omnicode` configuration.
+- `mcp edit <name>` (`mcp_edit.rs`): edit stdio args or remote URL/transport/auth while
+  preserving unrelated fields (stdio↔HTTP↔SSE switching with validation).
+- Top-level session aliases (`session_ops.rs`): `fork`, `export` (ZIP or `--debug`; `-o`, `-y`
+  overwrite guard, `--include-blobs`, `--no-include-global-log`, `--encrypt`), `import`
+  (auto-detects ZIP / transfer JSON / legacy JSON), `apply` (transfer merge into `--target`),
+  `import-apply`.
+- `web` and hidden `daemon` accept `--log-level error|warn|info|debug|trace` (clap `value_parser`,
+  exit 2 on invalid; prints `log_level:`; `debug`/`trace` emit `debug:` startup lines).
+- Future-wave parity stubs (`rc`/`remote`, `acp`, `app`, `install-desktop`, `migrate`,
+  `upgrade [-y]`, `vis`, `channels`) parse their arguments and exit 1 with a clear "planned for
+  W4-…" message instead of an unknown-subcommand error.
+- Command definitions moved to `cli_commands.rs` (main.rs is back to the parse/dispatch entry);
+  new `mcp_edit.rs`, `provider_args.rs`, `provider_cmd.rs`, `session_ops.rs`, `stub_cmd.rs`.
+- Tests: CLI 23 (+10: `provider_cli` 3, `subcommands_cli` 5, `session_ops_cli` 2); spec
+  `specs/0027-cli-parity.md` (0027a); CLI reference updated. 0027b (main flags, prompt modes,
+  stream-json, json-schema) remains next.
+
 ## Unreleased — web i18n, files panel, a11y/responsive, lazy xterm chunk, Playwright e2e (W3-10 / 0026c)
 
 - i18n: en + zh dictionaries (`apps/web/src/i18n/{en,zh,index}.ts`) with a key/placeholder parity
