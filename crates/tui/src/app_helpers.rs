@@ -33,6 +33,8 @@ impl App {
         }
         if self.last_ctrl_c.elapsed().as_secs_f64() < 2.0 {
             Some("Press Ctrl+C again to exit".to_string())
+        } else if self.last_ctrl_d.elapsed().as_secs_f64() < 2.0 {
+            Some("Press Ctrl+D again to exit".to_string())
         } else {
             None
         }
@@ -75,21 +77,10 @@ impl App {
             && let Some(rest) = text.strip_prefix('!')
         {
             self.state.shell_mode = true;
-            self.slash_matches.clear();
-            self.completion_selected = 0;
-            self.draft = rest.to_string();
-            self.cursor = self.draft.len();
+            self.set_draft_with_undo(rest.to_string());
             return true;
         }
-        if self.cursor >= self.draft.len() {
-            self.draft.push_str(text);
-        } else {
-            self.draft.insert_str(self.cursor, text);
-        }
-        self.cursor = self.cursor.saturating_add(text.len());
-        if !self.state.shell_mode {
-            self.update_slash_matches();
-        }
+        self.insert_draft_str(text, false);
         true
     }
 
@@ -200,11 +191,14 @@ impl App {
             PageAction::EditorText(text) => {
                 self.page = None;
                 self.provider_scope = None;
-                self.draft = text;
-                self.cursor = self.draft.len();
-                self.slash_matches.clear();
-                self.completion_selected = 0;
+                self.set_draft_with_undo(text);
                 self.add_transcript(TranscriptKind::Notice, "Updated input from editor.");
+                true
+            }
+            PageAction::UndoPrompt { count } => {
+                self.page = None;
+                self.provider_scope = None;
+                self.handle_undo_command(&count.to_string());
                 true
             }
             PageAction::RestoreTurn { turn } => {

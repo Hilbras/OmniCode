@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1554 tests** — 1518 Rust across 366 test binaries plus 36 web (Vitest);
+Current test suite: **1565 tests** — 1529 Rust across 369 test binaries plus 36 web (Vitest);
 Playwright e2e adds 3 browser specs against the scripted daemon.
 
 ## Wave 1 — runtime (complete)
@@ -60,7 +60,7 @@ Playwright e2e adds 3 browser specs against the scripted daemon.
 - **Desktop stack spike (0032A)** — complete: Rune (`anomalyco/rune`, MIT, pinned rev) selected over GPUI 0.3.0 and egui/eframe 0.38.1 on the same Linux/Xvfb demo (Rune 52 ms cold / 49 ms first frame / 54.6 MB idle / 81.2 MB active RssAnon / 40.2 fps software; egui 246/239 ms, 40.0/41.1 MB, 52.8 fps; GPUI 295/289 ms, 47.4/48.2 MB, 21.3 fps). Hardware GPU 60 fps, Wayland/macOS/Windows builds and live a11y/IME remain W4-01/W4-04 gates. See `specs/0032A-desktop-stack.md`, `specs/0032-desktop.md`, `apps/desktop-spike/` and `scripts/desktop-spike-report.mjs`.
 - **Language-server code intelligence (0021g)** — complete: new leaf `crates/lsp` with a stdio JSON-RPC client (Content-Length framing, `initialize`/`initialized`, server-request auto-responses, full-text `didOpen`/`didChange`, timeout + `$/cancelRequest`, graceful `shutdown`/`exit`) and per-workspace pool (lazy server per server/root, dead-client eviction); defaults for rust-analyzer, typescript-language-server (`--stdio`) and pyright-langserver (`--stdio`) with `.omnicode/lsp.toml` overrides and typed unavailable errors; `Lsp` builtin (`diagnostics`, `hover`, `definition`, `references`, `document_symbols`, `workspace_symbols`) with 1-based→0-based positions, path/sensitive guards, 200-item bounds and 256 KiB output; async `LspPort` host seam wired per session through SDK `AgentConfig`/subagents; fake-server tests in `crates/lsp`, `crates/tools` and `crates/sdk`. See `specs/0021g-lsp.md`.
 
-## Wave 3 — surfaces (in progress)
+## Wave 3 — surfaces (complete)
 
 - Daemon: 0025a–e done (`crates/daemon`: axum over UDS + loopback, per-start token + grants,
   exact Host/Origin/CORS admission, structured envelope, rate/body limits, graceful shutdown;
@@ -96,8 +96,12 @@ Playwright e2e adds 3 browser specs against the scripted daemon.
   `/editor`, `/secondary-model`, `/reload`, `/init`, Markdown/debug-ZIP exports, `/copy` OSC 52,
   `/web`, `/connectors`, `/feedback`, planned Wave 4 stubs, built-in skill commands and dynamic
   `/skill:<name>`/shorthand/dotted activation, `/restore` selector, Updates panel 8-row pages
-  with Ctrl-P/N, `tui.toml` preferences loader and `/reload-tui`); 0028b keybindings, custom
-  themes and PTY capture tests pending.
+  with Ctrl-P/N, `tui.toml` preferences loader and `/reload-tui`); 0028b keybindings done
+  (`Shift-Enter`/`Ctrl-J` newline, `Ctrl-G` external editor with terminal suspend/resume,
+  `Ctrl--` input undo, `Esc Esc` undo selector, double-press `Ctrl-C`/`Ctrl-D` exit, help pager
+  keys), `tui.toml` applied at startup with persisted `/theme`, terminal-bell notifications,
+  custom theme file `themes/custom.toml` (`/custom-theme [edit|reset]`) with semantic tokens,
+  and a real-PTY capture test in `apps/cli/tests/tui_pty.rs`.
 
 ## Wave 4 — distribution (planned)
 

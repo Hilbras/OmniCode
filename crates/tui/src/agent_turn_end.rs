@@ -50,6 +50,9 @@ impl App {
         self.dismiss_pending_questions();
         // Old turn-end rule: a todo list whose items are all done disappears.
         self.maybe_clear_finished_todos();
+        if self.terminal_active {
+            crate::tui_prefs::bell_on_turn_end(&self.state.home);
+        }
         // Old `finalizeTurn`: release one queued message when idle.
         self.drain_one_queued();
     }

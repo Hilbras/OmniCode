@@ -44,7 +44,8 @@ ignored for typed overrides.
 | `OMNICODE_EDITOR_FILE` | Set by the TUI external-editor launcher (`/editor`, Editor page) to the temporary draft file path passed to the editor command |
 
 Terminal UI preferences (`theme`, `editor`, `notifications`, `auto_update`) live in `<home>/tui.toml`
-and are reloaded with `/reload-tui`; see the [Terminal UI guide](../guides/tui.md).
+and are reloaded with `/reload-tui`; a custom palette lives in `<home>/themes/custom.toml`
+(`/custom-theme [edit|reset]`). See the [Terminal UI guide](../guides/tui.md).
 
 ## Provider parity
 

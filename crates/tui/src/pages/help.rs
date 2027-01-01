@@ -9,22 +9,7 @@ use crate::keys::{KeyCode, KeyEvent};
 use crate::pages::PageAction;
 use crate::theme::Palette;
 
-const SHORTCUTS: &[(&str, &str)] = &[
-    ("Shift-Tab", "Toggle plan mode"),
-    ("Ctrl-G", "Edit in external editor ($VISUAL / $EDITOR)"),
-    (
-        "Ctrl-O",
-        "Toggle tool output / compaction summary expansion",
-    ),
-    ("Ctrl-T", "Expand / collapse the todo list (when truncated)"),
-    ("Ctrl-S", "Steer — inject a follow-up during streaming"),
-    ("Shift-Enter / Ctrl-J", "Insert newline"),
-    ("Ctrl-C", "Interrupt stream / clear input"),
-    ("Ctrl-D", "Exit (on empty input)"),
-    ("Esc", "Close dialogs / interrupt streaming"),
-    ("↑ / ↓", "Browse input history"),
-    ("Enter", "Submit"),
-];
+use crate::keybindings::SHORTCUTS;
 
 #[derive(Default)]
 pub struct HelpPage {
@@ -55,8 +40,24 @@ impl HelpPage {
                 self.scroll.set(self.scroll.get().saturating_add(10));
                 PageAction::Continue
             }
+            KeyCode::Home => {
+                self.scroll.set(0);
+                PageAction::Continue
+            }
+            KeyCode::End => {
+                self.scroll.set(usize::MAX);
+                PageAction::Continue
+            }
             _ => match ev.printable() {
                 Some('q') | Some('Q') => PageAction::Close,
+                Some('g') => {
+                    self.scroll.set(0);
+                    PageAction::Continue
+                }
+                Some('G') => {
+                    self.scroll.set(usize::MAX);
+                    PageAction::Continue
+                }
                 _ => PageAction::Continue,
             },
         }
@@ -78,16 +79,22 @@ impl HelpPage {
         )));
         let kbd_width = SHORTCUTS
             .iter()
-            .map(|(keys, _)| keys.chars().count())
+            .map(|binding| binding.keys.chars().count())
             .max()
             .unwrap_or(8)
             .max(8);
-        for (keys, description) in SHORTCUTS {
+        for binding in SHORTCUTS {
             content.push(Line::from(vec![
                 Span::raw("    "),
-                Span::styled(format!("{keys:<kbd_width$}"), palette.fg(palette.warning)),
+                Span::styled(
+                    format!("{:<kbd_width$}", binding.keys),
+                    palette.fg(palette.warning),
+                ),
                 Span::raw("  "),
-                Span::styled(description.to_string(), palette.fg(palette.text_dim)),
+                Span::styled(
+                    binding.description.to_string(),
+                    palette.fg(palette.text_dim),
+                ),
             ]));
         }
         content.push(Line::from(""));

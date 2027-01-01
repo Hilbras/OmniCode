@@ -18,6 +18,18 @@ pub struct TuiPrefs {
 
 pub const TUI_PREFS_FILE: &str = "tui.toml";
 
+impl TuiPrefs {
+    /// Notifications default on (terminal bell at turn end).
+    pub fn notifications_enabled(&self) -> bool {
+        self.notifications.unwrap_or(true)
+    }
+
+    /// Auto-update preference (consumed by the W4 updater; default on).
+    pub fn auto_update_enabled(&self) -> bool {
+        self.auto_update.unwrap_or(true)
+    }
+}
+
 pub fn path(home: &Path) -> PathBuf {
     home.join(TUI_PREFS_FILE)
 }
@@ -36,6 +48,22 @@ pub fn load(home: &Path) -> Result<TuiPrefs, String> {
 }
 
 /// Persist `tui.toml` atomically (0600 temp + rename).
+/// Terminal bell at turn completion when `notifications` is enabled and
+/// stdout is a real terminal.
+pub fn bell_on_turn_end(home: &Path) {
+    use std::io::{IsTerminal, Write};
+    if !std::io::stdout().is_terminal() {
+        return;
+    }
+    if load(home)
+        .map(|prefs| prefs.notifications_enabled())
+        .unwrap_or(true)
+    {
+        let _ = std::io::stdout().write_all(b"\x07");
+        let _ = std::io::stdout().flush();
+    }
+}
+
 pub fn save(home: &Path, prefs: &TuiPrefs) -> Result<(), String> {
     let file = path(home);
     let text = toml::to_string_pretty(prefs).map_err(|error| error.to_string())?;

@@ -352,7 +352,7 @@ pub const COMMANDS: &[SlashCommand] = &[
         "custom-theme",
         &[],
         "Create or edit a custom terminal UI theme",
-        "",
+        "[edit|reset]",
     ),
     cmd(
         "update-config",

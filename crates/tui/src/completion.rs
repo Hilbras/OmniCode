@@ -40,7 +40,7 @@ impl App {
     /// Replace the draft with the highlighted completion and close the popup.
     fn accept_completion(&mut self) {
         if let Some(item) = self.slash_matches.get(self.completion_selected) {
-            self.draft = if let Some(skill) = &item.skill {
+            let next = if let Some(skill) = &item.skill {
                 format!("/skill:{} ", skill.name)
             } else {
                 match (&item.plugin, item.arg) {
@@ -49,9 +49,7 @@ impl App {
                     (None, None) => format!("/{} ", item.command.name),
                 }
             };
-            self.cursor = self.draft.len();
-            self.slash_matches.clear();
-            self.completion_selected = 0;
+            self.set_draft_with_undo(next);
         }
     }
 

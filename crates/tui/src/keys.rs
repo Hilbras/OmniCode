@@ -13,6 +13,8 @@ pub struct KeyEvent {
 pub enum KeyCode {
     Char(char),
     Enter,
+    /// Shift-Enter (newline without submitting).
+    Newline,
     Escape,
     Up,
     Down,
@@ -57,6 +59,10 @@ pub fn key_char(c: char) -> KeyEvent {
 
 pub fn key_enter() -> KeyEvent {
     KeyEvent::new(KeyCode::Enter)
+}
+
+pub fn key_newline() -> KeyEvent {
+    KeyEvent::new(KeyCode::Newline)
 }
 
 pub fn key_escape() -> KeyEvent {

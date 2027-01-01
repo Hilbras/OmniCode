@@ -168,7 +168,7 @@ impl App {
         }
     }
 
-    /// Apply a named theme (`dark` / `light`).
+    /// Apply a named theme (`dark`, `light` or `custom` from `<home>/themes/custom.toml`).
     pub(crate) fn apply_theme_name(&mut self, name: &str) -> Result<(), String> {
         match name.trim() {
             "dark" => {
@@ -181,8 +181,144 @@ impl App {
                 self.palette = Palette::light();
                 Ok(())
             }
-            other => Err(format!("Unknown theme: {other} (use dark or light).")),
+            "custom" => {
+                let palette = crate::custom_theme::load(&self.state.home)?;
+                self.state.theme = "custom".into();
+                self.palette = palette;
+                Ok(())
+            }
+            other => Err(format!(
+                "Unknown theme: {other} (use dark, light or custom)."
+            )),
         }
+    }
+
+    /// `/theme [dark|light|custom]` — switch the palette and persist `tui.toml`.
+    pub(crate) fn handle_theme_command(&mut self, args: &str) {
+        let trimmed = args.trim();
+        let next = if trimmed.is_empty() {
+            if self.state.theme == "dark" {
+                "light".to_string()
+            } else {
+                "dark".to_string()
+            }
+        } else {
+            trimmed.to_string()
+        };
+        if !matches!(next.as_str(), "dark" | "light" | "custom") {
+            self.add_transcript(
+                TranscriptKind::Error,
+                format!("Unknown theme: {next} (use dark, light or custom)."),
+            );
+            return;
+        }
+        if let Err(error) = self.apply_theme_name(&next) {
+            self.add_transcript(TranscriptKind::Error, error);
+            return;
+        }
+        let mut prefs = tui_prefs::load(&self.state.home).unwrap_or_default();
+        prefs.theme = Some(next.clone());
+        if let Err(error) = tui_prefs::save(&self.state.home, &prefs) {
+            self.add_transcript(
+                TranscriptKind::Error,
+                format!("Cannot save tui.toml: {error}"),
+            );
+            return;
+        }
+        self.add_transcript(TranscriptKind::Notice, format!("Theme: {next}"));
+    }
+
+    /// `/custom-theme [edit|reset]` — create/load `<home>/themes/custom.toml`
+    /// and select the custom theme.
+    pub(crate) fn handle_custom_theme_command(&mut self, args: &str) {
+        let sub = args.trim();
+        if sub.eq_ignore_ascii_case("reset") {
+            match crate::custom_theme::write_template(&self.state.home) {
+                Ok(path) => {
+                    if let Err(error) = self.select_custom_theme() {
+                        self.add_transcript(TranscriptKind::Error, error);
+                        return;
+                    }
+                    self.add_transcript(
+                        TranscriptKind::Notice,
+                        format!("Custom theme reset at {}.", path.display()),
+                    );
+                }
+                Err(error) => self.add_transcript(
+                    TranscriptKind::Error,
+                    format!("Cannot write custom theme: {error}"),
+                ),
+            }
+            return;
+        }
+        if sub.eq_ignore_ascii_case("edit") {
+            let path = match crate::custom_theme::ensure_template(&self.state.home) {
+                Ok(path) => path,
+                Err(error) => {
+                    self.add_transcript(
+                        TranscriptKind::Error,
+                        format!("Cannot write custom theme: {error}"),
+                    );
+                    return;
+                }
+            };
+            let prefs = tui_prefs::load(&self.state.home).unwrap_or_default();
+            let Some(editor) = crate::editor_launch::resolve_editor(&prefs, None) else {
+                self.add_transcript(
+                    TranscriptKind::Error,
+                    "No editor configured. Set editor in tui.toml, $VISUAL or $EDITOR, or use /editor <command>.",
+                );
+                return;
+            };
+            let initial = std::fs::read_to_string(&path).unwrap_or_default();
+            match crate::editor_launch::edit_text(&editor, &initial) {
+                Ok(text) => {
+                    if let Err(error) = std::fs::write(&path, text) {
+                        self.add_transcript(
+                            TranscriptKind::Error,
+                            format!("Cannot write {}: {error}", path.display()),
+                        );
+                        return;
+                    }
+                    if let Err(error) = self.select_custom_theme() {
+                        self.add_transcript(TranscriptKind::Error, error);
+                        return;
+                    }
+                    self.add_transcript(
+                        TranscriptKind::Notice,
+                        format!("Custom theme updated at {}.", path.display()),
+                    );
+                }
+                Err(error) => {
+                    self.add_transcript(TranscriptKind::Error, format!("Editor failed: {error}"))
+                }
+            }
+            return;
+        }
+        let path = match crate::custom_theme::ensure_template(&self.state.home) {
+            Ok(path) => path,
+            Err(error) => {
+                self.add_transcript(
+                    TranscriptKind::Error,
+                    format!("Cannot write custom theme: {error}"),
+                );
+                return;
+            }
+        };
+        match self.select_custom_theme() {
+            Ok(()) => self.add_transcript(
+                TranscriptKind::Notice,
+                format!("Custom theme loaded from {}.", path.display()),
+            ),
+            Err(error) => self.add_transcript(TranscriptKind::Error, error),
+        }
+    }
+
+    fn select_custom_theme(&mut self) -> Result<(), String> {
+        self.apply_theme_name("custom")?;
+        let mut prefs = tui_prefs::load(&self.state.home).unwrap_or_default();
+        prefs.theme = Some("custom".into());
+        tui_prefs::save(&self.state.home, &prefs)
     }
 
     /// `/feedback [message]` — show the issue tracker or save a feedback draft.

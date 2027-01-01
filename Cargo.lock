@@ -1826,12 +1826,14 @@ dependencies = [
  "omnicode-providers",
  "omnicode-sdk",
  "omnicode-tui",
+ "portable-pty",
  "regex",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "vt100",
 ]
 
 [[package]]

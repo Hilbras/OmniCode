@@ -32,7 +32,7 @@ when available.
 | `/context` | | Set how much context a model may fill | `[200k\|1M\|reset]` |
 | `/status` | | Show current session and runtime status | |
 | `/new` | `/clear` | Start a fresh session | |
-| `/theme` | | Set the terminal UI theme | `[dark\|light]` |
+| `/theme` | | Set the terminal UI theme (persists to `tui.toml`) | `[dark\|light\|custom]` |
 | `/exit` | `/quit` | Exit the application | |
 | `/version` | | Show version information | |
 | `/goal` | | Start or manage an autonomous goal | `[status\|pause\|resume\|cancel\|replace\|next] \| <objective>` |
@@ -62,7 +62,7 @@ when available.
 | `/connectors` | | Show configured connectors and connection status | |
 | `/feedback` | `/bug` | Report a bug or send feedback (URL or saved draft) | `[message]` |
 | `/mcp-config` | | Built-in skill: configure MCP servers for this project | |
-| `/custom-theme` | | Built-in skill: create or edit a custom terminal UI theme | |
+| `/custom-theme` | | Create/load the custom theme file (`themes/custom.toml`), edit it in the external editor or reset the template (`/skill:custom-theme` still activates the built-in skill) | `[edit\|reset]` |
 | `/update-config` | | Built-in skill: update OmniCode configuration | `[request]` |
 | `/check-omnicode-docs` | | Built-in skill: check the OmniCode documentation for this project | |
 | `/import-from-cc-codex` | | Built-in skill: import configuration from Claude Code or Codex | |
@@ -92,6 +92,9 @@ Open pages respond to `Esc`/`q` to close and `↑/↓` (or `j/k`) to move. Page-
 - `/editor` — `Enter`/`e` edits the draft in the resolved external editor.
 - `/restore` selector — `↑↓` select a turn, `Enter` arms `[y/N]`, `y` restores, `n`/`Esc`
   cancels the confirm.
+- Undo selector (`Esc Esc` on idle empty input) — `↑↓`/`j/k` select a prompt, `Enter` undoes it
+  with later turns, `Esc`/`q` closes.
 - Updates panel — `Ctrl+N` focuses / pages forward, `Ctrl+P` pages back, `←`/`→` channel,
   `↑`/`↓` page, `Esc` blurs; pages hold at most 8 rows.
+- Help pager (`/help`) — `↑↓`, `PgUp`/`PgDn` (10 rows), `Home`/`End`, `g`/`G`, `Esc`/`Enter`/`q`.
 - Approval panel — `1–4`, `Enter`, `Ctrl+E` preview.

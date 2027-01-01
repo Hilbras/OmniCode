@@ -24,6 +24,15 @@ pub struct App {
     pub page: Option<Page>,
     pub exit: bool,
     pub last_ctrl_c: Instant,
+    pub last_ctrl_d: Instant,
+    /// Last idle Escape timestamp (`Esc Esc` opens the undo selector).
+    pub last_escape: Option<Instant>,
+    /// Draft undo snapshots (Ctrl--).
+    pub draft_undo: Vec<(String, usize)>,
+    /// Ctrl-G external editor request deferred to the terminal loop.
+    pub pending_editor: Option<String>,
+    /// True while `run_terminal` owns the real terminal.
+    pub terminal_active: bool,
     pub show_help_hint: bool,
     /// Live slash completion results (the old TUI opens this immediately on `/`).
     pub slash_matches: Vec<crate::commands::Completion>,
@@ -115,6 +124,11 @@ impl App {
             page: None,
             exit: false,
             last_ctrl_c: Instant::now() - std::time::Duration::from_secs(10),
+            last_ctrl_d: Instant::now() - std::time::Duration::from_secs(10),
+            last_escape: None,
+            draft_undo: Vec::new(),
+            pending_editor: None,
+            terminal_active: false,
             show_help_hint: true,
             slash_matches: Vec::new(),
             completion_selected: 0,
@@ -157,6 +171,12 @@ impl App {
         // Resolve the context window from the cached models.dev limits (the
         // interactive loop refreshes the cache in the background).
         app.state.refresh_context_window();
+        // Apply `tui.toml` theme preference at startup (`dark`/`light`/`custom`).
+        if let Ok(prefs) = crate::tui_prefs::load(&app.state.home)
+            && let Some(theme) = prefs.theme.as_deref()
+        {
+            let _ = app.apply_theme_name(theme);
+        }
         // First-run: trust gate (skipped once the folder is remembered).
         if !app.state.trusted {
             let disclosure = crate::trust_store::disclosure_sources(&app.state);
@@ -185,6 +205,9 @@ impl App {
 
     /// Handle one key. Returns true when a redraw is needed.
     pub fn handle_key(&mut self, ev: &KeyEvent) -> bool {
+        if ev.code != KeyCode::Escape {
+            self.last_escape = None;
+        }
         // A pending AskUserQuestion dialog takes all keys while shown (old
         // QuestionDialog: Esc/Ctrl+C dismiss, Ctrl+O toggles tool output).
         if self.pending_question.is_some() {
@@ -206,33 +229,8 @@ impl App {
             }
             return true;
         }
-        // Ctrl+C twice idle exits; a single press cancels a running turn.
-        if ev.is_ctrl('c') {
-            if self.active_compaction.is_some() {
-                self.cancel_compaction();
-                return true;
-            }
-            if self.active_turn.is_some() {
-                self.cancel_turn();
-                return true;
-            }
-            let now = Instant::now();
-            if now.duration_since(self.last_ctrl_c).as_secs_f64() < 2.0 {
-                self.exit = true;
-                return false;
-            }
-            self.last_ctrl_c = now;
-            if self.draft.is_empty() {
-                self.add_transcript(TranscriptKind::Info, "Press Ctrl+C again to exit");
-                return true;
-            }
-            self.draft.clear();
-            self.cursor = 0;
-            return true;
-        }
-        if ev.is_ctrl('d') && self.draft.is_empty() && self.page.is_none() {
-            self.exit = true;
-            return false;
+        if let Some(redraw) = self.handle_exit_keys(ev) {
+            return redraw;
         }
         if ev.is_ctrl('o') && self.page.is_none() {
             self.expand_thinking = !self.expand_thinking;
@@ -271,7 +269,6 @@ impl App {
         if let Some(redraw) = self.handle_scroll_key(ev) {
             return redraw;
         }
-
         // Queue keys: Ctrl+S steers; ↑ on empty draft recalls last item.
         if let Some(redraw) = self.handle_queue_key(ev) {
             return redraw;
@@ -289,74 +286,28 @@ impl App {
             self.state.shell_mode = false;
             return true;
         }
+        if Self::is_newline_key(ev) {
+            return self.handle_newline_key();
+        }
+        if ev.is_ctrl('-') {
+            self.undo_draft();
+            return true;
+        }
         // Shell mode has no slash completion or slash commands.
         if !self.state.shell_mode
             && let Some(redraw) = self.handle_completion_key(ev)
         {
             return redraw;
         }
+        if ev.is_ctrl('g') {
+            return self.handle_editor_shortcut();
+        }
 
         match ev.code {
-            KeyCode::Escape => {
-                if self.active_compaction.is_some() {
-                    self.cancel_compaction();
-                    return true;
-                }
-                if self.active_turn.is_some() {
-                    self.cancel_turn();
-                    return true;
-                }
-                if !self.draft.is_empty() {
-                    self.draft.clear();
-                    self.cursor = 0;
-                    return true;
-                }
-                false
-            }
-            KeyCode::Enter => {
-                let text = self.draft.trim().to_string();
-                self.slash_matches.clear();
-                self.completion_selected = 0;
-                self.draft.clear();
-                self.cursor = 0;
-                if text.is_empty() {
-                    return true;
-                }
-                self.scroll_to_bottom();
-                if self.btw_panel.is_some() && !text.starts_with('/') {
-                    self.start_btw_question(&text);
-                } else if self.state.shell_mode {
-                    // Submitting always exits bash mode (the `!` is consumed).
-                    self.state.shell_mode = false;
-                    if self.active_turn.is_some() || self.active_shell.is_some() {
-                        // Busy: queue the shell command (old `mode: 'bash'`).
-                        self.enqueue(crate::queue::QueuedMessage::bash(&text));
-                    } else {
-                        self.run_shell_command(&text);
-                    }
-                } else if text.starts_with('/') {
-                    self.dispatch_slash(&text);
-                } else {
-                    // Busy: queue instead of dropping (old `queuedMessages`).
-                    self.submit_user_prompt(&text);
-                }
-                true
-            }
-            KeyCode::Backspace => {
-                if self.cursor > 0 {
-                    self.cursor -= 1;
-                    self.draft.remove(self.cursor);
-                    self.update_slash_matches();
-                }
-                true
-            }
-            KeyCode::Delete => {
-                if self.cursor < self.draft.len() {
-                    self.draft.remove(self.cursor);
-                    self.update_slash_matches();
-                }
-                true
-            }
+            KeyCode::Escape => self.handle_escape_key(),
+            KeyCode::Enter => self.handle_enter_key(),
+            KeyCode::Backspace => self.backspace_draft(),
+            KeyCode::Delete => self.delete_draft(),
             KeyCode::Left => {
                 self.cursor = self.cursor.saturating_sub(1);
                 true
@@ -382,15 +333,7 @@ impl App {
                     self.slash_matches.clear();
                     return true;
                 }
-                if self.cursor >= self.draft.len() {
-                    self.draft.push(c);
-                } else {
-                    self.draft.insert(self.cursor, c);
-                }
-                self.cursor += c.len_utf8();
-                if !self.state.shell_mode {
-                    self.update_slash_matches();
-                }
+                self.insert_draft_char(c);
                 true
             }
             _ => false,

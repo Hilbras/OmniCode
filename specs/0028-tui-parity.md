@@ -1,8 +1,7 @@
 # 0028 — TUI parity (0028a: slash commands + pages; 0028b: keybindings, tui.toml, themes)
 
-Status: **0028a implemented 2027-01-01** (`crates/tui` command surface and pages). 0028b
-(keybindings table, full `tui.toml` preferences, custom themes and PTY capture tests) extends
-this file.
+Status: **0028a and 0028b implemented 2027-01-01** (`crates/tui` command surface, pages,
+keybindings, `tui.toml` preferences, custom themes and PTY capture tests).
 
 Behavior reference: `.tmp/plan/archive/17-cli-tui.md` Part B (behavior only; nothing ported).
 
@@ -143,8 +142,65 @@ Behavior reference: `.tmp/plan/archive/17-cli-tui.md` Part B (behavior only; not
   append, unfocused latest-page follow, App key routing.
 - Existing `crates/tui/tests/slash.rs` updated for the 56-command popup counts.
 
-### 0028b — Keybindings, tui.toml, themes, PTY tests (pending)
+### 0028b — Keybindings, `tui.toml`, themes, PTY tests
 
-`tui.toml` loading/saving (`tui_prefs.rs`), editor resolution and `/reload-tui` landed with
-0028a as prerequisites; 0028b adds the full keybinding table, custom themes and PTY capture
-tests.
+- R18. Keybindings (`keys.rs`, `input_keys.rs`, `draft_undo.rs`, `keybindings.rs`):
+  - `Shift-Enter` and `Ctrl-J` insert a newline without submitting (`from_crossterm` maps
+    Shift+Enter to `KeyCode::Newline`; Enter with `shift` and Ctrl-J are also accepted);
+  - `Ctrl-G` opens the external editor on the current draft using the resolved editor
+    (`/editor` override > `tui.toml` `editor` > `$VISUAL` > `$EDITOR`); in tests/headless App
+    it runs synchronously via `editor_launch::edit_text` (temp file in `OMNICODE_EDITOR_FILE`),
+    while the real terminal loop (`terminal_active`) defers through `pending_editor`,
+    disables mouse capture, restores the terminal, runs the editor, re-initialises ratatui
+    and redraws; results replace the draft with an undo snapshot and report
+    `Updated input from editor.` (errors report `No editor configured. …` / `Editor failed: …`);
+  - `Ctrl--` restores the previous draft/cursor snapshot (up to 100 snapshots pushed before
+    typing, newline, paste, backspace/delete, Ctrl-C/Esc clear, completion accept, editor
+    results and command edits; Enter clears the undo stack);
+  - `Esc Esc` while idle with an empty draft (second Escape within 1.5 s; any non-Escape key
+    resets the timer) opens the undo selector (`pages/undo_selector.rs`), listing undoable
+    user prompts since the last undo/compaction with `↑↓`/`j/k`, `Enter` → `PageAction::UndoPrompt`
+    (undoes the selected prompt and later turns via `handle_undo_command`), `Esc`/`q` close;
+    no undoable prompts report `Nothing to undo.`;
+  - `Ctrl-D` on an empty draft, no page and no approval requires a second press within 2 s
+    (message `Press Ctrl+D again to exit`; transient footer hint mirrors it), sharing the
+    double-press timer with `Ctrl-C` (`Press Ctrl+C again to exit`);
+  - existing `Ctrl-B` background shell, `Ctrl-P`/`Ctrl-N` Updates paging (8-row pages),
+    `Ctrl-E` approval preview and `Ctrl-S` steering remain and are documented;
+  - the `/help` page renders `keybindings::SHORTCUTS` (single table pinned by tests) and its
+    pager supports `↑↓`, `PgUp`/`PgDn` (10 rows), `Home`/`End`, `g`/`G`, `Esc`/`Enter`/`q`.
+- R19. `tui.toml` preferences (`tui_prefs.rs`): `<home>/tui.toml` with optional `theme`
+  (`dark|light|custom`), `editor`, `notifications` (default on) and `auto_update` (default on,
+  reserved for the W4 updater); unknown fields fail parsing; `save` writes `0600` temp + rename.
+  `App::new` applies the configured theme at startup; `/theme [dark|light|custom]` switches
+  and persists `theme` (no argument toggles dark/light; unknown names error);
+  `/reload` and `/reload-tui` re-read `tui.toml` and apply the theme (`custom` loads the custom
+  palette); `notifications = true` rings the terminal bell at turn completion when
+  `terminal_active` and stdout is a terminal; Settings shows all four preferences.
+- R20. Custom theme (`custom_theme.rs`): `<home>/themes/custom.toml` with the semantic palette
+  tokens `primary`, `accent`, `text`, `text_strong`, `text_dim`, `text_muted`, `border`,
+  `border_focus`, `success`, `warning`, `error`, `shell_mode`, `role_user`, each a `#RRGGBB`
+  or `#RGB` color; omitted tokens fall back to the dark palette; unknown fields or invalid
+  colors are typed errors; `TEMPLATE` is the starter file matching the dark palette.
+  `/custom-theme` creates the template when missing, loads it and selects `theme = "custom"`
+  (persisted); `edit` opens the resolved editor on the file, writes the result back and
+  reloads it; `reset` rewrites the template; `/theme custom` without the file reports
+  `No custom theme found at …`; the built-in `custom-theme` skill remains activatable via
+  `/skill:custom-theme`.
+- R21. Tests:
+  - `crates/tui/tests/keys_extra.rs` (6): shortcut table + help pager (`End`/`Home`/`G`/`g`),
+    newline shortcuts and Ctrl-- draft/paste undo, Ctrl-G via fake `$EDITOR` round-trip and
+    missing-editor error, `Esc Esc` undo selector loading/undoing a seeded prompt and
+    empty-state notice, double-press Ctrl-D and non-empty draft behaviour.
+  - `crates/tui/tests/themes.rs` (4): `tui.toml` load/default/save/unknown-field; startup theme
+    and `/theme` persistence/toggle/error; custom theme template/partial overrides/invalid
+    colors/`/custom-theme edit|reset`/`/reload-tui`; parser and editor resolution priority.
+  - `apps/cli/tests/tui_pty.rs` (1): real PTY capture of the `omnicode` binary — trust gate,
+    welcome/model/context layout, Ctrl-G suspends/restores the terminal and inserts edited
+    text, Ctrl-J newline keeps both draft lines without creating a session, `/exit` exits 0.
+  - Existing `updates_panel.rs` pins Ctrl-P/N 8-row paging; `approval.rs` pins Ctrl-E;
+    `tasks_page.rs` pins Ctrl-B; `pages.rs` help pager updated for the longer shortcut list.
+- R22. Sizes stay under the 400-line guard (`app.rs` key handling split into `input_keys.rs`,
+  `draft_undo.rs`, `keybindings.rs`, `custom_theme.rs`, `pages/undo_selector.rs`); no legacy
+  names; docs/guides/tui.md, docs/reference/slash-commands.md and docs/reference/environment.md
+  document shortcuts, `tui.toml`, `themes/custom.toml` and `OMNICODE_EDITOR_FILE`.

@@ -25,6 +25,8 @@ pub mod completion_list;
 pub mod config_cmds;
 pub mod context_cmd;
 pub mod cron_card;
+pub mod custom_theme;
+pub mod draft_undo;
 pub mod editor_launch;
 pub mod export_cmds;
 pub mod extra_cmds;
@@ -36,6 +38,8 @@ pub mod goal_ui;
 mod harness_options;
 mod history_cmds;
 mod hooks_live;
+pub mod input_keys;
+pub mod keybindings;
 pub mod keys;
 pub mod labels;
 pub mod loop_confirm;
@@ -182,6 +186,7 @@ pub fn from_crossterm(ev: ratatui::crossterm::event::KeyEvent) -> Option<keys::K
     }
     let code = match ev.code {
         CKey::Char(c) => keys::KeyCode::Char(c),
+        CKey::Enter if ev.modifiers.contains(KeyModifiers::SHIFT) => keys::KeyCode::Newline,
         CKey::Enter => keys::KeyCode::Enter,
         CKey::Esc => keys::KeyCode::Escape,
         CKey::Up => keys::KeyCode::Up,
@@ -249,6 +254,7 @@ pub fn run_terminal(app: &mut App) -> std::io::Result<()> {
     // terminal loop spawns this so tests never hit the network.
     crate::model_limits::refresh_in_background(&app.state.home);
     let mut terminal = ratatui::init();
+    app.terminal_active = true;
     // Mouse capture enables wheel scrolling (old alt-screen wheel handling).
     let _ = ratatui::crossterm::execute!(std::io::stdout(), event::EnableMouseCapture);
     let result = (|| -> std::io::Result<()> {
@@ -271,6 +277,16 @@ pub fn run_terminal(app: &mut App) -> std::io::Result<()> {
             } else {
                 false
             };
+            // Ctrl-G: suspend the TUI, run the external editor on the real
+            // terminal, then re-enter the alternate screen.
+            if let Some(editor) = app.pending_editor.take() {
+                let _ = ratatui::crossterm::execute!(std::io::stdout(), event::DisableMouseCapture);
+                ratatui::restore();
+                app.run_external_editor(&editor);
+                terminal = ratatui::init();
+                let _ = ratatui::crossterm::execute!(std::io::stdout(), event::EnableMouseCapture);
+                draw(app, &mut terminal)?;
+            }
             // Drain any turn messages / advance animation frame.
             let tick_redraw = app.tick(now_ms());
             if need_redraw || tick_redraw {
@@ -279,6 +295,7 @@ pub fn run_terminal(app: &mut App) -> std::io::Result<()> {
         }
         Ok(())
     })();
+    app.terminal_active = false;
     let _ = ratatui::crossterm::execute!(std::io::stdout(), event::DisableMouseCapture);
     ratatui::restore();
     if let Some(session_id) = app.state.session_id.clone() {

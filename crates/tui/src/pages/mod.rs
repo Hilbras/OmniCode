@@ -41,6 +41,7 @@ pub mod swarm_start;
 pub mod tasks;
 mod tasks_render;
 pub mod trust;
+pub mod undo_selector;
 pub mod widgets;
 pub mod widgets_text;
 
@@ -92,6 +93,8 @@ pub enum PageAction {
     EditorText(String),
     /// Restore files from a recorded history turn.
     RestoreTurn { turn: u64 },
+    /// Undo `count` prompts from the Esc Esc undo selector.
+    UndoPrompt { count: usize },
 }
 
 /// The active page (only one at a time; sub-pages are pushed via `Page::child`).
@@ -116,6 +119,7 @@ pub enum Page {
     Connectors(connectors::ConnectorsPage),
     Editor(editor::EditorPage),
     Restore(restore::RestorePage),
+    UndoSelector(undo_selector::UndoSelectorPage),
 }
 
 impl Page {
@@ -143,6 +147,7 @@ impl Page {
             Page::Connectors(p) => p.handle_key(ev),
             Page::Editor(p) => p.handle_key(ev, state),
             Page::Restore(p) => p.handle_key(ev),
+            Page::UndoSelector(p) => p.handle_key(ev),
         }
     }
 
@@ -163,6 +168,7 @@ impl Page {
                 | Page::Connectors(_)
                 | Page::Editor(_)
                 | Page::Restore(_)
+                | Page::UndoSelector(_)
         )
     }
 
@@ -198,6 +204,7 @@ impl Page {
             Page::Connectors(p) => p.lines(width, palette),
             Page::Editor(p) => p.lines(width, palette),
             Page::Restore(p) => p.lines(width, palette),
+            Page::UndoSelector(p) => p.lines(width, palette),
             Page::Sessions(p) => {
                 crate::pages::sessions_render::sessions_lines(p, width as usize, palette, now_ms)
             }

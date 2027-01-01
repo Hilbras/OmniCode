@@ -9,7 +9,6 @@ use crate::pages::skills::SkillsPage;
 use crate::pages::subagents::SubagentsPage;
 use crate::pages::tasks::TasksPage;
 use crate::pages::{Page, help::HelpPage, mcp::McpPage};
-use crate::theme::Palette;
 
 impl App {
     /// Dispatch `/name args` from the editor.
@@ -191,31 +190,7 @@ impl App {
                     self.add_transcript(TranscriptKind::Info, "Started a fresh session.");
                 }
             }
-            "theme" => {
-                let next = if args.is_empty() {
-                    if self.state.theme == "dark" {
-                        "light"
-                    } else {
-                        "dark"
-                    }
-                } else {
-                    args
-                };
-                if next == "dark" || next == "light" {
-                    self.state.theme = next.to_string();
-                    self.palette = if next == "light" {
-                        Palette::light()
-                    } else {
-                        Palette::dark()
-                    };
-                    self.add_transcript(TranscriptKind::Notice, format!("Theme: {next}"));
-                } else {
-                    self.add_transcript(
-                        TranscriptKind::Error,
-                        format!("Unknown theme: {next} (use dark or light)."),
-                    );
-                }
-            }
+            "theme" => self.handle_theme_command(args),
             "version" => {
                 self.add_transcript(
                     TranscriptKind::Info,
@@ -239,11 +214,10 @@ impl App {
             "desktop" | "install-desktop" => self.handle_desktop_command(),
             "connectors" => self.handle_connectors_command(),
             "feedback" | "bug" => self.handle_feedback_command(args),
-            "mcp-config"
-            | "custom-theme"
-            | "update-config"
-            | "check-omnicode-docs"
-            | "import-from-cc-codex" => self.dispatch_skill_explicit(cmd.name, args),
+            "custom-theme" => self.handle_custom_theme_command(args),
+            "mcp-config" | "update-config" | "check-omnicode-docs" | "import-from-cc-codex" => {
+                self.dispatch_skill_explicit(cmd.name, args)
+            }
             "sub-skill" => {
                 let mut parts = args.splitn(2, char::is_whitespace);
                 let first = parts.next().unwrap_or("");

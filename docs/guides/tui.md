@@ -32,12 +32,16 @@ Core shortcuts (the `/help` page shows this list):
 | `Enter` | Submit the prompt, shell command or slash command |
 | `Esc` | Close a page/dialog, clear input, or interrupt a running turn |
 | `Ctrl+C` | Cancel a running turn or compaction; on idle input, clear the draft; press twice within 2 s to exit |
-| `Ctrl+D` | Exit on empty input when no page is open |
+| `Ctrl+D` | Exit on empty input (no page/approval open); press twice within 2 s to confirm |
+| `Shift+Enter` / `Ctrl-J` | Insert a newline in the editor without submitting |
+| `Ctrl+G` | Edit the current draft in an external editor (`tui.toml` `editor` > `$VISUAL` > `$EDITOR`) |
+| `Ctrl--` | Undo the last input edit (draft/cursor history) |
+| `Esc Esc` | On idle empty input, open the undo selector for previous prompts |
 | `Ctrl+O` | Toggle tool output / thinking / compaction summary expansion |
 | `Ctrl+T` | Expand or collapse a truncated todo panel |
 | `Ctrl+S` | Steer — inject the queued items and the draft into the running turn |
 | `Ctrl+B` | Background a running `!` shell command |
-| `Ctrl+N` / `Ctrl+P` | Focus the `NotifyUser` updates panel / page forward (`Ctrl+N`) or back (`Ctrl+P`) |
+| `Ctrl+N` / `Ctrl+P` | Focus the `NotifyUser` updates panel / page forward (`Ctrl+N`) or back (`Ctrl+P`); pages hold at most 8 rows |
 | `Ctrl+E` | Open the full-screen approval preview |
 | `Shift+Tab` | Toggle plan mode |
 | `Tab` | Accept the highlighted slash completion |
@@ -107,7 +111,8 @@ accepts with `Tab` or `Enter` (Enter also submits).
 | `/connectors` | Read-only status of the managed account, providers, MCP servers and plugins |
 | `/feedback`, `/bug [message]` | Show the issue tracker URL or save a feedback draft under `<home>/feedback/` |
 | `/remote-control`, `/rc`, `/desktop`, `/install-desktop` | Planned Wave 4 features (report unavailable) |
-| `/mcp-config`, `/custom-theme`, `/update-config`, `/check-omnicode-docs`, `/import-from-cc-codex`, `/sub-skill[.review\|.consolidate]` | Built-in skill commands (activated as skills) |
+| `/mcp-config`, `/update-config`, `/check-omnicode-docs`, `/import-from-cc-codex`, `/sub-skill[.review\|.consolidate]` | Built-in skill commands (activated as skills; `/skill:custom-theme` activates the built-in theme skill) |
+| `/custom-theme [edit\|reset]` | Create/load the custom theme file (`<home>/themes/custom.toml`), edit it in the external editor or reset it to the template |
 
 ### Task browser keys
 
@@ -184,7 +189,51 @@ the editor). `Ctrl+S` steers the queued prefix and the draft into the running tu
 on an empty draft recalls the last queued item. When the turn ends, the oldest queued item drains
 automatically.
 
-## Themes
+### Help pager
 
-`/theme` switches between `dark` and `light`. The palette drives the transcript, chrome, footer,
-pages and panels.
+`/help` scrolls with `↑/↓`, `PgUp`/`PgDn` (10 rows), `Home`/`End` or `g`/`G`; `Esc`, `Enter` or
+`q` closes it.
+
+### Input editing and undo
+
+`Shift+Enter` and `Ctrl-J` insert newlines; `Ctrl--` walks back through draft/cursor snapshots
+(typing, paste, deletes, clears, completion accepts, editor results). `Esc` clears a non-empty
+draft; pressing `Esc` twice on idle empty input opens the undo selector, where `↑↓` choose a
+prompt to undo together with later turns and `Enter` applies it. `Ctrl-C` twice exits, and
+`Ctrl-D` on an empty draft requires a second press within two seconds.
+
+## Themes and `tui.toml`
+
+Preferences live in `<home>/tui.toml`:
+
+```toml
+theme = "dark"          # dark | light | custom
+editor = "nano --wait"  # /editor override > this > $VISUAL > $EDITOR
+notifications = true    # terminal bell at turn completion
+auto_update = true      # reserved for the updater
+```
+
+`theme` is applied at startup; `/theme [dark|light|custom]` switches and persists it. `/reload`
+and `/reload-tui` re-read `tui.toml` (and config/MCP for `/reload`) and apply the theme.
+`notifications = true` rings the terminal bell when a turn finishes.
+
+`/custom-theme` creates or loads `<home>/themes/custom.toml` and selects the custom theme;
+`/custom-theme edit` edits the file in the external editor and reloads it; `/custom-theme reset`
+restores the dark-palette template. The file uses semantic tokens (`#RRGGBB` or `#RGB`), with
+omitted tokens falling back to the dark palette:
+
+```toml
+primary = "#f9d06a"
+accent = "#e8a857"
+text = "#e0e0e0"
+text_strong = "#f5f5f5"
+text_dim = "#888888"
+text_muted = "#6b6b6b"
+border = "#b8934e"
+border_focus = "#f97316"
+success = "#4ec87e"
+warning = "#f97316"
+error = "#e85454"
+shell_mode = "#bd93f9"
+role_user = "#ffa53d"
+```
