@@ -5,7 +5,7 @@ use std::path::Path;
 use omnicode_sdk::{ExportOptions, ImportOptions, SessionStore, read_transfer};
 use omnicode_sdk::{Harness, HarnessOptions};
 
-fn default_output(prefix: &str, id: &str, ext: &str) -> String {
+pub(crate) fn default_output(prefix: &str, id: &str, ext: &str) -> String {
     let short: String = id.chars().take(8).collect();
     format!("{prefix}-{short}-{}.{ext}", omnicode_kernel::now_ms())
 }

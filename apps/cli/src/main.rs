@@ -1,165 +1,38 @@
-//! `omnicode` CLI (M0): thin entry over the session store.
-//! Subcommands: version, doctor, session create/list/show/replay/search/fork/undo/export/import/rebuild.
+//! `omnicode` CLI entry: parse, dispatch, exit code (spec 0027a). Command and
+//! flag definitions live in `cli_commands.rs`; each command group owns a
+//! module and stays thin (parse → SDK/daemon call → print/exit).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 use omnicode_sdk::SessionStore;
 use serde::Serialize;
 
 mod agent_select;
 mod auth_cmd;
 mod cli_args;
+mod cli_commands;
 mod daemon_cmd;
 mod mcp_cmd;
+mod mcp_edit;
 mod prompt;
+mod provider_args;
+mod provider_cmd;
 mod sdk_cmd;
 mod session_archive;
 mod session_cmd;
 mod session_compact;
+mod session_ops;
 mod session_search;
+mod stub_cmd;
 mod tui_launch;
+
 use agent_select::resolve_agent_selection;
-use cli_args::SessionCmd;
+use cli_commands::{Cli, Commands, SkillsCmd, ToolsCmd};
 use daemon_cmd::DaemonCmd;
 use prompt::run_prompt;
-use sdk_cmd::SdkCmd;
 use tui_launch::run_tui;
-
-#[derive(Parser, Debug)]
-#[command(
-    name = "omnicode",
-    version,
-    about = "OmniCode — local-first agent runtime"
-)]
-struct Cli {
-    /// Override the OmniCode home directory (default: ~/.omnicode or $OMNICODE_HOME).
-    #[arg(long, global = true)]
-    home: Option<PathBuf>,
-    /// Working directory for the TUI (default: current directory).
-    #[arg(long, global = true)]
-    cwd: Option<PathBuf>,
-    /// Resume a session for the TUI. With an id: resume it. Without an id
-    /// (bare `--resume`): open the session picker. Alias: -S (and --session before a subcommand).
-    #[arg(long, short = 'r', short_alias = 'S', num_args = 0..=1, default_missing_value = "", global = true)]
-    resume: Option<String>,
-    /// Continue the most recent session for the working directory (TUI).
-    #[arg(long = "continue", short = 'c', global = true)]
-    continue_last: bool,
-    /// Agent profile to start a new session with (cannot combine with --session/--continue).
-    #[arg(long, global = true)]
-    agent: Option<String>,
-    /// Agent Markdown file for a new session (cannot combine with --agent/--session/--continue).
-    #[arg(long = "agent-file", global = true)]
-    agent_file: Option<PathBuf>,
-    /// Subcommand; with none, opens the interactive terminal UI.
-    #[command(subcommand)]
-    command: Option<Commands>,
-}
-
-#[derive(Subcommand, Debug)]
-enum Commands {
-    /// Print version + protocol info.
-    Version,
-    /// Check the local environment and store health.
-    Doctor,
-    /// Session operations.
-    Session {
-        #[command(subcommand)]
-        cmd: SessionCmd,
-    },
-    /// Builtin tool catalog.
-    Tools {
-        #[command(subcommand)]
-        cmd: ToolsCmd,
-    },
-    /// Skills catalog.
-    Skills {
-        #[command(subcommand)]
-        cmd: SkillsCmd,
-    },
-    /// Manage MCP servers in mcp.json (add/list/remove/test/enable/disable).
-    Mcp {
-        #[command(subcommand)]
-        cmd: mcp_cmd::McpCmd,
-    },
-    /// SDK contract + stdio JSON-RPC server.
-    Sdk {
-        #[command(subcommand)]
-        cmd: SdkCmd,
-    },
-    /// Run one headless prompt turn against the configured provider.
-    Prompt {
-        /// Prompt text.
-        text: String,
-        /// Model alias (`provider/model`); defaults to config.toml.
-        #[arg(long)]
-        model: Option<String>,
-        /// Session id to continue (default: new session).
-        #[arg(long)]
-        session: Option<String>,
-    },
-    /// Authenticate with the managed OmniCode account (device flow or API key).
-    Login {
-        /// Login region: "mainland-cn" (omnicode.com) or "global" (omnicode.ai).
-        #[arg(long)]
-        region: Option<String>,
-        /// Platform API-key login instead of the OAuth device flow.
-        #[arg(long = "api-key")]
-        api_key: Option<String>,
-    },
-    /// Remove the managed OmniCode credential and provider configuration.
-    Logout,
-    /// Run the local daemon (advanced; hidden).
-    #[command(hide = true)]
-    Daemon {
-        /// Bind host override (default: `[daemon].host`).
-        #[arg(long)]
-        host: Option<String>,
-        /// Bind port override (default: `[daemon].port`).
-        #[arg(long)]
-        port: Option<u16>,
-        /// Daemon tooling subcommands (none runs the daemon).
-        #[command(subcommand)]
-        cmd: Option<DaemonCmd>,
-    },
-    /// Start/attach to the local daemon and open the browser UI.
-    Web {
-        /// Bind host override (default: `[daemon].host`).
-        #[arg(long)]
-        host: Option<String>,
-        /// Bind port override (default: `[daemon].port`).
-        #[arg(long)]
-        port: Option<u16>,
-        /// Print the bootstrap URL without opening a browser.
-        #[arg(long = "no-open")]
-        no_open: bool,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-enum ToolsCmd {
-    /// List builtin tools.
-    List,
-}
-
-#[derive(Subcommand, Debug)]
-enum SkillsCmd {
-    /// List skills discovered from user + project roots.
-    List {
-        /// Directory to search (default: current directory)
-        #[arg(long, default_value = ".")]
-        cwd: PathBuf,
-    },
-    /// Print the prompt catalog block for discovered skills.
-    Prompt {
-        #[arg(long, default_value = ".")]
-        cwd: PathBuf,
-        #[arg(long, default_value_t = 6000)]
-        budget: usize,
-    },
-}
 
 fn home_path(cli: &Cli) -> PathBuf {
     if let Some(h) = &cli.home {
@@ -314,21 +187,92 @@ fn run(cli: Cli) -> Result<(), String> {
         ),
         Commands::Sdk { cmd } => sdk_cmd::run(cmd, &home),
         Commands::Mcp { cmd } => mcp_cmd::run(cmd.clone(), &home),
+        Commands::Provider { cmd } => provider_cmd::run(cmd, &home),
+        Commands::Auth { cmd } => auth_cmd::run(cmd, &home),
         Commands::Login { region, api_key } => {
             auth_cmd::run_login(&home, region.as_deref(), api_key.as_deref())
         }
         Commands::Logout => auth_cmd::run_logout(&home),
-        Commands::Daemon { host, port, cmd } => match cmd {
+        Commands::Fork { id, at } => {
+            let store = store()?;
+            session_ops::fork(&store, id, *at)
+        }
+        Commands::Export {
+            id,
+            debug,
+            output,
+            yes,
+            include_blobs,
+            no_include_global_log,
+            encrypt,
+        } => {
+            let store = store()?;
+            session_ops::export(
+                &store,
+                id,
+                session_ops::ExportArgs {
+                    debug: *debug,
+                    output: output.clone(),
+                    yes: *yes,
+                    include_blobs: *include_blobs,
+                    no_include_global_log: *no_include_global_log,
+                    encrypt: *encrypt,
+                },
+            )
+        }
+        Commands::Import { file, force } => {
+            let store = store()?;
+            session_ops::import(&store, file, *force)
+        }
+        Commands::Apply {
+            file,
+            target,
+            force,
+        } => {
+            let store = store()?;
+            session_ops::apply(&store, file, target.as_deref(), *force)
+        }
+        Commands::ImportApply {
+            file,
+            target,
+            force,
+        } => {
+            let store = store()?;
+            session_ops::import_apply(&store, file, target.as_deref(), *force)
+        }
+        Commands::Daemon {
+            host,
+            port,
+            log_level,
+            cmd,
+        } => match cmd {
             Some(DaemonCmd::Schema { out, check }) => {
                 daemon_cmd::run_schema(out.as_deref(), *check)
             }
-            None => daemon_cmd::run_daemon(&home, host.as_deref(), *port),
+            None => daemon_cmd::run_daemon(&home, host.as_deref(), *port, log_level),
         },
         Commands::Web {
             host,
             port,
             no_open,
-        } => daemon_cmd::run_web(&home, host.as_deref(), *port, *no_open),
+            log_level,
+        } => daemon_cmd::run_web(&home, host.as_deref(), *port, *no_open, log_level),
+        Commands::Rc => stub_cmd::unavailable("rc", "remote-control tunnel", "W4-12"),
+        Commands::Acp => stub_cmd::unavailable("acp", "ACP host", "W4-07"),
+        Commands::App => stub_cmd::unavailable("app", "desktop app launcher", "W4-01"),
+        Commands::InstallDesktop => {
+            stub_cmd::unavailable("install-desktop", "desktop app installer", "W4-01")
+        }
+        Commands::Migrate => stub_cmd::unavailable(
+            "migrate",
+            "migration from an existing OmniCode install",
+            "W4-15",
+        ),
+        Commands::Upgrade { yes: _ } => {
+            stub_cmd::unavailable("upgrade", "self-update", "W4 distribution")
+        }
+        Commands::Vis => stub_cmd::unavailable("vis", "inspector/visualizer", "W4-14"),
+        Commands::Channels => stub_cmd::unavailable("channels", "notification channels", "W4"),
     }
 }
 

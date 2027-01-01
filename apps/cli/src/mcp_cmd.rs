@@ -43,6 +43,13 @@ pub enum McpCmd {
         /// Server name.
         name: String,
     },
+    /// Edit an MCP server (command/args or URL/transport/auth).
+    Edit {
+        /// Server name.
+        name: String,
+        #[command(flatten)]
+        args: crate::mcp_edit::McpEditArgs,
+    },
     /// Connect, list tools and ping a configured server.
     Test {
         /// Server name.
@@ -234,6 +241,7 @@ pub fn run(cmd: McpCmd, home: &Path) -> Result<(), String> {
             println!("Removed MCP server \"{name}\".");
             Ok(())
         }
+        McpCmd::Edit { name, args } => crate::mcp_edit::edit(home, &name, args),
         McpCmd::Enable { name } => toggle_enabled(home, &name, true),
         McpCmd::Disable { name } => toggle_enabled(home, &name, false),
         McpCmd::Test { name } => {

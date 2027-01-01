@@ -101,15 +101,37 @@ pub fn run_schema(out: Option<&Path>, check: bool) -> Result<(), String> {
     Ok(())
 }
 
+fn debug_line(log_level: &str, message: &str) {
+    if matches!(log_level, "debug" | "trace") {
+        eprintln!("debug: {message}");
+    }
+}
+
 /// Hidden `omnicode daemon`: start the daemon and wait for SIGINT/SIGTERM.
-pub fn run_daemon(home: &Path, host: Option<&str>, port: Option<u16>) -> Result<(), String> {
+pub fn run_daemon(
+    home: &Path,
+    host: Option<&str>,
+    port: Option<u16>,
+    log_level: &str,
+) -> Result<(), String> {
     let config = daemon_section(home, host, port)?;
+    debug_line(
+        log_level,
+        &format!(
+            "starting daemon home={} host={} port={}",
+            home.display(),
+            config.host,
+            config.port
+        ),
+    );
     let options = DaemonOptions::new(home).with_config(config);
     omnicode_sdk::runtime::block_on(async move {
         let daemon = omnicode_daemon::start(options)
             .await
             .map_err(|error| error.to_string())?;
+        println!("log_level: {log_level}");
         print_daemon(&daemon);
+        debug_line(log_level, &format!("daemon ready at {}", daemon.http_url()));
         daemon
             .wait_with_signals()
             .await
@@ -125,16 +147,28 @@ pub fn run_web(
     host: Option<&str>,
     port: Option<u16>,
     no_open: bool,
+    log_level: &str,
 ) -> Result<(), String> {
     let config = daemon_section(home, host, port)?;
+    debug_line(
+        log_level,
+        &format!(
+            "starting web host={} port={} home={}",
+            config.host,
+            config.port,
+            home.display()
+        ),
+    );
     let options = DaemonOptions::new(home).with_config(config);
     let token_file = home.join(omnicode_daemon::auth::TOKEN_FILE);
     omnicode_sdk::runtime::block_on(async move {
         match omnicode_daemon::start(options).await {
             Ok(daemon) => {
+                println!("log_level: {log_level}");
                 print_daemon(&daemon);
                 let url = daemon.bootstrap_url();
                 println!("bootstrap: {url}");
+                debug_line(log_level, &format!("bootstrap ready at {url}"));
                 if !browser_disabled(no_open)
                     && let Err(error) = open_browser(&url)
                 {
@@ -160,9 +194,11 @@ pub fn run_web(
                     ));
                 }
                 let url = format!("{address}/#token={token}");
+                println!("log_level: {log_level}");
                 println!("http: {address}");
                 println!("token_file: {}", token_file.display());
                 println!("bootstrap: {url}");
+                debug_line(log_level, "attached to the running daemon");
                 if !browser_disabled(no_open)
                     && let Err(error) = open_browser(&url)
                 {
