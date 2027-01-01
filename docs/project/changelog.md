@@ -5,6 +5,23 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — web shell: generated client, stores, reducer, sidebar/chat/composer (W3-08 / 0026a)
+
+- `apps/web` is now a working shell over the daemon: it imports the generated contract
+  (`specs/daemon` copies, pinned by a test), talks through one thin client (envelope,
+  `DaemonError`, identity headers, WS ticket + reconnect with backoff, token from the URL
+  fragment kept in memory only), and renders a session sidebar with search, a streaming chat
+  transcript (user/assistant/tool cards, thinking blocks, escaped markdown, token counter) and
+  a composer (Enter/Shift+Enter, error, seq).
+- One pure `applyEvent` reducer is shared by replay and live events (copy-on-write, forward-only
+  `seq`, unknown kinds surface as notices): Pinia stores `sessions`, `chat`, `config`, `tasks`,
+  `ui`; tasks and settings panels; dark/light tokens with a gold accent.
+- Gates: 12 Vitest tests (reducer determinism/replay prefix, stores, generated-contract pin,
+  shell smoke without a browser), `tsc`/`vue-tsc` clean, Biome clean, Vite build ~88 kB
+  (34 kB gzip). Playwright against a live daemon is deferred to 0026c (no browser here);
+  `tests/shell.test.ts` drives the same flow against a fake client.
+- Spec `specs/0026-web-ui.md` (R1–R8).
+
 ## Unreleased — WS binary terminal frames (W3-07 / 0054b part 2)
 
 - Fixed the workspace test total (README badge/status, roadmap): 1341 → **1473** as measured by

@@ -1,10 +1,31 @@
 <script setup lang="ts">
-const _title = 'OmniCode';
+import { onMounted } from 'vue';
+import { DaemonClient } from './api/daemon';
+import AppShell from './features/shell/AppShell.vue';
+import { readBoot } from './lib/boot';
+import { useChatStore } from './stores/chat';
+import { useConfigStore } from './stores/config';
+import { useSessionsStore } from './stores/sessions';
+import { useUiStore } from './stores/ui';
+
+const boot = readBoot();
+const client = new DaemonClient({ baseUrl: boot.baseUrl, token: boot.token });
+const ui = useUiStore();
+const sessions = useSessionsStore();
+const config = useConfigStore();
+const chat = useChatStore();
+
+onMounted(async () => {
+  if (!boot.token) return;
+  await Promise.all([sessions.refresh(client), config.refresh(client)]);
+  const first = sessions.sessions[0];
+  if (first) {
+    ui.openSession(first.id);
+    await chat.open(client, first.id);
+  }
+});
 </script>
 
 <template>
-  <main>
-    <h1>{{ title }}</h1>
-    <p>Local-first agent runtime — web renderer scaffold.</p>
-  </main>
+  <AppShell :client="client" :has-token="Boolean(boot.token)" />
 </template>

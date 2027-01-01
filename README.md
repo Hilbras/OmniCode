@@ -96,7 +96,7 @@ crates/daemon       local daemon: axum over UDS + loopback, auth grants, admissi
 crates/pty          persistent PTY service core: actor/reader/writer threads, bounded queues, VT state, replay, snapshots
 crates/tui          interactive terminal UI (ratatui): trust gate, transcript, pages, panels
 apps/cli            `omnicode` binary — TUI by default; web/daemon, session, tools, skills, sdk, prompt
-apps/web            Vue 3 web renderer scaffold
+apps/web            Vue 3 web renderer: generated daemon client, event reducer, stores, shell/chat/composer
 apps/site           Astro 7 + Starlight docs/marketing site (consumes docs/)
 scripts/            guards (file size, legacy naming, layering) + prompt-surface gate
 specs/              testable requirements + generated SDK and prompt-surface contracts
