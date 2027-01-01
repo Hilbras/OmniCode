@@ -44,6 +44,9 @@ pub struct SessionHandle {
     pub(crate) active_steer: Arc<Mutex<Option<omnicode_agent::SteerInbox>>>,
     plan_mode: Arc<Mutex<Option<bool>>>,
     pub(crate) permission_mode: Arc<Mutex<Option<String>>>,
+    /// Transient per-handle permission override (print mode `auto` for one
+    /// run); never written to the wire log.
+    pub(crate) permission_transient: Arc<Mutex<Option<String>>>,
     /// Hidden next prompt (goal continuation): skip the visible prompt line.
     pub(crate) hidden_next_prompt: Arc<Mutex<bool>>,
     pub(crate) hint_cache: Arc<omnicode_tools::hints::HintCache>,
@@ -75,6 +78,7 @@ impl SessionHandle {
             active_steer: Arc::new(Mutex::new(None)),
             plan_mode: Arc::new(Mutex::new(None)),
             permission_mode: Arc::new(Mutex::new(None)),
+            permission_transient: Arc::new(Mutex::new(None)),
             hidden_next_prompt: Arc::new(Mutex::new(false)),
             hint_cache,
             file_cache,
@@ -252,11 +256,7 @@ impl SessionHandle {
         let mut config = omnicode_config::layered::read_layered(&self.options.home)
             .map_err(|e| SdkError::config(e.to_string()))?
             .unwrap_or_default();
-        if let Some(mode) = self.permission_mode()
-            && let Some(parsed) = omnicode_config::PermissionMode::parse(&mode)
-        {
-            config.permissions.mode = parsed;
-        }
+        self.apply_permission_override(&mut config);
         if crate::runtime::runtime_configured(&config, &self.options.home) {
             let approval: crate::approvals::ApprovalHandler = self
                 .approval_handler

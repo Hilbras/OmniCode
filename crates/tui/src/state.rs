@@ -99,6 +99,10 @@ pub struct AppState {
     /// Main-agent profile selected at launch (`--agent` / `--agent-file`).
     pub agent_profile: Option<String>,
     pub agent_file: Option<PathBuf>,
+    /// Explicit skill directories from `--skills-dir` (replaces user/project roots).
+    pub skills_dirs: Vec<PathBuf>,
+    /// Extra workspace roots from `--add-dir` (merged into the path policy).
+    pub additional_dirs: Vec<PathBuf>,
 }
 
 impl AppState {
@@ -146,6 +150,8 @@ impl AppState {
             goal: None,
             agent_profile: None,
             agent_file: None,
+            skills_dirs: Vec::new(),
+            additional_dirs: Vec::new(),
         }
     }
 

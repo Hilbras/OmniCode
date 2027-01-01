@@ -15,12 +15,13 @@ use crate::session::SessionHandle;
 /// Request overhead in tokens (system prompt + tool specs), the old
 /// `requestTokens` basis for `tokens_before`/`tokens_after`.
 pub fn request_overhead(handle: &SessionHandle, cwd: &Path, plan_mode: bool) -> u64 {
-    let roots = crate::plugins_runtime::skill_roots(
+    let roots = crate::plugins_runtime::skill_roots_with_dirs(
         handle.home(),
         cwd,
         &[],
         handle.trusted(),
         &omnicode_config::Config::default(),
+        &handle.options.skills_dirs,
     );
     let (registry, skills_listing) = match omnicode_skills::discover(&roots) {
         Ok(found) if !found.skills.is_empty() => {

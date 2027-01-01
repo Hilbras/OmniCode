@@ -9,7 +9,6 @@ use omnicode_sdk::approvals::{
     ApprovalRequest, ApprovalResponse, QuestionAnswer, QuestionHandler, QuestionRequest,
 };
 use omnicode_sdk::events::SdkEvent;
-use omnicode_sdk::harness::HarnessOptions;
 use omnicode_sdk::runtime::runtime_configured;
 
 use crate::app::{App, TranscriptKind};
@@ -48,10 +47,10 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
         app.enqueue(crate::queue::QueuedMessage::prompt(text));
         return true;
     }
-    let options = HarnessOptions::new(&app.state.home)
-        .with_cwd(&app.state.work_dir)
-        .with_plan_mode(app.state.plan_mode)
-        .with_trusted(app.state.trusted);
+    let options = app
+        .state
+        .harness_options()
+        .with_plan_mode(app.state.plan_mode);
     let harness = match Harness::with_options(options) {
         Ok(h) => h,
         Err(err) => {

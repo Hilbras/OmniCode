@@ -19,6 +19,7 @@ ignored for typed overrides.
 | `OMNICODE_DANGEROUS_COMMAND_GUARD` | `false` disables the dangerous-command guard |
 | `OMNICODE_ALLOW_INSECURE_PROVIDER_HTTP` | Allow public plain `http://` provider endpoints; only the exact value `1` enables it (loopback/private HTTP is always allowed) |
 | `OMNICODE_MANAGED_CONFIG` | Path of the managed config document; wins sections and policy statements over the user file. Default when unset: `/etc/omnicode/config.toml` if it exists |
+| `OMNICODE_MODEL_OUTPUT_FORMAT` | Default prompt-mode output format (`text` or `stream-json`); the `--output-format` flag wins and the variable is ignored outside prompt mode |
 
 ## Managed account & auth
 

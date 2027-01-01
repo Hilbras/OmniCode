@@ -55,7 +55,35 @@ pub fn skill_roots(
     include_project: bool,
     config: &Config,
 ) -> Vec<SkillRoot> {
-    let mut roots = omnicode_skills::roots_for(home, cwd, extra, include_project);
+    skill_roots_with_dirs(home, cwd, extra, include_project, config, &[])
+}
+
+/// Like [`skill_roots`], but when `explicit_dirs` is non-empty those
+/// directories replace the user + project roots (still extended with plugin
+/// roots). Used by `--skills-dir`.
+pub fn skill_roots_with_dirs(
+    home: &Path,
+    cwd: &Path,
+    extra: &[(PathBuf, SkillSource)],
+    include_project: bool,
+    config: &Config,
+    explicit_dirs: &[PathBuf],
+) -> Vec<SkillRoot> {
+    let mut roots = if explicit_dirs.is_empty() {
+        omnicode_skills::roots_for(home, cwd, extra, include_project)
+    } else {
+        explicit_dirs
+            .iter()
+            .enumerate()
+            .map(|(index, dir)| {
+                SkillRoot::new(
+                    dir.clone(),
+                    SkillSource::User,
+                    300u32.saturating_sub(index as u32),
+                )
+            })
+            .collect()
+    };
     roots.extend(plugin_skill_roots(home, config));
     roots
 }

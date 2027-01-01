@@ -21,6 +21,41 @@ impl SessionHandle {
         self.append_event("note", json!({ "permission_mode": mode }))
     }
 
+    /// Set a permission mode for this handle's next turns without writing a
+    /// durable note (print mode forces Never Ask / `yolo` for one run).
+    pub fn set_permission_transient(&self, mode: &str) -> SdkResult<()> {
+        if omnicode_config::PermissionMode::parse(mode).is_none() {
+            return Err(SdkError::config(format!(
+                "invalid permission mode '{mode}'"
+            )));
+        }
+        if let Ok(mut slot) = self.permission_transient.lock() {
+            *slot = Some(mode.to_string());
+        }
+        Ok(())
+    }
+
+    /// Transient override set by [`Self::set_permission_transient`].
+    pub(crate) fn permission_override(&self) -> Option<String> {
+        self.permission_transient
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
+    }
+
+    /// Apply the transient override, `set_permission` or wire-log note to a
+    /// loaded config for the next turn.
+    pub(crate) fn apply_permission_override(&self, config: &mut omnicode_config::Config) {
+        let mode = self
+            .permission_override()
+            .or_else(|| self.permission_mode());
+        if let Some(mode) = mode
+            && let Some(parsed) = omnicode_config::PermissionMode::parse(&mode)
+        {
+            config.permissions.mode = parsed;
+        }
+    }
+
     /// Effective permission mode for this handle: explicit `set_permission`,
     /// else the last `note { permission_mode }` recorded on the wire log.
     pub fn permission_mode(&self) -> Option<String> {

@@ -160,7 +160,7 @@ allow_private_network = true
         output.status.success(),
         "stderr: {stderr}\nstdout: {stdout}"
     );
-    assert!(stdout.contains("task_id: task-1"), "{stdout}");
+    assert!(stderr.contains("task_id: task-1"), "{stderr}");
     assert!(stdout.contains("FIRST_TURN"), "{stdout}");
     assert!(
         stdout.contains("SECOND_TURN"),

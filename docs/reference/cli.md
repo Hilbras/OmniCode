@@ -9,20 +9,83 @@ description: Every omnicode subcommand, flag and environment override.
 omnicode [GLOBAL OPTIONS] [COMMAND]
 ```
 
-With no command, `omnicode` opens the interactive terminal UI.
+With no command, `omnicode` opens the interactive terminal UI, or runs prompt mode when `-p` or
+`--input-format` is given.
 
-## Global options
+## Root options
 
 | Option | Meaning |
 | --- | --- |
 | `--home <DIR>` | Override the OmniCode home (default `~/.omnicode` or `OMNICODE_HOME`) |
-| `--cwd <DIR>` | Working directory for the TUI (default: current directory) |
-| `-r`, `--resume [<ID>]` | Resume a session; bare opens the picker. Aliases `-S`, `--session` (before a subcommand) |
-| `-c`, `--continue` | Continue the most recent session for the working directory |
-| `--agent <PROFILE>` | Main-agent profile for a new session (conflicts with `--session`/`--continue`) |
-| `--agent-file <FILE>` | Agent Markdown file for a new session (conflicts with `--agent`/`--session`/`--continue`) |
+| `--cwd <DIR>` | Working directory for the TUI / prompt-mode run (default: current directory) |
+| `-S`, `--session [<ID>]` | Resume a session by id; bare opens the session picker in the TUI. In prompt mode an id is required. Hidden old alias: `-r`, `--resume` (conflicts with `--session`) |
+| `-c`, `--continue` | Continue the most recent session for the working directory (conflicts with `--session`) |
+| `-m`, `--model <ALIAS>` | Model alias (`provider/model`) for this invocation; defaults to `config.toml` |
+| `-p`, `--prompt <TEXT>` | Run one prompt non-interactively (prompt mode) and exit |
+| `--output-format text\|stream-json` | Prompt-mode output format (default `text`; flag wins over `OMNICODE_MODEL_OUTPUT_FORMAT`) |
+| `--input-format text\|stream-json` | Read the prompt from stdin as text or newline-delimited JSON |
+| `--json-schema <FILE>` | Require the final answer to validate against a JSON Schema file (prompt mode only) |
+| `-y`, `--yolo` | Start in Ask When Needed mode: routine edits/commands run automatically; risky actions, questions and plans still ask. Hidden aliases: `--yes`, `--auto-approve` |
+| `--auto` | Start in Never Ask mode: never interrupts you (conflicts with `--yolo`) |
+| `--plan` | Start in plan mode |
+| `--skills-dir <DIR>` | Load skills from this directory instead of auto-discovered user/project roots (repeatable) |
+| `--add-dir <DIR>` | Add an extra workspace directory for this session (repeatable; must be a directory) |
+| `--agent <PROFILE>` | Main-agent profile for a new session (global; conflicts with `--session`/`--continue`) |
+| `--agent-file <FILE>` | Agent Markdown file for a new session (global; conflicts with `--agent`/`--session`/`--continue`) |
 | `-h`, `--help` | Print help |
 | `-V`, `--version` | Print version |
+
+Permission flag naming follows the legacy CLI: `-y/--yolo` means **Ask When Needed**
+(internal `PermissionMode::Auto`) and `--auto` means **Never Ask** (internal
+`PermissionMode::Yolo`). `--yolo`, `--auto` and `--plan` are rejected together with `-p`
+(prompt mode runs with a transient Never Ask policy for that run only and never writes a
+permission note to the session log).
+
+### Prompt mode
+
+`omnicode -p "Explain this repository"` runs a single non-interactive prompt (or a headless
+goal, see below) and exits. The older `omnicode prompt <TEXT>` subcommand remains as a
+text-mode alias.
+
+- Input: `-p <TEXT>`, or `--input-format text` to read stdin, or `--input-format
+  stream-json` to read NDJSON lines (bare JSON strings or `{"type":"user"|"text","text":…}` /
+  `content` text-part objects; other typed objects are ignored and empty input errors).
+- Session: `--session <ID>` resumes (missing id → exit 1), `--continue` resumes the latest
+  session whose working directory matches `--cwd` (otherwise a notice and a fresh session), and
+  the default creates a new session titled `prompt: <first 40 chars>`. `--model` overrides the
+  model for the run; `--skills-dir` replaces the auto-discovered user/project skill roots
+  (plugin roots still apply); `--add-dir` merges extra workspace roots into the path policy;
+  `--agent`/`--agent-file` bind a profile on new sessions only.
+- Text output (default): assistant answers print to **stdout** as `• ` blocks (continuation
+  lines indented two spaces, blank line after); thinking, tool calls, tool results/errors,
+  `omnicode version <v>` and the resume hint print to **stderr**. Tool output never lands on
+  stdout.
+- `--output-format stream-json`: NDJSON on stdout, no transcript bullets: `system.version`
+  meta line (`role:"meta"`), assistant lines (`role:"assistant"` with `content` and/or
+  OpenAI-style `tool_calls`, thinking excluded), tool lines (`role:"tool"`, `tool_call_id`,
+  `content`), an optional `goal.summary` line and a final `session.resume_hint` meta line
+  (`role:"meta"`, `session_id`, `command`, `content`). Resume hints and goal summaries are
+  emitted only on success.
+- `--json-schema <FILE>`: the schema must be a JSON object; the model is instructed to answer
+  with a single JSON value matching it, the final answer (raw or inside a ```` ```json ````
+  fence) is validated locally (types, `enum`/`const`, `properties`/`required`/
+  `additionalProperties`, `items`, string/number/array bounds, `pattern`, `allOf`/`anyOf`/
+  `oneOf`/`not`, local `$ref`) and a mismatch exits 1 with `Output does not match
+  --json-schema: …` and no resume hint.
+- Headless goals: `-p "/goal <objective>"` (or `/goal replace <objective>`) creates a goal and
+  sends only the objective; while the goal stays active the CLI continues with the goal
+  continuation prompt (at most 32 continuation turns, then pauses). The terminal summary is
+  `Goal [<status>]: <reason> (turns: N, tokens: M)` on stderr, or a `goal.summary` NDJSON line
+  (`goalId`, `status`, `reason`, `turnsUsed`, `tokensUsed`, `wallClockMs`). Exit codes: **0**
+  complete/other, **3** blocked, **6** paused. Malformed `/goal` create commands exit 1 before
+  any model request; other `/goal` subcommands run as ordinary prompts.
+- Background tasks after the turn follow `[background]`: `print_background_mode = "exit"`
+  returns immediately, `"drain"` waits for active tasks (bounded by `print_wait_ceiling_ms`),
+  and `"steer"` runs follow-up turns with task notifications (bounded by `print_max_turns`
+  and the ceiling). `keep_alive_on_exit` controls whether task processes are left running.
+- Validation failures (empty prompt/model, conflicting flags, missing schema file, non-directory
+  `--add-dir`, bad `OMNICODE_MODEL_OUTPUT_FORMAT`) print `error: …` and exit 1; unknown
+  `--output-format`/`--input-format` values fail clap with exit 2.
 
 ## Commands
 
@@ -182,7 +245,8 @@ migration, self-update, inspector, notification channels).
 
 ### `prompt <TEXT>`
 
-Run one headless prompt turn against the configured provider.
+Text-mode alias of `omnicode -p`: runs one headless prompt turn against the configured
+provider, prints the assistant answer and transcript, and exits.
 
 | Option | Meaning |
 | --- | --- |
@@ -190,10 +254,14 @@ Run one headless prompt turn against the configured provider.
 | `--session <ID>` | Continue an existing session |
 | `--agent` / `--agent-file` | Bind a main-agent profile for a new session |
 
+Root flags such as `--skills-dir`, `--add-dir`, `--model` and `--agent` also apply. For
+stream-json output, JSON Schema validation, stdin input and headless goals use `omnicode -p`.
+
 In print mode, `[background]` controls whether the command exits, drains or steers background
-tasks after the turn (`print_background_mode`, `print_wait_ceiling_s`, `print_max_turns`).
+tasks after the turn (`print_background_mode`, `print_wait_ceiling_ms`, `print_max_turns`).
 
 ## Environment
 
-`OMNICODE_HOME` sets the home directory when `--home` is absent. See
+`OMNICODE_HOME` sets the home directory when `--home` is absent; `OMNICODE_MODEL_OUTPUT_FORMAT`
+sets the prompt-mode output format (`text` or `stream-json`). See
 [Environment variables](environment.md) for the full list.

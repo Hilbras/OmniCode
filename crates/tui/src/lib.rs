@@ -29,6 +29,7 @@ pub mod goal_cmd;
 pub mod goal_loop;
 pub mod goal_ops;
 pub mod goal_ui;
+mod harness_options;
 mod history_cmds;
 mod hooks_live;
 pub mod keys;
@@ -116,11 +117,52 @@ pub fn run_with_agent_profile(
     continue_last: bool,
     agent_profile: Option<(String, Option<std::path::PathBuf>)>,
 ) -> std::io::Result<()> {
+    run_with_launch_options(
+        home,
+        work_dir,
+        resume,
+        continue_last,
+        agent_profile,
+        TuiLaunchOptions::default(),
+    )
+}
+
+/// Launch-time overrides from the root CLI flags (spec 0027b): `--model`,
+/// `--yolo`/`--auto`, `--plan`, `--skills-dir` and `--add-dir`.
+#[derive(Debug, Clone, Default)]
+pub struct TuiLaunchOptions {
+    pub model: Option<String>,
+    pub permission_mode: Option<omnicode_config::PermissionMode>,
+    pub plan_mode: Option<bool>,
+    pub skills_dirs: Vec<std::path::PathBuf>,
+    pub additional_dirs: Vec<std::path::PathBuf>,
+}
+
+/// Like [`run_with_agent_profile`] plus the root CLI flag overrides.
+pub fn run_with_launch_options(
+    home: std::path::PathBuf,
+    work_dir: std::path::PathBuf,
+    resume: Option<&str>,
+    continue_last: bool,
+    agent_profile: Option<(String, Option<std::path::PathBuf>)>,
+    launch: TuiLaunchOptions,
+) -> std::io::Result<()> {
     let mut state = AppState::load(home, work_dir);
     if let Some((name, file)) = agent_profile {
         state.agent_profile = Some(name);
         state.agent_file = file;
     }
+    if let Some(model) = launch.model {
+        state.model_alias = model;
+    }
+    if let Some(mode) = launch.permission_mode {
+        state.permission_mode = mode;
+    }
+    if let Some(plan_mode) = launch.plan_mode {
+        state.plan_mode = plan_mode;
+    }
+    state.skills_dirs = launch.skills_dirs;
+    state.additional_dirs = launch.additional_dirs;
     let mut app = App::new(state);
     app.apply_startup(resume.map(str::to_string), continue_last);
     run_terminal(&mut app)

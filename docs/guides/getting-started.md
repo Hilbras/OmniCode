@@ -96,13 +96,27 @@ Useful first commands:
 ## Headless prompt
 
 ```bash
-omnicode prompt "List the top-level crates and one line about each" --model anthropic/claude-sonnet-4-5
+omnicode -p "List the top-level crates and one line about each" --model anthropic/claude-sonnet-4-5
 ```
 
-`prompt` runs one turn and prints assistant text, tool calls and results, then the final sequence
-number. `--session <id>` continues an existing session; `--agent <profile>` binds a main-agent
-profile for a new session. Background-task behavior in print mode is controlled by
-`[background]` (`exit`, `drain`, `steer`).
+`-p` runs one non-interactive prompt: assistant text prints to stdout as `• ` blocks while
+thinking, tool calls/results, the version and the resume hint go to stderr. `omnicode prompt
+"..."` is the text-mode alias.
+
+- `--output-format stream-json` emits NDJSON lines (assistant/tool messages, version meta, goal
+  summary, resume hint); `--input-format text|stream-json` reads the prompt from stdin.
+- `--json-schema schema.json` makes the final answer validate against a JSON Schema file.
+- `-p "/goal Ship the release"` runs a headless goal loop, prints a summary and exits 0
+  (complete), 3 (blocked) or 6 (paused).
+- `--session <id>` resumes, `--continue` resumes the latest session for the working directory,
+  `--model` overrides the model, `--skills-dir` replaces user/project skill roots and
+  `--add-dir` adds an extra workspace directory. `--agent`/`--agent-file` bind a main-agent
+  profile for a new session.
+- Background-task behavior in print mode is controlled by `[background]` (`exit`, `drain`,
+  `steer`). Prompt mode runs with a transient Never Ask policy for that run only; `--yolo`,
+  `--auto` and `--plan` are TUI launch flags and conflict with `-p`.
+
+See the [CLI reference](../reference/cli.md) for the full flag and output-format contract.
 
 ## Verify your install
 

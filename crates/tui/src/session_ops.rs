@@ -5,7 +5,6 @@
 use omnicode_sdk::Harness;
 use omnicode_sdk::MAIN_AGENT;
 use omnicode_sdk::events::{EventFilter, EventStream};
-use omnicode_sdk::harness::HarnessOptions;
 
 use crate::app::{App, TranscriptKind};
 use crate::pages::Page;
@@ -326,9 +325,7 @@ impl App {
         if let Some(id) = &self.state.session_id {
             return Ok(id.clone());
         }
-        let options = HarnessOptions::new(&self.state.home)
-            .with_cwd(&self.state.work_dir)
-            .with_trusted(self.state.trusted);
+        let options = self.state.harness_options();
         let harness = Harness::with_options(options).map_err(|e| e.message)?;
         let work_dir = self.state.work_dir.display().to_string();
         let handle = harness

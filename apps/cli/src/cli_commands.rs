@@ -26,13 +26,54 @@ pub(crate) struct Cli {
     /// Working directory for the TUI (default: current directory).
     #[arg(long, global = true)]
     pub(crate) cwd: Option<PathBuf>,
-    /// Resume a session for the TUI. With an id: resume it. Without an id
-    /// (bare `--resume`): open the session picker. Alias: -S (and --session before a subcommand).
-    #[arg(long, short = 'r', short_alias = 'S', num_args = 0..=1, default_missing_value = "", global = true)]
-    pub(crate) resume: Option<String>,
-    /// Continue the most recent session for the working directory (TUI).
-    #[arg(long = "continue", short = 'c', global = true)]
+    /// Resume a session. With an id: resume it. Without an id: open the
+    /// session picker.
+    #[arg(long = "session", short = 'S', num_args = 0..=1, default_missing_value = "")]
+    pub(crate) session: Option<String>,
+    /// Hidden alias of --session (old `-r/--resume` spelling).
+    #[arg(long = "resume", short = 'r', num_args = 0..=1, default_missing_value = "", hide = true, conflicts_with = "session")]
+    pub(crate) resume_hidden: Option<String>,
+    /// Continue the most recent session for the working directory.
+    #[arg(long = "continue", short = 'c')]
     pub(crate) continue_last: bool,
+    /// Model alias for this invocation (`-p` prompt mode or the TUI start).
+    #[arg(short = 'm', long)]
+    pub(crate) model: Option<String>,
+    /// Run one prompt non-interactively and print the response (prompt mode).
+    #[arg(short = 'p', long)]
+    pub(crate) prompt: Option<String>,
+    /// Prompt output format: text (default) or stream-json.
+    #[arg(long = "output-format", value_parser = ["text", "stream-json"])]
+    pub(crate) output_format: Option<String>,
+    /// Read the prompt from stdin as text or newline-delimited JSON (stream-json).
+    #[arg(long = "input-format", value_parser = ["text", "stream-json"])]
+    pub(crate) input_format: Option<String>,
+    /// Validate the final answer against a JSON Schema file (prompt mode).
+    #[arg(long = "json-schema")]
+    pub(crate) json_schema: Option<PathBuf>,
+    /// Start in Ask When Needed mode: routine edits/commands run automatically;
+    /// risky actions, questions and plans still ask.
+    #[arg(short = 'y', long)]
+    pub(crate) yolo: bool,
+    /// Hidden alias of --yolo.
+    #[arg(long = "yes", hide = true)]
+    pub(crate) yes: bool,
+    /// Hidden alias of --yolo.
+    #[arg(long = "auto-approve", hide = true)]
+    pub(crate) auto_approve: bool,
+    /// Start in Never Ask mode: never interrupts you.
+    #[arg(long)]
+    pub(crate) auto: bool,
+    /// Start in plan mode.
+    #[arg(long)]
+    pub(crate) plan: bool,
+    /// Load skills from this directory instead of auto-discovered user and
+    /// project directories (repeatable).
+    #[arg(long = "skills-dir")]
+    pub(crate) skills_dirs: Vec<PathBuf>,
+    /// Add an additional workspace directory for this session (repeatable).
+    #[arg(long = "add-dir")]
+    pub(crate) add_dirs: Vec<PathBuf>,
     /// Agent profile to start a new session with (cannot combine with --session/--continue).
     #[arg(long, global = true)]
     pub(crate) agent: Option<String>,

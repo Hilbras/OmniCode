@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1519 tests** — 1483 Rust across 357 test binaries plus 36 web (Vitest);
+Current test suite: **1534 tests** — 1498 Rust across 360 test binaries plus 36 web (Vitest);
 Playwright e2e adds 3 browser specs against the scripted daemon.
 
 ## Wave 1 — runtime (complete)
@@ -88,8 +88,10 @@ Playwright e2e adds 3 browser specs against the scripted daemon.
   policy errors) against a scripted daemon.
 - CLI: 0027a subcommands done (`provider` list/add/add-manual/add-builtin/catalog/edit/remove/auth,
   `auth status|login|logout`, `mcp edit`, top-level `fork`/`export`/`import`/`apply`/`import-apply`,
-  `web --log-level`, future-wave stubs with clear unavailable messages); 0027b main flags, prompt
-  modes, stream-json and json-schema pending.
+  `web --log-level`, future-wave stubs with clear unavailable messages); 0027b root flags and prompt
+  modes done (`-p`, `--input-format`, `--output-format stream-json`, `--json-schema`, headless
+  `/goal` exit codes 0/3/6, `-y/--yolo`/`--auto`/`--plan`, `--skills-dir`, `--add-dir`,
+  `OMNICODE_MODEL_OUTPUT_FORMAT`, mock-provider CLI tests).
 - TUI missing slash commands, keybindings, themes, `tui.toml`.
 
 ## Wave 4 — distribution (planned)

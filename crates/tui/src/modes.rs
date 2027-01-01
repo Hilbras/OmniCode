@@ -2,7 +2,6 @@
 //! (old `commands/config.ts`, `commands/swarm.ts`, `commands/tower.ts`).
 
 use omnicode_config::PermissionMode;
-use omnicode_sdk::harness::HarnessOptions;
 use omnicode_sdk::{Harness, SessionHandle};
 
 use crate::agent_turn_live::ensure_session;
@@ -12,10 +11,10 @@ pub(crate) const TOWER_TEARDOWN_PROMPT: &str = "Tear down the tower: call TowerT
 const LLM_NOT_SET_MESSAGE: &str = "LLM not set, send \"/login\" to login";
 
 pub(crate) fn open_handle(app: &mut App) -> Result<SessionHandle, String> {
-    let options = HarnessOptions::new(&app.state.home)
-        .with_cwd(&app.state.work_dir)
-        .with_plan_mode(app.state.plan_mode)
-        .with_trusted(app.state.trusted);
+    let options = app
+        .state
+        .harness_options()
+        .with_plan_mode(app.state.plan_mode);
     let harness = Harness::with_options(options).map_err(|e| e.message)?;
     ensure_session(app, &harness)
 }

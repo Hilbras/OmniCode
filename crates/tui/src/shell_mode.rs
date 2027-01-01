@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use ratatui::text::{Line, Span};
 
-use omnicode_sdk::harness::HarnessOptions;
 use omnicode_sdk::tasks::TaskManager;
 use omnicode_sdk::tools::contract::ToolUpdate;
 use omnicode_sdk::tools::{TaskKind, TaskPort, TaskSnapshot, TaskSpec, TaskStatus};
@@ -113,9 +112,7 @@ impl App {
     }
 
     fn shell_task_manager(&mut self) -> Option<Arc<TaskManager>> {
-        let options = HarnessOptions::new(&self.state.home)
-            .with_cwd(&self.state.work_dir)
-            .with_trusted(self.state.trusted);
+        let options = self.state.harness_options();
         let harness = omnicode_sdk::Harness::with_options(options).ok()?;
         let handle = crate::agent_turn_live::ensure_session(self, &harness).ok()?;
         Some(omnicode_sdk::task_runtime::session_task_manager(

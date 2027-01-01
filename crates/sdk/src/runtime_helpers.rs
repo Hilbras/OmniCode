@@ -76,8 +76,14 @@ pub(crate) fn build_session_registry(
     cwd: &Path,
     config: &omnicode_config::Config,
 ) -> (omnicode_tools::registry::Registry, Option<String>) {
-    let roots =
-        crate::plugins_runtime::skill_roots(handle.home(), cwd, &[], handle.trusted(), config);
+    let roots = crate::plugins_runtime::skill_roots_with_dirs(
+        handle.home(),
+        cwd,
+        &[],
+        handle.trusted(),
+        config,
+        &handle.options.skills_dirs,
+    );
     let (mut registry, listing) = match omnicode_skills::discover(&roots) {
         Ok(found) => {
             let skills = crate::policy_gate::filter_skills(config, found.skills);
@@ -149,8 +155,13 @@ pub(crate) fn apply_ports(
 ) -> std::sync::Arc<omnicode_history::TurnRecorder> {
     crate::cron_runtime::apply_ports(agent_config, handle, config, cwd);
     crate::memory_runtime::apply_ports(agent_config, handle, config, cwd);
-    agent_config.additional_dirs =
-        crate::workspace::additional_dirs_trusted(config, cwd, handle.trusted());
+    let mut additional = crate::workspace::additional_dirs_trusted(config, cwd, handle.trusted());
+    for dir in &handle.options.additional_dirs {
+        if !additional.contains(dir) {
+            additional.push(dir.clone());
+        }
+    }
+    agent_config.additional_dirs = additional;
     crate::history_runtime::begin_turn(agent_config, handle, config, cwd)
 }
 

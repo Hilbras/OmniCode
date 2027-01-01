@@ -31,6 +31,12 @@ pub struct HarnessOptions {
     pub lsp_port: Option<Arc<dyn omnicode_tools::LspPort>>,
     /// Print mode (`omnicode prompt` / `-p`): background defaults differ (no timeouts).
     pub print_mode: bool,
+    /// Explicit skill directories (`--skills-dir`): when non-empty these replace
+    /// the user + project skill roots for this process.
+    pub skills_dirs: Vec<PathBuf>,
+    /// Extra workspace roots (`--add-dir`): merged into the path policy for this
+    /// process without writing `.omnicode/local.toml`.
+    pub additional_dirs: Vec<PathBuf>,
 }
 
 impl std::fmt::Debug for HarnessOptions {
@@ -45,6 +51,8 @@ impl std::fmt::Debug for HarnessOptions {
             .field("fetch_url", &self.fetch_url.is_some())
             .field("lsp_port", &self.lsp_port.is_some())
             .field("print_mode", &self.print_mode)
+            .field("skills_dirs", &self.skills_dirs)
+            .field("additional_dirs", &self.additional_dirs)
             .finish()
     }
 }
@@ -62,6 +70,8 @@ impl HarnessOptions {
             fetch_url: None,
             lsp_port: None,
             print_mode: false,
+            skills_dirs: Vec::new(),
+            additional_dirs: Vec::new(),
         }
     }
 
@@ -104,6 +114,19 @@ impl HarnessOptions {
     /// Inject a host LSP port (overrides the default per-session stdio pool).
     pub fn with_lsp_port(mut self, port: Arc<dyn omnicode_tools::LspPort>) -> Self {
         self.lsp_port = Some(port);
+        self
+    }
+
+    /// Replace the user/project skill roots with explicit directories
+    /// (`--skills-dir`).
+    pub fn with_skills_dirs(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.skills_dirs = dirs;
+        self
+    }
+
+    /// Add extra workspace roots for this process (`--add-dir`).
+    pub fn with_additional_dirs(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.additional_dirs = dirs;
         self
     }
 }
@@ -288,12 +311,13 @@ impl Harness {
             .ok()
             .flatten()
             .unwrap_or_default();
-        let roots = crate::plugins_runtime::skill_roots(
+        let roots = crate::plugins_runtime::skill_roots_with_dirs(
             &self.options.home,
             cwd,
             &[],
             self.options.trusted,
             &config,
+            &self.options.skills_dirs,
         );
         let found =
             omnicode_skills::discover(&roots).map_err(|e| SdkError::runtime(e.to_string()))?;
