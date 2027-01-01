@@ -36,8 +36,25 @@ jobs:
           node scripts/guard-legacy-naming.mjs
           node scripts/guard-layering.mjs
           node scripts/prompt_surface.mjs --check
-      - name: SDK schema drift
-        run: cargo run -q -p omnicode -- sdk schema --check
+      - name: Schema drift
+        run: |
+          cargo run -q -p omnicode -- sdk schema --check
+          cargo run -q -p omnicode -- daemon schema --check
+
+  web:
+    name: Web UI (tests, typecheck, lint, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run web:test
+      - run: npm run web:typecheck
+      - run: npm run web:lint
+      - run: npm run web:build
 
   docs:
     name: Docs site
