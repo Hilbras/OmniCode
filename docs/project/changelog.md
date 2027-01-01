@@ -5,6 +5,32 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — web i18n, files panel, a11y/responsive, lazy xterm chunk, Playwright e2e (W3-10 / 0026c)
+
+- i18n: en + zh dictionaries (`apps/web/src/i18n/{en,zh,index}.ts`) with a key/placeholder parity
+  test, reactive `t(key, vars)`, language switch in Settings, `<html lang>` update and
+  `omnicode.locale` persistence (`lib/prefs.ts`, restored before mount). Shell, chat, dialogs and
+  panels are translated.
+- Files panel (`features/panels/FilesPanel.vue`, dock panel `files`): browse the session workspace
+  through the policy-checked FS routes, enter directories/go up, read-only file preview, sensitive
+  badges and `truncated`; `forbidden_path` refusals show the daemon message plus the verdict
+  (`Blocked by path policy (sensitive)`), binary/404 errors show the message.
+- Theme persistence (`omnicode.theme`), xterm theme re-colour on switch, reduced-motion cursor
+  blink off, dialog `aria-labelledby`, rail `aria-pressed`, `role="status"` connection indicator,
+  labelled sidebar reopen control, tablet-width sidebar breakpoints, responsive dialog widths.
+- Terminal panel lazy-loaded (`defineAsyncComponent`): xterm splits into a `TerminalPanel` chunk
+  (337 kB / 85 kB gzip); initial shell 133 kB / 47 kB gzip. Fixed the panel's double attach on
+  create and added error-frame/reconnect handling.
+- Search panel: session scope filter, incompleteness reason, open a hit's session.
+- Daemon client: reconnect resumes from the last applied `seq` and reports connection state;
+  chat store drops its previous frame listener; `DaemonError` carries error `details`.
+- Playwright e2e (`apps/web/playwright.config.ts`, `e2e/mock-daemon.ts`, `e2e/chat.spec.ts`,
+  `npm run web:e2e`, 3 specs): streamed chat turn + dropped-socket reconnect from the cursor,
+  persisted theme/locale across reload, files preview + policy refusal, against a scripted
+  HTTP + WS daemon; CI installs Chromium and runs it. `web:lint` covers `e2e` and the config.
+- Tests: web 36 (+12: i18n 4, ui/theme/a11y 4, files/search 4) plus 3 e2e specs. Spec 0026 R15–R19
+  and docs updated.
+
 ## Unreleased — wave-3 recheck: W3-06..W3-09 audit, docs and CI fixes
 
 - Fixed `npm run web:typecheck`: `vue-tsc` is hoisted to the root workspace where TypeScript 7

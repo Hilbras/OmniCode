@@ -32,7 +32,8 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1497 tests** — 1473 Rust across 354 test binaries plus 24 web (Vitest).
+Current test suite: **1509 tests** — 1473 Rust across 354 test binaries plus 36 web (Vitest);
+Playwright e2e adds 3 browser specs against the scripted daemon.
 
 ## Wave 1 — runtime (complete)
 
@@ -79,11 +80,12 @@ Current test suite: **1497 tests** — 1473 Rust across 354 test binaries plus 2
   writer/waiter threads, byte-bounded queues, VT state, replay tail, snapshots); 0054b controllers/
   observers/tickets + daemon `/api/v1/terminals` routes + WS binary terminal frames done (0054b);
   TUI terminal pane not built yet.
-- Web renderer (`apps/web`, Vue 3) — 0026a–b done: generated contract client, one event reducer,
+- Web renderer (`apps/web`, Vue 3) — 0026a–c done: generated contract client, one event reducer,
   Pinia stores, shell/sidebar, streaming chat, composer, approval/question/plan-review dialogs,
-  terminal (xterm.js over WS binary frames), search, usage, MCP, skills/plugins, memory panels;
-  reference design tokens. 0026c (i18n en/zh, Playwright against a live daemon, files preview,
-  chunk splitting) planned.
+  terminal (xterm.js over WS binary frames, lazy chunk), search, usage, MCP, skills/plugins,
+  memory and files panels; reference design tokens; en/zh i18n with persisted locale/theme;
+  a11y + responsive tablet layout; Playwright e2e (chat flow + reconnect, preferences, files
+  policy errors) against a scripted daemon.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.
 
 ## Wave 4 — distribution (planned)

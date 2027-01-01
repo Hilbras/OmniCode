@@ -62,6 +62,7 @@ npm run web:test
 npm run web:typecheck
 npm run web:lint
 npm run web:build
+npm run web:e2e
 npm run site:build
 ```
 

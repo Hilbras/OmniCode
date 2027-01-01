@@ -1,8 +1,8 @@
 # 0026 — Web UI (Vue 3 renderer over the daemon)
 
 Status: **0026a implemented 2027-01-01**; **0026b implemented 2027-01-01** (approval/question/
-plan-review dialogs and the panel set). 0026c (i18n en/zh, Playwright against a live daemon,
-chunk splitting, files/editor preview) remains TODO.
+plan-review dialogs and the panel set); **0026c implemented 2027-01-01** (en/zh i18n, files
+panel, persisted theme/locale, a11y + responsive tablet, lazy xterm chunk, Playwright e2e).
 
 Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was ported).
 
@@ -45,13 +45,13 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   disabled while sending, inline error and the current `seq`.
 - R7. Tokens and theme (`style.css`, `stores/ui.ts`): dark/light themes via `data-theme` on
   `<html>` (the semantic palette is specified in R14); components carry scoped styles.
-- R8. Gates: `npm run web:test` (Vitest + happy-dom, 24 tests), `npm run web:typecheck`
+- R8. Gates: `npm run web:test` (Vitest + happy-dom, 36 tests), `npm run web:typecheck`
   (`vue-tsc` driven through `apps/web/scripts/typecheck.mjs` with the web-local TypeScript 5,
   because the root workspace's TypeScript 7 no longer exports `typescript/lib/tsc`), Biome clean,
-  `npm run web:build` (~445 kB JS / 124 kB gzip; xterm is the bulk — route-level chunk splitting
-  is 0026c), file-size/stray-naming guards. A Playwright smoke against a real daemon is deferred
-  to 0026c (no browser is installed here); `tests/shell.test.ts` drives the same flow against a
-  fake client: open session → send prompt → streamed answer → tool card.
+  `npm run web:build` (~133 kB initial JS / 47 kB gzip plus a lazy ~337 kB / 85 kB gzip terminal
+  chunk — R18), file-size/stray-naming guards, and `npm run web:e2e` (R19). `tests/shell.test.ts`
+  drives the chat flow against a fake client: open session → send prompt → streamed answer →
+  tool card.
 
 ### 0026b — Approvals, questions, plan review
 
@@ -101,6 +101,41 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   radii 2–10 px plus a 12 px dock, xs/md shadows, focus-visible rings, thin scrollbars, reduced
   motion) and the shell uses the dock idiom (padded canvas, rounded dock surfaces).
 
+### 0026c — i18n, files panel, a11y/responsive, chunk split, Playwright
+
+- R15. i18n (`apps/web/src/i18n/{en,zh,index}.ts`, `lib/prefs.ts`): en and zh dictionaries cover
+  the same keys with identical `{placeholders}` (`tests/i18n.test.ts` parity); `t(key, vars)` reads
+  the reactive locale so templates re-render on switch; the Settings panel switches languages,
+  updates `<html lang>` (`en` / `zh-CN`) and persists `omnicode.locale` in localStorage (restored
+  at boot by `initLocale`). Shell, chat, dialogs and panel chrome are translated; approval option
+  labels and tabs use dictionary keys while `approvalTitle` keeps the TUI copy.
+- R16. Files panel (`features/panels/FilesPanel.vue`, dock panel `files`): lists the open
+  session's workspace through `GET /api/v1/sessions/{id}/fs?path=`, enters directories, goes up,
+  previews UTF-8 files through `GET …/fs/file?path=`, marks `sensitive` entries and shows
+  `truncated`. Refusals surface the daemon message and the `forbidden_path` `verdict` (`Blocked by
+  path policy (outside|hard_denied|sensitive)`); binary/404 errors show the daemon message.
+  `tests/files.test.ts` covers listing/navigation/preview, the policy verdict and the
+  no-session state.
+- R17. Theme, accessibility and responsive: the light/dark choice persists (`omnicode.theme`,
+  restored and applied to `<html data-theme>` before mount — `tests/ui.test.ts`); the terminal
+  re-colours on theme change and disables its cursor blink under `prefers-reduced-motion`;
+  dialogs carry `aria-labelledby`, the rail exposes `aria-pressed`, the connection indicator is
+  `role="status"`, a collapsed sidebar keeps a labelled reopen control, and the shell narrows its
+  sidebar at 1024 px / 860 px for tablet widths; dialogs cap their width to the viewport.
+- R18. Bundle split (`AppShell.vue` lazy `defineAsyncComponent` TerminalPanel): xterm.js loads on
+  demand as its own `TerminalPanel-*.js` chunk (~337 kB / ~85 kB gzip) so the initial shell
+  stays ~133 kB / ~47 kB gzip.
+- R19. Playwright e2e (`apps/web/playwright.config.ts`, `e2e/mock-daemon.ts`,
+  `e2e/chat.spec.ts`, `npm run web:e2e`): the built SPA runs in Chromium against a scripted
+  HTTP + WebSocket daemon in the generated contract's envelope/frame shapes. Three specs: a
+  streamed chat turn (user card, streamed markdown, tool card, token counter) then a dropped
+  socket reconnects and subscribes with `after` = last applied `seq` (7) and receives a late
+  event; theme + locale persist across a fresh document load; the files panel previews a file
+  and shows a policy refusal (403 `forbidden_path` `sensitive`). Console/page errors are asserted
+  empty (expected refusals and the deliberate socket drop filtered). Locally
+  `PLAYWRIGHT_CHROMIUM_PATH` can point at an installed Chromium-family browser; CI installs
+  Playwright's Chromium.
+
 ## Tests
 
 - `apps/web/tests/events.test.ts` (6): user/assistant streaming, second turn, tool cards
@@ -116,10 +151,17 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   answer POST the right bodies and clear the pending row) and frame-driven add/remove.
 - `apps/web/tests/terminalFrames.test.ts` (3): input/resize encoding and output/EOF/exit/resize
   decoding match the Rust layout, truncated and unknown frames are rejected.
+- `apps/web/tests/i18n.test.ts` (4): en/zh key and placeholder parity, interpolation and key
+  fallback, locale switch + `<html lang>` + persistence/restore, invalid stored value ignored.
+- `apps/web/tests/ui.test.ts` (4): theme defaults/persistence/restore and fallback; collapsed
+  sidebar reopen control + active panel `aria-pressed`; Chinese shell labels after locale switch.
+- `apps/web/tests/files.test.ts` (4): files listing/navigation/preview, `forbidden_path` verdict
+  rendering, no-session empty state, search session scope + incompleteness + opening a hit.
 
-24 tests in total.
+36 Vitest tests in total. `apps/web/e2e/chat.spec.ts` adds 3 Playwright specs (R19).
 
-## Out of scope (0026c)
+## Out of scope
 
-i18n en/zh, Playwright against a live daemon, files/editor preview, route-level chunk splitting
-and a virtualized transcript (the current list is plain until transcripts get large).
+Virtualized transcript (the current list is plain until transcripts get large), provider/MCP
+credential editing in the web UI (TUI/CLI only), and saving edits from the files panel (it is a
+read-only preview; writes exist on the daemon `PUT …/fs/file` route).
