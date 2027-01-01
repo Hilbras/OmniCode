@@ -2,11 +2,11 @@
 // fake daemon client, open a session, send a prompt and watch the answer
 // stream in through the reducer. The same flow a Playwright run would drive.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import AppShell from '../src/features/shell/AppShell.vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DaemonClient } from '../src/api/daemon';
+import AppShell from '../src/features/shell/AppShell.vue';
 import { useChatStore } from '../src/stores/chat';
 import { useSessionsStore } from '../src/stores/sessions';
 import { useUiStore } from '../src/stores/ui';

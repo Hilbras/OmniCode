@@ -1,7 +1,8 @@
 # 0026 — Web UI (Vue 3 renderer over the daemon)
 
-Status: **0026a implemented 2027-01-01** (`apps/web`). 0026b (approvals/questions/plan review +
-panels) and 0026c (i18n/themes/Playwright/full panels) remain TODO.
+Status: **0026a implemented 2027-01-01**; **0026b part 1 implemented 2027-01-01** (approval,
+question and plan-review dialogs). 0026b part 2 (the panel set) and 0026c (i18n/themes/Playwright)
+remain TODO.
 
 Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was ported).
 
@@ -49,6 +50,36 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
   (~88 kB JS / 34 kB gzip), file-size/stray-naming guards. A Playwright smoke against a real
   daemon is deferred to 0026c (no browser is installed here); `tests/shell.test.ts` drives the
   same flow against a fake client: open session → send prompt → streamed answer → tool card.
+### 0026b — Approvals, questions, plan review
+
+- R9. Approval dialog (`features/approvals/{approval.ts,ApprovalDialog.vue}`,
+  `stores/interactions.ts`): the four TUI choices in order (Approve once, Approve for this
+  session, Reject, Reject with feedback) with **Reject preselected**; keys `1`–`4`,
+  ArrowUp/Down, `Enter` confirms the selection, `Esc` rejects; "Reject with feedback" opens a
+  textarea and submits only non-empty feedback as `{decision: "deny", reason}`. The dialog
+  previews `action` (or pretty-printed `args`), double-click expands the preview, and the title
+  uses the TUI copy (`Run this command?`, `Write this file?`, `Ready to build with this plan?`,
+  `Approve <tool>?`). Decisions POST `/api/v1/approvals/{id}` with `{decision, reason:
+  null|string}` and the request leaves the store (`starts on Reject and maps keys 1-4`,
+  `collects feedback … requires text`, `Esc cancels …`, `uses the TUI copy …`).
+- R10. Question dialog (`features/questions/{question.ts,QuestionDialog.vue}`): one tab per
+  question plus a review/submit tab, `ArrowRight`/`Tab` and `ArrowLeft` for tabs, `Esc`
+  dismisses; single-select replaces, multi-select toggles, and the implicit "Other" free text
+  clears a single-select choice when filled. The review tab lists every question with its answer
+  (or `unanswered`), Submit is enabled only when all are answered, and the payload is
+  `{question text: answer}` with multi-select joined by `, `
+  (`collects single, multi and free-text answers into the payload`,
+  `single-select replaces …`).
+- R11. Plan review (`features/plan/PlanReview.vue`): renders the plan document as escaped
+  markdown with "Approve plan" and "Request changes" (a feedback textarea; feedback is required
+  before submitting).
+- R12. Interaction plumbing: `stores/interactions.ts` adds on `approval_request`/
+  `question_request` frames, removes on `approval_resolved`/`question_resolved`, can refresh the
+  pending lists over HTTP for a late joiner, and answers through the REST routes;
+  `features/interactions/InteractionHost.vue` mounts one dialog at a time (oldest approval
+  first, then questions) and is part of the shell. The generated frame interfaces declare
+  `type: string`, so the client exposes runtime guards (`isApprovalRequest`, …) instead of
+  relying on union narrowing (`tracks approval_request / approval_resolved frames`).
 
 ## Tests
 
@@ -66,3 +97,6 @@ Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was
 Approvals/questions/plan-review dialogs, terminal/files/search/usage panels, provider/MCP/skills/
 plugins/memory management, i18n en/zh, Playwright against a live daemon, virtualized transcript
 (the current list is plain until transcripts get large).
+- `apps/web/tests/dialogs.test.ts` (9): approval keys/default/feedback/Esc, question
+  single/multi/free-text payloads and tab wrap, the dialogs mounted against the store (decide and
+  answer POST the right bodies and clear the pending row) and frame-driven add/remove.

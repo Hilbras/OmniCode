@@ -3,6 +3,7 @@ import type { DaemonClient } from '../../api/daemon';
 import { useUiStore } from '../../stores/ui';
 import ChatPane from '../chat/ChatPane.vue';
 import Composer from '../composer/Composer.vue';
+import InteractionHost from '../interactions/InteractionHost.vue';
 import SettingsPanel from './SettingsPanel.vue';
 import Sidebar from './Sidebar.vue';
 import TasksPanel from './TasksPanel.vue';
@@ -26,6 +27,7 @@ const ui = useUiStore();
         <Composer v-if="ui.panel === 'chat'" :client="props.client" />
       </template>
     </main>
+    <InteractionHost :client="props.client" />
   </div>
 </template>
 

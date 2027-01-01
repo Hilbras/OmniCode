@@ -5,6 +5,7 @@ import AppShell from './features/shell/AppShell.vue';
 import { readBoot } from './lib/boot';
 import { useChatStore } from './stores/chat';
 import { useConfigStore } from './stores/config';
+import { useInteractionsStore } from './stores/interactions';
 import { useSessionsStore } from './stores/sessions';
 import { useUiStore } from './stores/ui';
 
@@ -14,10 +15,16 @@ const ui = useUiStore();
 const sessions = useSessionsStore();
 const config = useConfigStore();
 const chat = useChatStore();
+const interactions = useInteractionsStore();
 
 onMounted(async () => {
   if (!boot.token) return;
-  await Promise.all([sessions.refresh(client), config.refresh(client)]);
+  interactions.listen(client);
+  await Promise.all([
+    sessions.refresh(client),
+    config.refresh(client),
+    interactions.refresh(client),
+  ]);
   const first = sessions.sessions[0];
   if (first) {
     ui.openSession(first.id);

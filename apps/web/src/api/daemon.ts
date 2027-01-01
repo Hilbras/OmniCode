@@ -2,7 +2,15 @@
 // socket with reconnect/backoff (spec 0026 R1). Types come from the generated
 // contract (`./generated`), never hand-written.
 
-import type { EventFrame, models, ServerFrame } from './generated';
+import type {
+  ApprovalRequestFrame,
+  ApprovalResolvedFrame,
+  EventFrame,
+  models,
+  QuestionRequestFrame,
+  QuestionResolvedFrame,
+  ServerFrame,
+} from './generated';
 
 type SessionView = models.SessionView;
 
@@ -140,4 +148,23 @@ export class DaemonClient {
 /** Frames that carry a session event. */
 export function isEventFrame(frame: ServerFrame): frame is EventFrame {
   return (frame as { type?: string }).type === 'event';
+}
+
+// The generated frame interfaces all declare `type: string` (not a literal),
+// so the `ServerFrame` union does not discriminate in TypeScript. These
+// guards narrow on the runtime tag instead.
+export function isApprovalRequest(frame: ServerFrame): frame is ApprovalRequestFrame {
+  return (frame as { type?: string }).type === 'approval_request';
+}
+
+export function isApprovalResolved(frame: ServerFrame): frame is ApprovalResolvedFrame {
+  return (frame as { type?: string }).type === 'approval_resolved';
+}
+
+export function isQuestionRequest(frame: ServerFrame): frame is QuestionRequestFrame {
+  return (frame as { type?: string }).type === 'question_request';
+}
+
+export function isQuestionResolved(frame: ServerFrame): frame is QuestionResolvedFrame {
+  return (frame as { type?: string }).type === 'question_resolved';
 }

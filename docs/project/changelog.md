@@ -5,6 +5,20 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — web approval/question/plan-review dialogs (W3-09 / 0026b part 1)
+
+- Approval dialog with the TUI's four choices (Reject preselected), keys 1–4/Enter/Esc,
+  reject-with-feedback textarea, action preview (double-click to expand) and the TUI titles;
+  decisions go to `POST /api/v1/approvals/{id}`.
+- Question dialog: one tab per question plus review/submit, single/multi select, implicit
+  "Other" free text, answers as `{question: answer}` sent to `POST /api/v1/questions/{id}`.
+- Plan review pane with approve / request-changes (feedback required).
+- `stores/interactions.ts` tracks `approval_request`/`question_request` and
+  `*_resolved` frames, refreshes the pending lists over HTTP and answers through REST; the shell
+  mounts one dialog at a time via `InteractionHost`. The generated frames carry `type: string`
+  (not literals), so the client exposes runtime guards.
+- Tests: web 21 (dialogs +9); build 96.9 kB (36.5 kB gzip); tsc and Biome clean.
+
 ## Unreleased — web shell: generated client, stores, reducer, sidebar/chat/composer (W3-08 / 0026a)
 
 - `apps/web` is now a working shell over the daemon: it imports the generated contract
