@@ -66,9 +66,12 @@ async function createSession() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  border-right: 1px solid var(--border, #2a2a2a);
+  padding: 10px;
   min-height: 0;
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-dock);
+  background: var(--background-layer-01);
+  box-shadow: var(--shadow-xs);
 }
 header,
 footer {
@@ -95,11 +98,16 @@ footer {
   background: transparent;
   text-align: left;
 }
+.session:hover {
+  background: var(--surface-raised);
+}
 .session.active {
-  border-color: var(--accent, #c9a227);
+  border-color: var(--border-focus);
+  background: var(--surface-raised);
 }
 .title {
-  font-size: 13px;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

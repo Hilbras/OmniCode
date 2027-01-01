@@ -1,19 +1,166 @@
-/* Design tokens (studio palette: gold accent, dark/light). */
-:root {
-  --accent: #c9a227;
-  --border: #2a2a2a;
-  --ok: #4caf50;
-  --err: #b23a48;
-  --bg: #141414;
-  --fg: #e8e8e8;
+/* Design tokens mirrored from the reference web UI (see .tmp/analysis notes):
+   a 12-step grey ramp + alpha variants, a per-theme palette
+   (neutral/ink/primary/accent/success/warning/error/info/diffAdd/diffDelete)
+   and semantic groups (background/text/icon/border/surface) with
+   hover/selected/disabled/focus states. The default ("oc-2") palette is used. */
+
+:root,
+:root[data-theme='dark'] {
   color-scheme: dark;
+
+  /* Palette */
+  --palette-neutral: #1f1f1f;
+  --palette-ink: #f1ece8;
+  --palette-primary: #fab283;
+  --palette-accent: #fab283;
+  --palette-interactive: #034cff;
+  --palette-success: #12c905;
+  --palette-warning: #fcd53a;
+  --palette-error: #fc533a;
+  --palette-info: #edb2f1;
+  --palette-diff-add: #c8ffc4;
+  --palette-diff-delete: #fc533a;
+
+  /* 12-step grey ramp (dark) */
+  --grey-1: #161616;
+  --grey-2: #1c1c1c;
+  --grey-3: #232323;
+  --grey-4: #282828;
+  --grey-5: #2e2e2e;
+  --grey-6: #343434;
+  --grey-7: #3e3e3e;
+  --grey-8: #505050;
+  --grey-9: #707070;
+  --grey-10: #7e7e7e;
+  --grey-11: #a0a0a0;
+  --grey-12: #ededed;
+  --grey-alpha-2: #ffffff08;
+  --grey-alpha-4: #ffffff14;
+  --grey-alpha-8: #ffffff40;
+
+  /* Background */
+  --background-deep: var(--grey-1);
+  --background-base: var(--palette-neutral);
+  --background-layer-01: var(--grey-2);
+  --background-layer-02: var(--grey-3);
+  --background-layer-03: var(--grey-4);
+  --background-inverse: var(--grey-12);
+  --background-accent: var(--palette-primary);
+
+  /* Text */
+  --text-base: var(--palette-ink);
+  --text-muted: var(--grey-11);
+  --text-faint: var(--grey-9);
+  --text-inverse: var(--palette-neutral);
+  --text-accent: var(--palette-primary);
+  --text-on-accent: #1a1a1a;
+
+  /* Icon */
+  --icon-base: var(--grey-11);
+  --icon-muted: var(--grey-9);
+  --icon-faint: var(--grey-8);
+  --icon-accent: var(--palette-primary);
+
+  /* Border */
+  --border-muted: var(--grey-alpha-4);
+  --border-weak: var(--grey-alpha-8);
+  --border-base: var(--grey-6);
+  --border-strong: var(--grey-8);
+  --border-focus: var(--palette-primary);
+  --border-interactive: var(--palette-interactive);
+
+  /* Surface (cards, docks, code blocks) */
+  --surface-inset: var(--grey-alpha-2);
+  --surface-base: var(--grey-2);
+  --surface-raised: var(--grey-3);
+  --surface-raised-stronger: var(--grey-4);
+  --surface-diff-add: color-mix(in srgb, var(--palette-diff-add) 18%, transparent);
+  --surface-diff-delete: color-mix(in srgb, var(--palette-diff-delete) 18%, transparent);
+
+  /* Type scale and radii */
+  --font-family-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-family-mono: ui-monospace, "JetBrains Mono", "SF Mono", monospace;
+  --font-size-small: 13px;
+  --font-size-base: 14px;
+  --font-size-large: 16px;
+  --font-size-x-large: 20px;
+  --font-weight-regular: 440;
+  --font-weight-medium: 530;
+  --font-weight-bold: 670;
+  --line-height: 1.55;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-dock: 12px;
+  --shadow-xs: 0 1px 2px #00000059;
+  --shadow-md: 0 4px 12px #00000066;
+
+  /* Back-compat aliases used by the 0026a components */
+  --accent: var(--palette-primary);
+  --border: var(--border-muted);
+  --ok: var(--palette-success);
+  --err: var(--palette-error);
+  --bg: var(--background-base);
+  --fg: var(--text-base);
 }
-:root[data-theme="light"] {
-  --border: #d8d8d8;
-  --bg: #faf9f6;
-  --fg: #1c1c1c;
+
+:root[data-theme='light'] {
   color-scheme: light;
+  --palette-neutral: #f7f7f7;
+  --palette-ink: #171311;
+  --palette-primary: #dcde8d;
+  --palette-accent: #dcde8d;
+  --grey-1: #fcfcfc;
+  --grey-2: #f8f8f8;
+  --grey-3: #f3f3f3;
+  --grey-4: #ededed;
+  --grey-5: #e8e8e8;
+  --grey-6: #e2e2e2;
+  --grey-7: #dbdbdb;
+  --grey-8: #c7c7c7;
+  --grey-9: #8f8f8f;
+  --grey-10: #858585;
+  --grey-11: #6f6f6f;
+  --grey-12: #171717;
+  --grey-alpha-2: #00000008;
+  --grey-alpha-4: #00000012;
+  --grey-alpha-8: #00000038;
+  --background-deep: var(--grey-1);
+  --background-base: var(--palette-neutral);
+  --background-layer-01: #ffffff;
+  --background-layer-02: var(--grey-2);
+  --background-layer-03: var(--grey-3);
+  --background-inverse: var(--grey-12);
+  --text-base: var(--palette-ink);
+  --text-muted: var(--grey-11);
+  --text-faint: var(--grey-10);
+  --text-inverse: var(--grey-1);
+  --text-accent: #8a8b3d;
+  --text-on-accent: var(--palette-ink);
+  --icon-base: var(--grey-11);
+  --icon-muted: var(--grey-10);
+  --icon-faint: var(--grey-9);
+  --icon-accent: #8a8b3d;
+  --border-muted: var(--grey-alpha-4);
+  --border-weak: var(--grey-alpha-8);
+  --border-base: var(--grey-6);
+  --border-strong: var(--grey-8);
+  --surface-inset: var(--grey-alpha-2);
+  --surface-base: #ffffff;
+  --surface-raised: var(--grey-2);
+  --surface-raised-stronger: var(--grey-3);
+  --shadow-xs: 0 1px 2px #00000014;
+  --shadow-md: 0 4px 12px #0000001a;
+  --accent: #8a8b3d;
+  --border: var(--border-muted);
+  --ok: #12a005;
+  --err: #e1432c;
+  --bg: var(--background-base);
+  --fg: var(--text-base);
 }
+
 html,
 body,
 #app {
@@ -21,48 +168,95 @@ body,
   margin: 0;
 }
 body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  background: var(--background-base);
+  color: var(--text-base);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height);
+  -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
 }
+
+/* Buttons: quiet by default, accent for primary actions (dock/card radii). */
 button {
   font: inherit;
-  color: inherit;
+  color: var(--text-base);
   cursor: pointer;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: transparent;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-muted);
+  background: var(--surface-base);
   padding: 6px 10px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+button:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--border-weak);
 }
 button.primary {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--border-focus);
+  color: var(--text-accent);
+  background: transparent;
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--palette-primary) 14%, transparent);
 }
 button.ghost {
   border-color: transparent;
+  background: transparent;
 }
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
-input[type="search"] {
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+input[type='search'],
+input[type='text'],
+textarea {
   padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: transparent;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-muted);
+  background: var(--surface-inset);
   color: inherit;
   font: inherit;
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
 code,
 pre {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-small);
 }
 .markdown a {
-  color: var(--accent);
+  color: var(--text-accent);
 }
 .markdown pre.code {
-  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  background: var(--surface-inset);
+  border: 1px solid var(--border-muted);
   padding: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
+}
+
+/* Scrollbars follow the old shell: thin, muted, no arrows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-weak) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

@@ -32,23 +32,37 @@ const ui = useUiStore();
 </template>
 
 <style scoped>
+/* Dock layout: the shell is a padded canvas and the sidebar/main are dock
+   surfaces with the reference's 12px radius and hairline border. */
 .shell {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 8px;
   height: 100vh;
+  padding: 8px;
+  background: var(--background-deep);
+  box-sizing: border-box;
 }
 .shell.sidebar-collapsed {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .main {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-dock);
+  background: var(--background-base);
+  box-shadow: var(--shadow-xs);
+  overflow: clip;
 }
 .banner {
   margin: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--warn-border, #a97a1f);
-  border-radius: 8px;
+  border: 1px solid var(--border-weak);
+  border-left: 2px solid var(--palette-warning);
+  border-radius: var(--radius-lg);
+  background: var(--surface-base);
 }
 </style>
