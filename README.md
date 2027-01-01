@@ -11,7 +11,7 @@ Fast, secure, durable — one binary for terminal, SDK, and future desktop and w
   <a href="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Hilbras/OmniCode/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Hilbras/OmniCode?include_prereleases&sort=semver"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1473%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1497%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
   <a href="https://github.com/Hilbras/OmniCode/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Hilbras/OmniCode?style=social"></a>
@@ -25,7 +25,8 @@ the terminal UI — is native Rust. Durable state is append-only and hash-chaine
 rebuildable, and every security decision is explicit.
 
 > **Status:** active development. Wave 0, Wave 1 (runtime services, 16/16), Wave 2 (platform services, 21/21) and
-> Wave 3 (daemon, PTY, surfaces — 7/14) are in progress: **1473 tests passing**, clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
+> Wave 3 (daemon, PTY, surfaces — 9/14) are in progress: **1497 tests passing** (1473 Rust across 354
+> test binaries + 24 web), clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface
 > snapshots and SDK schema drift all green. See [Roadmap](docs/project/roadmap.md).
 
 ## Why OmniCode

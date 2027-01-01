@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1473 tests** across the workspace.
+Current test suite: **1497 tests** — 1473 Rust across 354 test binaries plus 24 web (Vitest).
 
 ## Wave 1 — runtime (complete)
 

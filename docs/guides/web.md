@@ -94,7 +94,7 @@ a padded canvas with rounded dock surfaces and hairline borders. Light and dark 
 
 ## Testing
 
-`npm run test --workspace @omnicode/web` runs Vitest with happy-dom: reducer determinism and
+`npm run web:test` runs Vitest with happy-dom (24 tests): reducer determinism and
 replay-prefix equality, the stores, the generated-contract pin, the dialog state machines and their
 round trips through the daemon routes, the terminal frame codec, and a shell smoke test that mounts
 the app against a fake client, sends a prompt and asserts the streamed markdown answer and a tool
