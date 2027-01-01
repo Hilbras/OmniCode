@@ -18,7 +18,9 @@ impl App {
             return;
         }
         let plugins = self.plugin_completions();
-        self.slash_matches = crate::commands::complete_input_with(&self.draft, &plugins);
+        let skills = self.skill_completions();
+        self.slash_matches =
+            crate::commands::complete_input_with_skills(&self.draft, &plugins, &skills);
         if self.completion_selected >= self.slash_matches.len() {
             self.completion_selected = self.slash_matches.len().saturating_sub(1);
         }
@@ -38,10 +40,14 @@ impl App {
     /// Replace the draft with the highlighted completion and close the popup.
     fn accept_completion(&mut self) {
         if let Some(item) = self.slash_matches.get(self.completion_selected) {
-            self.draft = match (&item.plugin, item.arg) {
-                (Some(plugin), _) => format!("/{} ", plugin.name),
-                (None, Some(arg)) => format!("/{} {}", item.command.name, arg.value),
-                (None, None) => format!("/{} ", item.command.name),
+            self.draft = if let Some(skill) = &item.skill {
+                format!("/skill:{} ", skill.name)
+            } else {
+                match (&item.plugin, item.arg) {
+                    (Some(plugin), _) => format!("/{} ", plugin.name),
+                    (None, Some(arg)) => format!("/{} {}", item.command.name, arg.value),
+                    (None, None) => format!("/{} ", item.command.name),
+                }
             };
             self.cursor = self.draft.len();
             self.slash_matches.clear();

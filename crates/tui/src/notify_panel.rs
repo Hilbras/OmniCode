@@ -9,6 +9,23 @@
 use crate::keys::{KeyCode, KeyEvent};
 
 const MAIN_AGENT: &str = "main";
+/// Maximum rendered rows per Updates page (old `NotifyPanelComponent`).
+pub const MAX_PAGE_ROWS: usize = 8;
+
+/// Pages contributed by one update: source lines chunked by `MAX_PAGE_ROWS`
+/// (stable when new updates append later).
+fn entry_page_count(text: &str) -> usize {
+    text.lines().count().max(1).div_ceil(MAX_PAGE_ROWS)
+}
+
+fn channel_page_count(channel: &NotifyChannel) -> usize {
+    channel
+        .entries
+        .iter()
+        .map(|entry| entry_page_count(&entry.text))
+        .sum::<usize>()
+        .max(1)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotifyEntry {
@@ -96,7 +113,7 @@ impl NotifyPanel {
         channel.entries.push(entry.clone());
         if !focused {
             self.active_key = channel.key.clone();
-            channel.page = channel.entries.len() - 1;
+            channel.page = channel_page_count(channel) - 1;
             channel.unread_ids.clear();
         } else if !active {
             channel.unread_ids.push(id);
@@ -163,6 +180,36 @@ impl NotifyPanel {
         self.channels.get(self.active_index())
     }
 
+    /// Total pages of the active channel (each page holds at most
+    /// `MAX_PAGE_ROWS` source rows).
+    pub fn total_pages(&self) -> usize {
+        self.active_channel().map(channel_page_count).unwrap_or(0)
+    }
+
+    /// Current page text chunk, clamped page index and total pages.
+    pub(crate) fn active_page_text(&self) -> Option<(String, usize, usize)> {
+        let channel = self.active_channel()?;
+        let total = channel_page_count(channel);
+        let page = channel.page.min(total.saturating_sub(1));
+        let mut remaining = page;
+        for entry in &channel.entries {
+            let lines: Vec<&str> = entry.text.lines().collect();
+            let pages = lines.len().max(1).div_ceil(MAX_PAGE_ROWS);
+            if remaining < pages {
+                let start = remaining * MAX_PAGE_ROWS;
+                let end = (start + MAX_PAGE_ROWS).min(lines.len());
+                let chunk = if lines.is_empty() {
+                    String::new()
+                } else {
+                    lines[start..end].join("\n")
+                };
+                return Some((chunk, page, total));
+            }
+            remaining -= pages;
+        }
+        None
+    }
+
     fn active_channel_mut(&mut self) -> Option<&mut NotifyChannel> {
         let idx = self.active_index();
         self.channels.get_mut(idx)
@@ -198,7 +245,7 @@ impl NotifyPanel {
         }
         self.active_key = self.channels[idx - 1].key.clone();
         if let Some(ch) = self.active_channel_mut() {
-            ch.page = ch.entries.len().saturating_sub(1);
+            ch.page = channel_page_count(ch).saturating_sub(1);
             ch.unread_ids.clear();
         }
         true
@@ -211,7 +258,7 @@ impl NotifyPanel {
         }
         self.active_key = self.channels[idx + 1].key.clone();
         if let Some(ch) = self.active_channel_mut() {
-            ch.page = ch.entries.len().saturating_sub(1);
+            ch.page = channel_page_count(ch).saturating_sub(1);
             ch.unread_ids.clear();
         }
         true
@@ -229,10 +276,11 @@ impl NotifyPanel {
     }
 
     fn next_page(&mut self) -> bool {
+        let total = self.total_pages();
         let Some(ch) = self.active_channel_mut() else {
             return false;
         };
-        if ch.page + 1 >= ch.entries.len() {
+        if ch.page + 1 >= total {
             return false;
         }
         ch.page += 1;
@@ -248,10 +296,20 @@ impl NotifyPanel {
                 return None;
             }
             if self.focused {
-                self.blur();
+                self.next_page();
             } else {
                 self.focus();
             }
+            return Some(true);
+        }
+        if ev.is_ctrl('p') {
+            if self.channels.is_empty() {
+                return None;
+            }
+            if !self.focused {
+                self.focus();
+            }
+            self.prev_page();
             return Some(true);
         }
         if !self.focused {

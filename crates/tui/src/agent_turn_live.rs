@@ -65,8 +65,14 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
             return false;
         }
     };
+    let hidden = std::mem::take(&mut app.hidden_next_prompt);
     if !runtime_configured(&app.state.config, &app.state.home) {
-        let _ = handle.append_event("prompt_submitted", serde_json::json!({ "text": text }));
+        let payload = if hidden {
+            serde_json::json!({ "text": text, "hidden": true })
+        } else {
+            serde_json::json!({ "text": text })
+        };
+        let _ = handle.append_event("prompt_submitted", payload);
         app.add_transcript(
             TranscriptKind::Notice,
             "No model configured. Run /provider to add one and set its API key.",
@@ -79,7 +85,7 @@ pub(crate) fn submit_prompt(app: &mut App, text: &str) -> bool {
         Some(app.state.model_alias.clone())
     };
     handle.set_model_override(model);
-    if std::mem::take(&mut app.hidden_next_prompt) {
+    if hidden {
         handle.set_hidden_next_prompt(true);
     }
 

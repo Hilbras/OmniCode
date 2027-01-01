@@ -17,6 +17,13 @@ pub struct PluginCompletion {
     pub description: String,
 }
 
+/// One dynamic skill completion row (external skill, `/skill:<name>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillCompletion {
+    pub name: String,
+    pub description: String,
+}
+
 /// One popup row: a command completion or a leading argument completion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Completion {
@@ -27,11 +34,17 @@ pub struct Completion {
     pub arg: Option<crate::arg_completion::ArgCompletion>,
     /// Set for dynamic plugin commands (`<plugin>:<command>`).
     pub plugin: Option<PluginCompletion>,
+    /// Set for dynamic skill commands (`skill:<name>`).
+    pub skill: Option<SkillCompletion>,
 }
 
 impl Completion {
-    /// Popup label: canonical command name, plugin command name, or arg value.
+    /// Popup label: canonical command name, plugin command name, skill name or
+    /// arg value.
     pub fn label(&self) -> String {
+        if let Some(skill) = &self.skill {
+            return format!("skill:{}", skill.name);
+        }
         if let Some(plugin) = &self.plugin {
             return plugin.name.clone();
         }
@@ -49,8 +62,11 @@ impl Completion {
         }
     }
 
-    /// Popup description: plugin description, argument description or hint.
+    /// Popup description: skill/plugin description, argument description or hint.
     pub fn description(&self) -> String {
+        if let Some(skill) = &self.skill {
+            return skill.description.clone();
+        }
         if let Some(plugin) = &self.plugin {
             return plugin.description.clone();
         }
@@ -60,8 +76,11 @@ impl Completion {
         }
     }
 
-    /// The slash name this row would run (builtin name or plugin name).
+    /// The slash name this row would run (builtin name, plugin or skill name).
     pub fn slash_name(&self) -> &str {
+        if let Some(skill) = &self.skill {
+            return skill.name.as_str();
+        }
         match &self.plugin {
             Some(plugin) => plugin.name.as_str(),
             None => self.command.name,
@@ -76,6 +95,15 @@ pub fn complete_input(input: &str) -> Vec<Completion> {
 
 /// Complete an editor draft including dynamic plugin commands.
 pub fn complete_input_with(input: &str, plugins: &[PluginCompletion]) -> Vec<Completion> {
+    complete_input_with_skills(input, plugins, &[])
+}
+
+/// Complete an editor draft including dynamic plugin and skill commands.
+pub fn complete_input_with_skills(
+    input: &str,
+    plugins: &[PluginCompletion],
+    skills: &[SkillCompletion],
+) -> Vec<Completion> {
     let trimmed = input.trim_start_matches('/');
     if let Some((name, args)) = trimmed.split_once(' ')
         && let Some(cmd) = find(name)
@@ -87,10 +115,11 @@ pub fn complete_input_with(input: &str, plugins: &[PluginCompletion]) -> Vec<Com
                 via_alias: false,
                 arg: Some(arg),
                 plugin: None,
+                skill: None,
             })
             .collect();
     }
-    complete_with(trimmed, plugins)
+    complete_with_skills(trimmed, plugins, skills)
 }
 
 /// Fuzzy slash completion (old TUI semantics): every token must fuzzy-match
@@ -102,6 +131,15 @@ pub fn complete(prefix: &str) -> Vec<Completion> {
 
 /// Fuzzy slash completion including dynamic plugin commands.
 pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completion> {
+    complete_with_skills(prefix, plugins, &[])
+}
+
+/// Fuzzy slash completion including dynamic plugin and skill commands.
+pub fn complete_with_skills(
+    prefix: &str,
+    plugins: &[PluginCompletion],
+    skills: &[SkillCompletion],
+) -> Vec<Completion> {
     let trimmed = prefix.trim_start_matches('/');
     let lower = trimmed.to_lowercase();
     let tokens: Vec<&str> = lower.split_whitespace().collect();
@@ -113,6 +151,7 @@ pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completi
                 via_alias: false,
                 arg: None,
                 plugin: None,
+                skill: None,
             })
             .collect();
         for plugin in plugins {
@@ -121,6 +160,16 @@ pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completi
                 via_alias: false,
                 arg: None,
                 plugin: Some(plugin.clone()),
+                skill: None,
+            });
+        }
+        for skill in skills {
+            rows.push(Completion {
+                command: &PLUGIN_PLACEHOLDER,
+                via_alias: false,
+                arg: None,
+                plugin: None,
+                skill: Some(skill.clone()),
             });
         }
         return rows;
@@ -129,6 +178,13 @@ pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completi
     for plugin in plugins {
         if let Some(score) = score_tokens(&tokens, &plugin.name) {
             plugin_matches.push((score, plugin));
+        }
+    }
+    let mut skill_matches: Vec<(i64, &SkillCompletion)> = Vec::new();
+    for skill in skills {
+        let qualified = format!("skill:{}", skill.name);
+        if let Some(score) = score_tokens(&tokens, &qualified) {
+            skill_matches.push((score, skill));
         }
     }
     let mut matches: Vec<(i64, bool, &'static SlashCommand)> = Vec::new();
@@ -158,6 +214,7 @@ pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completi
             via_alias,
             arg: None,
             plugin: None,
+            skill: None,
         })
         .collect();
     plugin_matches.sort_by_key(|(score, _)| *score);
@@ -167,6 +224,17 @@ pub fn complete_with(prefix: &str, plugins: &[PluginCompletion]) -> Vec<Completi
             via_alias: false,
             arg: None,
             plugin: Some(plugin.clone()),
+            skill: None,
+        });
+    }
+    skill_matches.sort_by_key(|(score, _)| *score);
+    for (_, skill) in skill_matches {
+        out.push(Completion {
+            command: &PLUGIN_PLACEHOLDER,
+            via_alias: false,
+            arg: None,
+            plugin: None,
+            skill: Some(skill.clone()),
         });
     }
     out

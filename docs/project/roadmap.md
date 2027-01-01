@@ -32,7 +32,7 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1534 tests** — 1498 Rust across 360 test binaries plus 36 web (Vitest);
+Current test suite: **1554 tests** — 1518 Rust across 366 test binaries plus 36 web (Vitest);
 Playwright e2e adds 3 browser specs against the scripted daemon.
 
 ## Wave 1 — runtime (complete)
@@ -92,7 +92,12 @@ Playwright e2e adds 3 browser specs against the scripted daemon.
   modes done (`-p`, `--input-format`, `--output-format stream-json`, `--json-schema`, headless
   `/goal` exit codes 0/3/6, `-y/--yolo`/`--auto`/`--plan`, `--skills-dir`, `--add-dir`,
   `OMNICODE_MODEL_OUTPUT_FORMAT`, mock-provider CLI tests).
-- TUI missing slash commands, keybindings, themes, `tui.toml`.
+- TUI: 0028a slash commands/pages done (56-command table + aliases, `/settings`, `/experiments`,
+  `/editor`, `/secondary-model`, `/reload`, `/init`, Markdown/debug-ZIP exports, `/copy` OSC 52,
+  `/web`, `/connectors`, `/feedback`, planned Wave 4 stubs, built-in skill commands and dynamic
+  `/skill:<name>`/shorthand/dotted activation, `/restore` selector, Updates panel 8-row pages
+  with Ctrl-P/N, `tui.toml` preferences loader and `/reload-tui`); 0028b keybindings, custom
+  themes and PTY capture tests pending.
 
 ## Wave 4 — distribution (planned)
 

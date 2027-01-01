@@ -1,6 +1,8 @@
 //! `/add-dir` and `/restore` TUI commands (spec 0023a).
 
 use crate::app::{App, TranscriptKind};
+use crate::pages::Page;
+use crate::pages::restore::RestorePage;
 
 impl App {
     /// `/add-dir [path|list]`: list or remember an additional workspace
@@ -78,6 +80,16 @@ impl App {
                 return;
             }
         };
+        if parsed.turn.is_none() && !parsed.force {
+            match RestorePage::load(&self.state) {
+                Ok(Some(page)) => self.page = Some(Page::Restore(page)),
+                Ok(None) => {
+                    self.add_transcript(TranscriptKind::Info, "No recorded turns to restore.")
+                }
+                Err(error) => self.add_transcript(TranscriptKind::Error, error),
+            }
+            return;
+        }
         let handle = match self.with_session_handle() {
             Ok(handle) => handle,
             Err(message) => {

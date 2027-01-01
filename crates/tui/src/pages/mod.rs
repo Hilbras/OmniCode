@@ -2,6 +2,9 @@
 
 pub mod approval;
 pub mod approval_preview;
+pub mod connectors;
+pub mod editor;
+pub mod experiments;
 pub mod form;
 pub mod goal_queue;
 pub mod goal_start;
@@ -26,10 +29,12 @@ pub mod question;
 pub mod question_keys;
 pub mod question_render;
 pub mod question_submit;
+pub mod restore;
 pub mod sessions;
 pub mod sessions_render;
 pub mod sessions_replay;
 pub mod sessions_time;
+pub mod settings;
 pub mod skills;
 pub mod subagents;
 pub mod swarm_start;
@@ -83,6 +88,10 @@ pub enum PageAction {
     SessionSelect(String),
     /// Delete the selected session from the `/sessions` picker.
     SessionDelete(String),
+    /// External editor returned edited draft text.
+    EditorText(String),
+    /// Restore files from a recorded history turn.
+    RestoreTurn { turn: u64 },
 }
 
 /// The active page (only one at a time; sub-pages are pushed via `Page::child`).
@@ -102,6 +111,11 @@ pub enum Page {
     GoalQueue(goal_queue::GoalQueuePage),
     Sessions(sessions::SessionsPage),
     Plugins(Box<plugins::PluginsPage>),
+    Settings(settings::SettingsPage),
+    Experiments(experiments::ExperimentsPage),
+    Connectors(connectors::ConnectorsPage),
+    Editor(editor::EditorPage),
+    Restore(restore::RestorePage),
 }
 
 impl Page {
@@ -124,6 +138,11 @@ impl Page {
             Page::GoalQueue(p) => p.handle_key(ev),
             Page::Sessions(p) => p.handle_key(ev),
             Page::Plugins(p) => p.handle_key(ev, state),
+            Page::Settings(p) => p.handle_key(ev, state),
+            Page::Experiments(p) => p.handle_key(ev, state),
+            Page::Connectors(p) => p.handle_key(ev),
+            Page::Editor(p) => p.handle_key(ev, state),
+            Page::Restore(p) => p.handle_key(ev),
         }
     }
 
@@ -139,6 +158,11 @@ impl Page {
                 | Page::Mcp(_)
                 | Page::Sessions(_)
                 | Page::Plugins(_)
+                | Page::Settings(_)
+                | Page::Experiments(_)
+                | Page::Connectors(_)
+                | Page::Editor(_)
+                | Page::Restore(_)
         )
     }
 
@@ -169,6 +193,11 @@ impl Page {
             Page::GoalStart(p) => p.lines(width, palette),
             Page::GoalQueue(p) => p.lines(width, palette),
             Page::Plugins(p) => p.lines(width, palette),
+            Page::Settings(p) => p.lines(width, palette),
+            Page::Experiments(p) => p.lines(width, palette),
+            Page::Connectors(p) => p.lines(width, palette),
+            Page::Editor(p) => p.lines(width, palette),
+            Page::Restore(p) => p.lines(width, palette),
             Page::Sessions(p) => {
                 crate::pages::sessions_render::sessions_lines(p, width as usize, palette, now_ms)
             }

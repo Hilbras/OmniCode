@@ -61,7 +61,7 @@ fn slash_popup_appears_immediately_and_accepts_with_tab() {
         lines.contains("yolo") && lines.contains("Ask When Needed mode"),
         "{lines}"
     );
-    assert!(lines.contains("(1/35)"), "scroll counter: {lines}");
+    assert!(lines.contains("(1/56)"), "scroll counter: {lines}");
     assert!(
         !lines.contains("❯ help") && !lines.contains("/help "),
         "old popup has no leading slash and uses →: {lines}"
@@ -99,7 +99,7 @@ fn slash_popup_scrolls_to_keep_selection_visible() {
         !lines.contains("help"),
         "top rows should scroll out: {lines}"
     );
-    assert!(lines.contains("(23/35)"), "scroll counter: {lines}");
+    assert!(lines.contains("(23/56)"), "scroll counter: {lines}");
 }
 
 #[test]

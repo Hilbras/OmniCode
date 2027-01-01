@@ -17,6 +17,7 @@ omnicode-sdk.workspace = true
 ratatui.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 thiserror.workspace = true
 unicode-width.workspace = true
 

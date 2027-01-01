@@ -26,6 +26,9 @@ pub enum QueueMode {
 pub struct QueuedMessage {
     pub text: String,
     pub mode: QueueMode,
+    /// Hidden model-facing prompt (skill activation / goal continuation): no
+    /// `❯` user line when it drains.
+    pub hidden: bool,
 }
 
 impl QueuedMessage {
@@ -33,12 +36,21 @@ impl QueuedMessage {
         Self {
             text: text.into(),
             mode: QueueMode::Prompt,
+            hidden: false,
+        }
+    }
+    pub fn hidden_prompt(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            mode: QueueMode::Prompt,
+            hidden: true,
         }
     }
     pub fn bash(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
             mode: QueueMode::Bash,
+            hidden: false,
         }
     }
     /// Whether this item can be steered into a running turn (bash cannot).
@@ -63,7 +75,7 @@ impl App {
     /// line, and the wire `prompt_submitted` is marked hidden.
     pub(crate) fn submit_hidden_prompt(&mut self, text: &str) -> bool {
         if self.is_busy() {
-            self.enqueue(QueuedMessage::prompt(text));
+            self.enqueue(QueuedMessage::hidden_prompt(text));
             return true;
         }
         self.hidden_next_prompt = true;
@@ -129,7 +141,11 @@ impl App {
         match next.mode {
             QueueMode::Bash => self.run_shell_command(&next.text),
             QueueMode::Prompt => {
-                self.add_transcript(TranscriptKind::User, next.text.clone());
+                if next.hidden {
+                    self.hidden_next_prompt = true;
+                } else {
+                    self.add_transcript(TranscriptKind::User, next.text.clone());
+                }
                 self.start_prompt_turn(&next.text);
             }
         }

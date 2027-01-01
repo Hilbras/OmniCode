@@ -25,6 +25,21 @@ impl SlashCommand {
     }
 }
 
+/// Compact constructor for the command table.
+const fn cmd(
+    name: &'static str,
+    aliases: &'static [&'static str],
+    description: &'static str,
+    argument_hint: &'static str,
+) -> SlashCommand {
+    SlashCommand {
+        name,
+        aliases,
+        description,
+        argument_hint,
+    }
+}
+
 /// Commands the TUI recognises.
 pub const COMMANDS: &[SlashCommand] = &[
     SlashCommand {
@@ -77,7 +92,7 @@ pub const COMMANDS: &[SlashCommand] = &[
     },
     SlashCommand {
         name: "tasks",
-        aliases: &[],
+        aliases: &["task"],
         description: "Browse background tasks, inspect output and stop them",
         argument_hint: "",
     },
@@ -237,6 +252,132 @@ pub const COMMANDS: &[SlashCommand] = &[
         description: "Sign out of the managed OmniCode account",
         argument_hint: "",
     },
+    cmd(
+        "settings",
+        &["config"],
+        "Open settings: configuration and terminal UI preferences",
+        "",
+    ),
+    cmd(
+        "experiments",
+        &["experimental"],
+        "Toggle experimental feature flags",
+        "[on|off]",
+    ),
+    cmd(
+        "editor",
+        &[],
+        "Open the external editor for the current input",
+        "[command]",
+    ),
+    cmd(
+        "secondary-model",
+        &["subagent-model"],
+        "Set the default model used for subagents",
+        "[list|alias|clear]",
+    ),
+    cmd(
+        "reload",
+        &[],
+        "Reload configuration, MCP servers, skills and plugins",
+        "",
+    ),
+    cmd(
+        "reload-tui",
+        &[],
+        "Reload terminal UI preferences and theme",
+        "",
+    ),
+    cmd(
+        "init",
+        &[],
+        "Generate an AGENTS.md file for this project",
+        "",
+    ),
+    cmd(
+        "export-md",
+        &["export"],
+        "Export the current session transcript as Markdown",
+        "[path]",
+    ),
+    cmd(
+        "export-debug-zip",
+        &[],
+        "Export a redacted debug ZIP archive",
+        "[path]",
+    ),
+    cmd(
+        "copy",
+        &[],
+        "Copy the last response to the clipboard",
+        "[last|all]",
+    ),
+    cmd(
+        "web",
+        &[],
+        "Open the web interface in your browser",
+        "[--no-open]",
+    ),
+    cmd(
+        "remote-control",
+        &["rc"],
+        "Remote control tunnel (planned for Wave 4)",
+        "",
+    ),
+    cmd(
+        "desktop",
+        &["install-desktop"],
+        "Native desktop app (planned for Wave 4)",
+        "",
+    ),
+    cmd(
+        "connectors",
+        &[],
+        "Show configured connectors and connection status",
+        "",
+    ),
+    cmd(
+        "feedback",
+        &["bug"],
+        "Report a bug or send feedback",
+        "[message]",
+    ),
+    cmd(
+        "mcp-config",
+        &[],
+        "Configure MCP servers for this project",
+        "",
+    ),
+    cmd(
+        "custom-theme",
+        &[],
+        "Create or edit a custom terminal UI theme",
+        "",
+    ),
+    cmd(
+        "update-config",
+        &[],
+        "Update OmniCode configuration",
+        "[request]",
+    ),
+    cmd(
+        "check-omnicode-docs",
+        &[],
+        "Check the OmniCode documentation for this project",
+        "",
+    ),
+    cmd(
+        "import-from-cc-codex",
+        &[],
+        "Import configuration from Claude Code or Codex",
+        "",
+    ),
+    cmd(
+        "sub-skill",
+        &[],
+        "Run a sub-skill (review or consolidate)",
+        "[review|consolidate] [args]",
+    ),
 ];
 
 /// Resolve a command name or alias.
@@ -247,6 +388,6 @@ pub fn find(name: &str) -> Option<&'static SlashCommand> {
 }
 
 pub use crate::completion_list::{
-    Completion, PluginCompletion, complete, complete_input, complete_input_with, complete_with,
-    completions,
+    Completion, PluginCompletion, SkillCompletion, complete, complete_input, complete_input_with,
+    complete_input_with_skills, complete_with, complete_with_skills, completions,
 };

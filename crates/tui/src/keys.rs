@@ -75,6 +75,10 @@ pub fn key_down() -> KeyEvent {
     KeyEvent::new(KeyCode::Down)
 }
 
+pub fn key_left() -> KeyEvent {
+    KeyEvent::new(KeyCode::Left)
+}
+
 pub fn key_right() -> KeyEvent {
     KeyEvent::new(KeyCode::Right)
 }

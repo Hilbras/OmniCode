@@ -19,8 +19,19 @@ impl App {
         let mut parts = without.splitn(2, char::is_whitespace);
         let name = parts.next().unwrap_or("");
         let args = parts.next().unwrap_or("").trim();
+        if let Some(skill_name) = name.strip_prefix("skill:") {
+            self.dispatch_skill_explicit(skill_name, args);
+            return;
+        }
+        if crate::builtin_skills::is_sub_skill_dotted(name) {
+            self.dispatch_skill_explicit(name, args);
+            return;
+        }
         let Some(cmd) = find(name) else {
             if name.contains(':') && self.dispatch_plugin_command(name, args) {
+                return;
+            }
+            if self.try_dispatch_skill(name, args) {
                 return;
             }
             self.add_transcript(
@@ -213,6 +224,36 @@ impl App {
             }
             "login" => self.handle_login_command(args),
             "logout" => self.handle_logout_command(),
+            "settings" | "config" => self.handle_settings_command(),
+            "experiments" | "experimental" => self.handle_experiments_command(),
+            "editor" => self.handle_editor_command(args),
+            "secondary-model" | "subagent-model" => self.handle_secondary_model_command(args),
+            "reload" => self.handle_reload_command(),
+            "reload-tui" => self.handle_reload_tui_command(),
+            "init" => self.handle_init_command(),
+            "export-md" | "export" => self.handle_export_md_command(args),
+            "export-debug-zip" => self.handle_export_debug_zip_command(args),
+            "copy" => self.handle_copy_command(args),
+            "web" => self.handle_web_command(args),
+            "remote-control" | "rc" => self.handle_remote_control_command(),
+            "desktop" | "install-desktop" => self.handle_desktop_command(),
+            "connectors" => self.handle_connectors_command(),
+            "feedback" | "bug" => self.handle_feedback_command(args),
+            "mcp-config"
+            | "custom-theme"
+            | "update-config"
+            | "check-omnicode-docs"
+            | "import-from-cc-codex" => self.dispatch_skill_explicit(cmd.name, args),
+            "sub-skill" => {
+                let mut parts = args.splitn(2, char::is_whitespace);
+                let first = parts.next().unwrap_or("");
+                let rest = parts.next().unwrap_or("").trim();
+                if matches!(first, "review" | "consolidate") {
+                    self.dispatch_skill_explicit(&format!("sub-skill.{first}"), rest);
+                } else {
+                    self.dispatch_skill_explicit("sub-skill", args);
+                }
+            }
             "exit" | "quit" => self.exit = true,
             _ => self.add_transcript(
                 TranscriptKind::Info,

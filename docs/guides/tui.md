@@ -17,7 +17,8 @@ From top to bottom the screen shows:
    task cards, cron cards, shell input/output, notices and errors.
 3. **Activity pane** — spinner and current phase while a turn runs (hidden when idle).
 4. **Inline band** — one of: approval panel, question dialog, an open page (trust, model, providers,
-   MCP, skills, subagents, tasks, memory, help, sessions, swarm/goal prompts), or the editor.
+   MCP, skills, subagents, tasks, memory, plugins, settings, experiments, connectors, editor,
+   restore, help, sessions, swarm/goal prompts), or the editor.
 5. **Queue pane** — messages queued while busy.
 6. **Footer** — model, effort, permission mode, context usage, session title, mode badges and
    rotating tips.
@@ -36,7 +37,7 @@ Core shortcuts (the `/help` page shows this list):
 | `Ctrl+T` | Expand or collapse a truncated todo panel |
 | `Ctrl+S` | Steer — inject the queued items and the draft into the running turn |
 | `Ctrl+B` | Background a running `!` shell command |
-| `Ctrl+N` | Focus/toggle the `NotifyUser` updates panel |
+| `Ctrl+N` / `Ctrl+P` | Focus the `NotifyUser` updates panel / page forward (`Ctrl+N`) or back (`Ctrl+P`) |
 | `Ctrl+E` | Open the full-screen approval preview |
 | `Shift+Tab` | Toggle plan mode |
 | `Tab` | Accept the highlighted slash completion |
@@ -70,7 +71,8 @@ background. Submitting the command exits shell mode.
 ### Slash completion
 
 Typing `/` opens a live completion list. It filters as you type, completes command names and leading
-arguments, and accepts with `Tab` or `Enter` (Enter also submits).
+arguments, shows plugin commands as `<plugin>:<command>` and skill commands as `skill:<name>`, and
+accepts with `Tab` or `Enter` (Enter also submits).
 
 ## Pages
 
@@ -91,7 +93,21 @@ arguments, and accepts with `Tab` or `Enter` (Enter also submits).
 | `/swarm` | Toggle swarm mode or start one task in swarm mode |
 | `/goal` | Start or manage an autonomous goal |
 | `/add-dir [path\|list]` | Add or list additional workspace directories (remembered in `.omnicode/local.toml`) |
-| `/restore [turn] [--force]` | Restore files from a file-history turn (requires `[experimental] file_restore`) |
+| `/restore [turn] [--force]` | Without arguments: restore selector (turns, changed files, `[y/N]` confirm). With a turn/`--force`: restore directly (requires `[experimental] file_restore`) |
+| `/settings`, `/config` | Settings overview with `Config` and `Preferences` (`tui.toml`) tabs |
+| `/experiments`, `/experimental` | Toggle `[experimental]` flags (`memory`, `file_restore`) |
+| `/editor [command]` | Edit the current draft in an external editor, or open the Editor page |
+| `/secondary-model`, `/subagent-model` | Show / list / set / clear `[secondary_model] default_model` (`list`, `<alias>`, `clear`) |
+| `/reload`, `/reload-tui` | Re-read `config.toml` + `mcp.json` + `tui.toml`, or just `tui.toml` and theme |
+| `/init` | Generate `AGENTS.md` through an agent turn |
+| `/export-md`, `/export [path]` | Export the current session transcript as Markdown |
+| `/export-debug-zip [path]` | Export a redacted debug ZIP archive |
+| `/copy [last\|all]` | Copy the last (or all) assistant responses via OSC 52 |
+| `/web [--no-open]` | Open the web UI of a running `omnicode web` daemon |
+| `/connectors` | Read-only status of the managed account, providers, MCP servers and plugins |
+| `/feedback`, `/bug [message]` | Show the issue tracker URL or save a feedback draft under `<home>/feedback/` |
+| `/remote-control`, `/rc`, `/desktop`, `/install-desktop` | Planned Wave 4 features (report unavailable) |
+| `/mcp-config`, `/custom-theme`, `/update-config`, `/check-omnicode-docs`, `/import-from-cc-codex`, `/sub-skill[.review\|.consolidate]` | Built-in skill commands (activated as skills) |
 
 ### Task browser keys
 
@@ -110,6 +126,47 @@ the original source, `d` then `y`/`n` removes, `r` reloads, `Esc`/`q` closes.
 `/memory list` opens the memory page. `↑/↓` or `j/k` move, `Enter` opens the record detail, `c`
 confirms the selected unverified record, `f` forgets the selected active record, `r` refreshes,
 `q`/`Esc` closes.
+
+### Settings and experiments
+
+`/settings` opens two tabs: `Config` (model, effort, permission/plan mode, theme, secondary model,
+extra workspace dirs, experimental flags, provider and MCP counts) and `Preferences` (`tui.toml`
+theme, editor, notifications, auto-update and path). `Tab`/`←`/`→` switch tabs, `↑↓`/`j/k` move,
+`r` reloads `tui.toml`, `Esc`/`q` closes.
+
+`/experiments` lists `Memory` and `File restore` with their resolved state (and an `(env: …)`
+marker when an environment override is set). `Space` or `Enter` toggles the flag, writes
+`[experimental]` to `config.toml`, and reports `<label> enabled` / `<label> disabled`.
+
+### Editor, connector and restore pages
+
+- `/editor` (no arguments) opens the Editor page showing the resolved editor (`/editor <command>`
+  override > `tui.toml` `editor` > `$VISUAL` > `$EDITOR`) and the draft; `Enter`/`e` runs the
+  editor on a temporary file and replaces the draft with the result.
+- `/connectors` lists the managed account, configured providers (with key readiness), MCP
+  servers and installed plugins; `↑↓`/`j/k` move, `Esc`/`q` closes.
+- `/restore` (with `[experimental] file_restore = true` and no turn argument) lists recorded
+  turns and their changed files (`+` added, `~` modified, `-` deleted). `Enter` asks
+  `Restore turn N (M files)? [y/N]`; `y` restores the turn and records `file_restored`.
+
+### Skills commands
+
+The TUI catalog contains the built-in skills (`mcp-config`, `custom-theme`, `update-config`,
+`check-omnicode-docs`, `import-from-cc-codex`, `sub-skill` with `sub-skill.review` and
+`sub-skill.consolidate`) plus discovered user/project/plugin/extra skills. Activate a skill
+with `/skill:<name> [args]`, plain shorthand `/<name> [args]` when it is not a built-in command,
+or dotted `<parent>.<sub>` (exact dotted skill, built-in sub-skill variant, or `<sub>` as the
+first argument of the parent skill). Activation shows the `▶ Activated skill: <name>` card,
+records a durable `skill_activated` event, and sends the skill block to the model as a hidden
+prompt (no `❯` user line); when a turn is running the activation is queued as a hidden prompt
+and can be steered with `Ctrl+S`.
+
+### Updates panel (NotifyUser)
+
+The `NotifyUser` updates panel groups updates per agent channel into pages of at most 8 rows.
+Unfocused it follows the latest page as new updates arrive; `Ctrl+N` focuses, `Ctrl+P`/`Ctrl+N`
+page back/forward, `←`/`→` switch channels, `↑`/`↓` page, and `Esc` blurs. While focused, the
+current page stays put as new updates append.
 
 ## Approvals and questions
 

@@ -5,6 +5,40 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — TUI slash commands, pages and dynamic skills (W3-13 / 0028a)
+
+- Slash command table (`crates/tui/src/commands.rs`) grows to 56 commands with unique aliases:
+  `tasks`/`task`, plus `settings`/`config`, `experiments`/`experimental`, `editor`,
+  `secondary-model`/`subagent-model`, `reload`, `reload-tui`, `init`, `export-md`/`export`,
+  `export-debug-zip`, `copy`, `web`, `remote-control`/`rc`, `desktop`/`install-desktop`,
+  `connectors`, `feedback`/`bug`, and built-in skill commands `mcp-config`, `custom-theme`,
+  `update-config`, `check-omnicode-docs`, `import-from-cc-codex`, `sub-skill`; slash popup
+  counts updated and the help pager still reaches every command.
+- New pages: `pages/settings.rs` (Config + Preferences tabs reading `tui.toml`),
+  `pages/experiments.rs` (toggle `[experimental] memory`/`file_restore` persisted to
+  `config.toml`), `pages/editor.rs` (external editor resolution and launch via
+  `editor_launch.rs` / `OMNICODE_EDITOR_FILE`), `pages/connectors.rs` (managed account,
+  providers, MCP servers, plugins), and `pages/restore.rs` (`/restore` turn selector with
+  changed files, `[y/N]` confirm and `PageAction::RestoreTurn`).
+- Commands: `/secondary-model [list|alias|clear]`, `/reload`, `/reload-tui` (applies the
+  `tui.toml` theme), `/init` (`INIT_PROMPT`), `/export-md` (Markdown transcript export),
+  `/export-debug-zip` (redacted archive), `/copy` (OSC 52 clipboard, `last|all`), `/web`
+  (running-daemon bootstrap URL, `--no-open`), `/connectors`, `/feedback` (issue URL or
+  `feedback-<ms>.md` draft), planned Wave 4 stubs for `/remote-control`/`/desktop`.
+- Built-in skills (`builtin_skills.rs` with `sub-skill.review`/`sub-skill.consolidate`) and
+  dynamic skill dispatch (`skill_runtime.rs`): `/skill:<name>`, shorthand `/<name>` fallback,
+  dotted `<parent>.<sub>` resolution, durable `skill_activated` record, `▶ Activated skill`
+  card, hidden model prompt (hidden queue item when busy, steerable with Ctrl+S), and
+  `skill:<name>` completions; `/skills` lists built-ins and variants.
+- Updates/NotifyUser panel paginates updates into 8-row pages (`MAX_PAGE_ROWS`), `Ctrl-P`/`Ctrl-N`
+  paging, stable focused pages on append and unfocused latest-page follow.
+- Spec `specs/0028-tui-parity.md` (0028a R1–R17); docs `docs/guides/tui.md`,
+  `docs/reference/environment.md`, README, AGENTS, roadmap.
+- Tests: new `commands_extra`, `export_cmds`, `skill_dynamic`, `pages_extra`, `restore`,
+  `updates_panel` suites; `slash.rs`/`pages.rs` updated for 56 commands.
+
+- Verified: workspace `cargo test --workspace -j 1` 1518 passed across 366 test binaries (web 36; total 1554); clippy `-D warnings` (omnicode-tui), fmt, file-size/naming/layering guards, prompt-surface, SDK/daemon schema drift and docs-site build.
+
 ## Unreleased — CLI flags and prompt modes (W3-12 / 0027b)
 
 - Root flags (`apps/cli/src/cli_commands.rs`, `cli_options.rs`): `-S/--session [<ID>]` with hidden

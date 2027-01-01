@@ -305,36 +305,6 @@ impl AppState {
         crate::subagent_rows::subagent_rows(&self.home, &self.work_dir, &self.config)
     }
 
-    /// Discover skills for the workspace.
-    pub fn skill_rows(&self) -> Vec<SkillRow> {
-        let roots = omnicode_sdk::plugins_runtime::skill_roots(
-            &self.home,
-            &self.work_dir,
-            &[],
-            self.trusted,
-            &self.config,
-        );
-        match omnicode_sdk::skills::discover(&roots) {
-            Ok(found) => {
-                let skills = omnicode_sdk::policy_gate::filter_skills(&self.config, found.skills);
-                let cat = omnicode_sdk::skills::Catalog::new(skills);
-                cat.list()
-                    .iter()
-                    .map(|s| SkillRow {
-                        name: s.name.clone(),
-                        description: s.description.clone(),
-                        source: format!("{:?}", s.source).to_lowercase(),
-                        trust: match s.trust {
-                            omnicode_sdk::skills::Trust::Trusted => "trusted".into(),
-                            omnicode_sdk::skills::Trust::Untrusted => "untrusted".into(),
-                        },
-                    })
-                    .collect()
-            }
-            Err(_) => Vec::new(),
-        }
-    }
-
     /// Open the session store.
     pub fn store(&self) -> Option<SessionStore> {
         SessionStore::open(&self.home).ok()
@@ -368,7 +338,7 @@ fn registry_label(url: &str) -> String {
     }
 }
 
-fn load_servers(path: &Path) -> BTreeMap<String, ServerConfig> {
+pub(crate) fn load_servers(path: &Path) -> BTreeMap<String, ServerConfig> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return BTreeMap::new();
     };

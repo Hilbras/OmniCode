@@ -141,10 +141,11 @@ fn help_and_status_and_version_commands() {
         })
         .collect();
     assert!(lines.contains("/auto"), "{lines}");
-    assert!(lines.contains("/provider"), "{lines}");
+    assert!(lines.contains("/check-omnicode-docs"), "{lines}");
     // Page down to the tail of the command list (old HelpPanel scrolling).
-    app.handle_key(&key_page_down());
-    app.handle_key(&key_page_down());
+    for _ in 0..4 {
+        app.handle_key(&key_page_down());
+    }
     let scrolled: String = app
         .render_lines(100, 40)
         .iter()
@@ -156,6 +157,7 @@ fn help_and_status_and_version_commands() {
                 + "\n"
         })
         .collect();
+    assert!(scrolled.contains("/provider"), "{scrolled}");
     assert!(scrolled.contains("/yolo"), "{scrolled}");
     app.handle_key(&key_escape());
     submit(&mut app, "/version");

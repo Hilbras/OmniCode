@@ -11,7 +11,7 @@ Fast, secure, durable — one binary for terminal, SDK, and future desktop and w
   <a href="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Hilbras/OmniCode/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Hilbras/OmniCode/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Hilbras/OmniCode?include_prereleases&sort=semver"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-1.100.1%20%C2%B7%20edition%202024-orange">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1534%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1554%20passing-brightgreen">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
   <a href="https://github.com/Hilbras/OmniCode"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Hilbras%2FOmniCode-181717"></a>
   <a href="https://github.com/Hilbras/OmniCode/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Hilbras/OmniCode?style=social"></a>
@@ -25,8 +25,8 @@ the terminal UI — is native Rust. Durable state is append-only and hash-chaine
 rebuildable, and every security decision is explicit.
 
 > **Status:** active development. Wave 0, Wave 1 (runtime services, 16/16) and Wave 2 (platform
-> services, 21/21) are complete; Wave 3 (daemon, PTY, surfaces) is at 12/14: **1534 tests passing**
-> (1498 Rust across 360 test binaries + 36 web), plus 3 Playwright e2e specs against a scripted
+> services, 21/21) are complete; Wave 3 (daemon, PTY, surfaces) is at 13/14: **1554 tests passing**
+> (1518 Rust across 366 test binaries + 36 web), plus 3 Playwright e2e specs against a scripted
 > daemon; clippy `-D warnings`, fmt, file-size/layering/naming guards, prompt-surface snapshots and
 > SDK/daemon schema drift all green. See [Roadmap](docs/project/roadmap.md).
 
@@ -37,7 +37,7 @@ rebuildable, and every security decision is explicit.
 | **Rust-native core** | 27 workspace crates: protocol, kernel, session, config, prompt, tools, skills, MCP, providers, egress, auth, sandbox, shell-policy, agent, subagent, tasks, cron, memory, hooks, plugins, history, media, lsp, SDK, TUI, daemon, PTY. No Node runtime in the hot path. |
 | **Durable by design** | Every turn is a BLAKE3 hash-chained `wire.jsonl` event log per agent. SQLite/FTS5 projection is rebuildable. Write-ahead execution claims, bounded crash recovery, durable inbox, session log follow, content-addressed file-history snapshots with bounded diffs/restore, searchable transcript FTS with live tail and optional LLM summaries, provider usage anchors and fork/undo/export/import are first-class. |
 | **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards, composable policy algebra with case-aware path matching, hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap/Landlock/seccomp-bpf/Seatbelt/AppContainer sandbox (deny-read paths, cgroup limits), per-run token-authenticated egress broker with SSRF/redirect checks, host allowlist + credential injection + DNS pinning. |
-| **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
+| **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages (settings/experiments/editor/connectors/restore/skills/tasks/plugins/memory and more), built-in and dynamic skill activation, Updates panel paging, task and subagent panels, swarm dashboard, plan mode, goals. |
 | **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), declarative plugins, a durable inbox with steer/queue delivery, auxiliary model routes with key-pool rotation/fallback ladders/stream watchdog, a typed memory system with trust algebra, language-server code intelligence (`Lsp`), and per-session/turn/agent usage accounting with `[budgets]` hard limits and optional pricing. |
 | **Surfaces** | One local daemon serves the terminal UI, a browser renderer (`apps/web`: sessions, streaming chat, approval/question dialogs, plan review, terminals over a binary WS protocol, files, search, MCP/skills/plugins/memory panels, en/zh i18n) and a Rust SDK. |
 | **Scriptable** | Rust SDK (`Harness` / `SessionHandle`), JSON-RPC 2.0 over stdio, generated JSON Schema + TypeScript contract, and prompt-surface snapshot gates. |

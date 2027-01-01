@@ -197,6 +197,33 @@ impl App {
                 self.delete_session_from_picker(&id);
                 true
             }
+            PageAction::EditorText(text) => {
+                self.page = None;
+                self.provider_scope = None;
+                self.draft = text;
+                self.cursor = self.draft.len();
+                self.slash_matches.clear();
+                self.completion_selected = 0;
+                self.add_transcript(TranscriptKind::Notice, "Updated input from editor.");
+                true
+            }
+            PageAction::RestoreTurn { turn } => {
+                self.page = None;
+                self.provider_scope = None;
+                match crate::modes::open_handle(self) {
+                    Ok(handle) => match handle.restore_files(Some(turn), None, false) {
+                        Ok(report) => self.add_transcript(TranscriptKind::Notice, report.render()),
+                        Err(error) => self.add_transcript(
+                            TranscriptKind::Error,
+                            format!("Restore failed: {}", error.message),
+                        ),
+                    },
+                    Err(message) => {
+                        self.add_transcript(TranscriptKind::Error, message);
+                    }
+                }
+                true
+            }
         }
     }
 }

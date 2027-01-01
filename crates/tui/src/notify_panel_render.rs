@@ -3,7 +3,7 @@
 
 use ratatui::text::{Line, Span};
 
-use crate::notify_panel::NotifyPanel;
+use crate::notify_panel::{MAX_PAGE_ROWS, NotifyPanel};
 use crate::theme::Palette;
 
 const MAIN_AGENT: &str = "main";
@@ -20,17 +20,12 @@ impl NotifyPanel {
         }
         let border = palette.fg(palette.border);
         let inner_width = width.saturating_sub(4).max(1);
-        let Some(ch) = self.active_channel() else {
+        let Some((text, page, total)) = self.active_page_text() else {
             return Vec::new();
         };
-        let entry = ch
-            .entries
-            .get(ch.page.min(ch.entries.len().saturating_sub(1)));
-        let mut body: Vec<Line<'static>> = Vec::new();
-        if let Some(entry) = entry {
-            body = crate::markdown::render_markdown(&entry.text, inner_width, palette);
-        }
-        let title = self.title(width, palette);
+        let mut body = crate::markdown::render_markdown(&text, inner_width, palette);
+        body.truncate(MAX_PAGE_ROWS);
+        let title = self.title(width, palette, page, total);
         let mut out: Vec<Line<'static>> = vec![Line::from("")];
         let title_width: usize = crate::markdown::display_width(&title.content);
         let fill = width.saturating_sub(title_width + 2);
@@ -59,17 +54,15 @@ impl NotifyPanel {
         out
     }
 
-    fn title(&self, width: usize, palette: &Palette) -> Span<'static> {
+    fn title(
+        &self,
+        width: usize,
+        palette: &Palette,
+        page_index: usize,
+        total: usize,
+    ) -> Span<'static> {
         let ch = self.active_channel();
-        let page = ch
-            .map(|c| {
-                format!(
-                    "{}/{}",
-                    (c.page.min(c.entries.len().saturating_sub(1)) + 1),
-                    c.entries.len().max(1)
-                )
-            })
-            .unwrap_or_else(|| "0/0".into());
+        let page = format!("{}/{}", page_index + 1, total.max(1));
         let ended = if self.ended { " · turn ended" } else { "" };
         let hint = if self.focused {
             " · ← → agent · ↑ ↓ update · esc close"
@@ -116,12 +109,8 @@ impl NotifyPanel {
         let head = format!(" ▸ {tabs} · {total} {noun}");
         let tail = " · ctrl+n";
         let preview = self
-            .active_channel()
-            .and_then(|c| {
-                c.entries
-                    .get(c.page.min(c.entries.len().saturating_sub(1)))
-                    .map(|e| e.text.clone())
-            })
+            .active_page_text()
+            .map(|(text, _, _)| text)
             .and_then(|text| {
                 text.lines()
                     .map(str::trim)

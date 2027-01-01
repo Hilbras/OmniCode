@@ -37,6 +37,15 @@ ignored for typed overrides.
 | `OMNICODE_NO_BROWSER` | Set to `1`/`true` to stop `omnicode web` from opening a browser (same as `--no-open`) |
 | `OMNICODE_DAEMON_DEBUG` | Set to `1`/`true` to enable the admin-only `/api/v1/debug/*` routes (same as `[daemon].debug = true`) |
 
+## Terminal UI
+
+| Variable | Purpose |
+| --- | --- |
+| `OMNICODE_EDITOR_FILE` | Set by the TUI external-editor launcher (`/editor`, Editor page) to the temporary draft file path passed to the editor command |
+
+Terminal UI preferences (`theme`, `editor`, `notifications`, `auto_update`) live in `<home>/tui.toml`
+and are reloaded with `/reload-tui`; see the [Terminal UI guide](../guides/tui.md).
+
 ## Provider parity
 
 | Variable | Purpose |
