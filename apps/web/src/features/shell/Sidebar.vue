@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 import { useChatStore } from '../../stores/chat';
 import { useSessionsStore } from '../../stores/sessions';
-import { useUiStore } from '../../stores/ui';
+import { DOCK_PANELS, useUiStore } from '../../stores/ui';
 
 const props = defineProps<{ client: DaemonClient }>();
 const sessions = useSessionsStore();
@@ -28,59 +29,68 @@ async function createSession() {
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :aria-label="t('shell.panels')">
     <header>
       <strong>OmniCode</strong>
-      <button type="button" class="ghost" @click="ui.toggleSidebar()">‹</button>
+      <button
+        type="button"
+        class="ghost"
+        :aria-label="t('shell.hideSidebar')"
+        :title="t('shell.hideSidebar')"
+        @click="ui.toggleSidebar()"
+      >
+        ‹
+      </button>
     </header>
     <button type="button" class="primary" :disabled="creating" @click="createSession">
-      New chat
+      {{ t('sidebar.newChat') }}
     </button>
-    <input v-model="sessions.filter" type="search" placeholder="Search sessions" />
-    <nav class="sessions">
+    <input
+      v-model="sessions.filter"
+      type="search"
+      :placeholder="t('sidebar.searchSessions')"
+      :aria-label="t('sidebar.searchSessions')"
+    />
+    <nav class="sessions" :aria-label="t('sidebar.searchSessions')">
       <button
         v-for="session in sessions.visible"
         :key="session.id"
         type="button"
         class="session"
         :class="{ active: ui.currentSession === session.id }"
+        :aria-current="ui.currentSession === session.id ? 'true' : undefined"
+        :data-testid="`session-${session.id}`"
         @click="open(session.id)"
       >
         <span class="title">{{ session.title || session.id }}</span>
-        <span class="meta">{{ session.last_seq }} events</span>
+        <span class="meta">{{ t('sidebar.events', { count: session.last_seq }) }}</span>
       </button>
-      <p v-if="!sessions.visible.length" class="empty">No sessions yet.</p>
+      <p v-if="!sessions.visible.length" class="empty">{{ t('sidebar.noSessions') }}</p>
     </nav>
     <footer>
-      <nav class="rail">
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'chat' }" @click="ui.setPanel('chat')">
-          Chat
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'terminal' }" @click="ui.setPanel('terminal')">
-          Terminal
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'tasks' }" @click="ui.setPanel('tasks')">
-          Tasks
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'search' }" @click="ui.setPanel('search')">
-          Search
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'usage' }" @click="ui.setPanel('usage')">
-          Usage
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'mcp' }" @click="ui.setPanel('mcp')">MCP</button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'skills' }" @click="ui.setPanel('skills')">
-          Skills
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'memory' }" @click="ui.setPanel('memory')">
-          Memory
-        </button>
-        <button type="button" class="ghost" :class="{ on: ui.panel === 'settings' }" @click="ui.setPanel('settings')">
-          Settings
+      <nav class="rail" :aria-label="t('shell.panels')">
+        <button
+          v-for="panel in DOCK_PANELS"
+          :key="panel"
+          type="button"
+          class="ghost"
+          :class="{ on: ui.panel === panel }"
+          :aria-pressed="ui.panel === panel"
+          :data-testid="`panel-${panel}`"
+          @click="ui.setPanel(panel)"
+        >
+          {{ t(`panel.${panel}`) }}
         </button>
       </nav>
-      <span class="status" :class="{ live: chat.connected }">
-        {{ chat.connected ? 'live' : 'offline' }}
+      <span
+        class="status"
+        :class="{ live: chat.connected }"
+        role="status"
+        aria-live="polite"
+        :aria-label="t('shell.connection')"
+        data-testid="connection-status"
+      >
+        {{ chat.connected ? t('shell.live') : t('shell.offline') }}
       </span>
     </footer>
   </aside>
@@ -93,6 +103,7 @@ async function createSession() {
   gap: 8px;
   padding: 10px;
   min-height: 0;
+  min-width: 0;
   border: 1px solid var(--border-muted);
   border-radius: var(--radius-dock);
   background: var(--background-layer-01);
@@ -153,7 +164,7 @@ footer {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 220px;
+  max-width: 100%;
 }
 .meta,
 .empty,

@@ -42,7 +42,7 @@ jobs:
           cargo run -q -p omnicode -- daemon schema --check
 
   web:
-    name: Web UI (tests, typecheck, lint, build)
+    name: Web UI (tests, typecheck, lint, build, e2e)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +55,8 @@ jobs:
       - run: npm run web:typecheck
       - run: npm run web:lint
       - run: npm run web:build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run web:e2e
 
   docs:
     name: Docs site

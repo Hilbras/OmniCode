@@ -4,6 +4,7 @@
 
 import { onMounted, ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 import { useChatStore } from '../../stores/chat';
 import { useUiStore } from '../../stores/ui';
 
@@ -37,20 +38,20 @@ onMounted(async () => {
 
 <template>
   <section class="usage-panel">
-    <h1>Usage</h1>
+    <h1>{{ t('usage.title') }}</h1>
     <dl>
-      <dt>session</dt>
+      <dt>{{ t('usage.session') }}</dt>
       <dd><code>{{ ui.currentSession ?? '—' }}</code></dd>
-      <dt>events applied</dt>
+      <dt>{{ t('usage.eventsApplied') }}</dt>
       <dd>{{ chat.chat.lastSeq }}</dd>
-      <dt>context tokens</dt>
-      <dd>{{ chat.chat.contextTokens?.toLocaleString() ?? 'unknown' }}</dd>
-      <dt>prompt running</dt>
-      <dd>{{ runtime?.prompt_running ? 'yes' : 'no' }}</dd>
-      <dt>permission mode</dt>
+      <dt>{{ t('usage.contextTokens') }}</dt>
+      <dd>{{ chat.chat.contextTokens?.toLocaleString() ?? t('usage.unknown') }}</dd>
+      <dt>{{ t('usage.promptRunning') }}</dt>
+      <dd>{{ runtime?.prompt_running ? t('common.yes') : t('common.no') }}</dd>
+      <dt>{{ t('usage.permissionMode') }}</dt>
       <dd>{{ runtime?.permission_mode ?? '—' }}</dd>
-      <dt>plan mode</dt>
-      <dd>{{ runtime?.plan_mode ? 'on' : 'off' }}</dd>
+      <dt>{{ t('usage.planMode') }}</dt>
+      <dd>{{ runtime?.plan_mode ? t('usage.on') : t('usage.off') }}</dd>
     </dl>
     <p v-if="error" class="error">{{ error }}</p>
   </section>

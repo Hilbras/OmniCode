@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 import { useChatStore } from '../../stores/chat';
 import { useUiStore } from '../../stores/ui';
 
@@ -39,13 +40,18 @@ function onKeydown(event: KeyboardEvent) {
     <textarea
       v-model="ui.draft"
       rows="3"
-      placeholder="Message the agent… (Enter sends, Shift+Enter newline)"
+      :placeholder="t('composer.placeholder')"
+      :aria-label="t('composer.label')"
       @keydown="onKeydown"
     />
     <div class="row">
-      <button type="submit" class="primary" :disabled="busy || !ui.draft.trim()">Send</button>
-      <span v-if="error" class="error">{{ error }}</span>
-      <span v-else-if="chat.chat.lastSeq" class="meta">seq {{ chat.chat.lastSeq }}</span>
+      <button type="submit" class="primary" :disabled="busy || !ui.draft.trim()">
+        {{ t('composer.send') }}
+      </button>
+      <span v-if="error" class="error" role="alert">{{ error }}</span>
+      <span v-else-if="chat.chat.lastSeq" class="meta">
+        {{ t('composer.seq', { seq: chat.chat.lastSeq }) }}
+      </span>
     </div>
   </form>
 </template>

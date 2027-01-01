@@ -4,6 +4,7 @@
 
 import { onMounted, ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 import { useUiStore } from '../../stores/ui';
 
 interface MemoryRecord {
@@ -20,6 +21,7 @@ const records = ref<MemoryRecord[]>([]);
 const enabled = ref(true);
 const status = ref('active');
 const error = ref<string>();
+const statuses = ['active', 'superseded', 'invalidated', 'all'];
 
 async function refresh() {
   const id = ui.currentSession;
@@ -65,16 +67,15 @@ onMounted(refresh);
 <template>
   <section class="memory-panel">
     <header>
-      <h1>Memory</h1>
-      <select v-model="status" @change="refresh">
-        <option value="active">active</option>
-        <option value="superseded">superseded</option>
-        <option value="invalidated">invalidated</option>
-        <option value="all">all</option>
+      <h1>{{ t('memory.title') }}</h1>
+      <select v-model="status" :aria-label="t('memory.status.active')" @change="refresh">
+        <option v-for="option in statuses" :key="option" :value="option">
+          {{ t(`memory.status.${option}`) }}
+        </option>
       </select>
     </header>
-    <p v-if="!enabled" class="meta">Memory is disabled in this configuration.</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <p v-if="!enabled" class="meta">{{ t('memory.disabled') }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <ul>
       <li v-for="record in records" :key="record.id">
         <div class="content">{{ record.content }}</div>
@@ -85,14 +86,14 @@ onMounted(refresh);
         </div>
         <div class="actions">
           <button v-if="record.trust !== 'trusted'" type="button" @click="confirm(record)">
-            Confirm
+            {{ t('memory.confirm') }}
           </button>
           <button v-if="record.status === 'active'" type="button" class="danger" @click="forget(record)">
-            Forget
+            {{ t('memory.forget') }}
           </button>
         </div>
       </li>
-      <li v-if="!records.length" class="empty">No memories.</li>
+      <li v-if="!records.length" class="empty">{{ t('memory.empty') }}</li>
     </ul>
   </section>
 </template>

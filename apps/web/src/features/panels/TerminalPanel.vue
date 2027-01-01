@@ -1,22 +1,30 @@
 <script setup lang="ts">
-// Terminal panel (spec 0026b): xterm.js view bound to a daemon PTY over the
-// /ws binary frame protocol.
+// Terminal panel (spec 0026b/c): xterm.js view bound to a daemon PTY over
+// the /ws binary frame protocol. Loaded lazily by the shell (xterm chunk).
 
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
-import { onBeforeUnmount, ref, watch } from 'vue';
-import '@xterm/xterm/css/xterm.css';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 import { encodeInput, encodeResize } from '../../lib/terminalFrames';
 import { useTerminalsStore } from '../../stores/terminals';
+import { useUiStore } from '../../stores/ui';
 
 const props = defineProps<{ client: DaemonClient }>();
 const store = useTerminalsStore();
+const ui = useUiStore();
 const host = ref<HTMLDivElement>();
+const attachError = ref<string>();
+const closed = ref(false);
 let term: Terminal | undefined;
 let fit: FitAddon | undefined;
 let socket: WebSocket | undefined;
 let resizeObserver: ResizeObserver | undefined;
+let generation = 0;
+let disposed = false;
+
+const errorText = computed(() => attachError.value ?? store.error);
 
 function theme() {
   const styles = getComputedStyle(document.documentElement);
@@ -33,14 +41,28 @@ function send(bytes: Uint8Array) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(bytes);
 }
 
+function writeLine(text: string) {
+  term?.write(`\r\n[${text}]\r\n`);
+}
+
 async function attach(id: string) {
-  socket?.close();
+  const current = ++generation;
+  const previous = socket;
+  socket = undefined;
+  previous?.close();
   term?.dispose();
+  term = undefined;
+  fit = undefined;
+  closed.value = false;
+  attachError.value = undefined;
+
+  const reduced =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   fit = new FitAddon();
   term = new Terminal({
     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-family-mono'),
     fontSize: 13,
-    cursorBlink: true,
+    cursorBlink: !reduced,
     convertEol: true,
     theme: theme(),
     scrollback: 5000,
@@ -51,29 +73,62 @@ async function attach(id: string) {
     fit.fit();
   }
   term.onData((data) => send(encodeInput(id, data)));
-  const ticket = await store.ticket(props.client, id);
+
+  let ticket: string;
+  try {
+    ticket = await store.ticket(props.client, id);
+  } catch (cause) {
+    if (current === generation) {
+      attachError.value = cause instanceof Error ? cause.message : String(cause);
+    }
+    return;
+  }
+  if (disposed || current !== generation) return;
+
   const base = props.client.options.baseUrl.replace(/^http/, 'ws');
-  socket = new WebSocket(`${base}/ws?ticket=${ticket}`);
-  socket.binaryType = 'arraybuffer';
-  socket.onopen = () => {
-    socket?.send(JSON.stringify({ type: 'terminal_attach', terminal_id: id, ticket, offset: 0 }));
+  const ws = new WebSocket(`${base}/ws?ticket=${encodeURIComponent(ticket)}`);
+  socket = ws;
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => {
+    if (socket !== ws) return;
+    ws.send(JSON.stringify({ type: 'terminal_attach', terminal_id: id, ticket, offset: 0 }));
   };
-  socket.onmessage = (event) => {
+  ws.onmessage = (event) => {
+    if (socket !== ws) return;
     if (typeof event.data === 'string') {
-      if (event.data.includes('terminal_attached')) {
-        const dims = { rows: term?.rows ?? 24, cols: term?.cols ?? 80 };
-        send(encodeResize(id, dims.rows, dims.cols));
+      try {
+        const frame = JSON.parse(event.data) as { type?: string; message?: string };
+        if (frame.type === 'terminal_attached') {
+          const dims = { rows: term?.rows ?? 24, cols: term?.cols ?? 80 };
+          send(encodeResize(id, dims.rows, dims.cols));
+        } else if (frame.type === 'error') {
+          attachError.value = frame.message ?? 'terminal error';
+        }
+      } catch {
+        /* ignore non-JSON text frames */
       }
       return;
     }
     const frame = store.decode(new Uint8Array(event.data as ArrayBuffer));
     if (!frame || frame.terminalId !== id) return;
     if (frame.kind === 'output') term?.write(frame.data);
-    else if (frame.kind === 'eof') term?.write('\r\n[process exited]\r\n');
+    else if (frame.kind === 'eof') writeLine(t('terminal.exited'));
     else if (frame.kind === 'exit') {
-      term?.write(`\r\n[exit ${frame.code ?? 'unknown'}]\r\n`);
+      writeLine(
+        frame.code === undefined
+          ? t('terminal.exitUnknown')
+          : t('terminal.exitCode', { code: frame.code }),
+      );
     }
   };
+  ws.onclose = () => {
+    if (socket === ws && !disposed) closed.value = true;
+  };
+}
+
+function reconnect() {
+  const id = store.selected;
+  if (id) void attach(id);
 }
 
 function fitAndResize() {
@@ -83,30 +138,57 @@ function fitAndResize() {
 }
 
 async function createTerminal() {
-  const row = await store.create(props.client);
-  await attach(row.id);
+  try {
+    await store.create(props.client);
+  } catch (cause) {
+    attachError.value = cause instanceof Error ? cause.message : String(cause);
+  }
 }
 
 watch(
   () => store.selected,
-  async (id) => {
-    if (id) await attach(id);
+  (id, previous) => {
+    if (disposed || id === previous) return;
+    if (id) void attach(id);
+    else {
+      generation += 1;
+      const prior = socket;
+      socket = undefined;
+      prior?.close();
+      term?.dispose();
+      term = undefined;
+    }
+  },
+);
+
+// Changing the theme re-colours the xterm palette.
+watch(
+  () => ui.theme,
+  () => {
+    if (term) term.options.theme = theme();
   },
 );
 
 onBeforeUnmount(() => {
+  disposed = true;
+  generation += 1;
   resizeObserver?.disconnect();
   socket?.close();
+  socket = undefined;
   term?.dispose();
 });
 
 // Fit when the panel mounts and whenever the host resizes.
-watch(host, (element) => {
+watch(host, async (element) => {
   if (!element) return;
   resizeObserver = new ResizeObserver(() => fitAndResize());
   resizeObserver.observe(element);
-  if (store.rows.length === 0) void createTerminal();
-  else if (store.selected) void attach(store.selected);
+  if (store.rows.length === 0) await store.refresh(props.client);
+  if (disposed) return;
+  if (store.rows.length === 0) await createTerminal();
+  else if (!store.selected || !store.rows.some((row) => row.id === store.selected)) {
+    store.select(store.rows[0]?.id ?? '');
+  } else await attach(store.selected);
 });
 </script>
 
@@ -115,24 +197,31 @@ watch(host, (element) => {
     <header>
       <select
         :value="store.selected"
+        :aria-label="t('terminal.select')"
         @change="store.select(($event.target as HTMLSelectElement).value)"
       >
         <option v-for="row in store.rows" :key="row.id" :value="row.id">
           {{ row.title ?? row.command }} · {{ row.id }}
         </option>
       </select>
-      <button type="button" @click="createTerminal">New</button>
+      <button type="button" :aria-label="t('terminal.newLabel')" @click="createTerminal">
+        {{ t('terminal.new') }}
+      </button>
       <button
         v-if="store.selected"
         type="button"
         class="danger"
         @click="store.close(props.client, store.selected)"
       >
-        Close
+        {{ t('terminal.close') }}
       </button>
-      <span v-if="store.error" class="error">{{ store.error }}</span>
+      <button v-if="closed" type="button" class="primary" @click="reconnect">
+        {{ t('terminal.reconnect') }}
+      </button>
+      <span v-if="closed" class="meta" role="status">{{ t('terminal.closed') }}</span>
+      <span v-if="errorText" class="error" role="alert">{{ errorText }}</span>
     </header>
-    <div ref="host" class="screen" />
+    <div ref="host" class="screen" :aria-label="t('terminal.screen')" />
   </section>
 </template>
 
@@ -147,6 +236,7 @@ watch(host, (element) => {
 }
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -173,5 +263,9 @@ button.danger {
 .error {
   color: var(--palette-error);
   font-size: var(--font-size-small);
+}
+.meta {
+  font-size: var(--font-size-small);
+  opacity: 0.7;
 }
 </style>

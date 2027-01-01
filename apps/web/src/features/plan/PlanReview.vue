@@ -3,6 +3,7 @@
 // decisions — approve (ExitPlanMode) or reject with feedback.
 
 import { computed, ref } from 'vue';
+import { t } from '../../i18n';
 import { renderMarkdown } from '../../lib/markdown';
 
 const props = defineProps<{ plan: string }>();
@@ -19,23 +20,29 @@ function reject() {
 </script>
 
 <template>
-  <section class="plan">
+  <section class="plan" aria-labelledby="plan-title">
     <header>
-      <h2>Plan</h2>
-      <span class="hint">Review before the agent starts building</span>
+      <h2 id="plan-title">{{ t('plan.title') }}</h2>
+      <span class="hint">{{ t('plan.hint') }}</span>
     </header>
     <div class="markdown" v-html="html" />
     <form v-if="rejecting" class="reject" @submit.prevent="reject">
-      <label for="plan-feedback">What should change?</label>
+      <label for="plan-feedback">{{ t('plan.feedback') }}</label>
       <textarea id="plan-feedback" v-model="reason" rows="3" autofocus />
       <div class="row">
-        <button type="submit" class="danger" :disabled="!reason.trim()">Send feedback</button>
-        <button type="button" @click="rejecting = false">Back</button>
+        <button type="submit" class="danger" :disabled="!reason.trim()">
+          {{ t('plan.sendFeedback') }}
+        </button>
+        <button type="button" @click="rejecting = false">{{ t('plan.back') }}</button>
       </div>
     </form>
     <footer v-else>
-      <button type="button" class="danger" @click="rejecting = true">Request changes</button>
-      <button type="button" class="primary" @click="emit('approve')">Approve plan</button>
+      <button type="button" class="danger" @click="rejecting = true">
+        {{ t('plan.requestChanges') }}
+      </button>
+      <button type="button" class="primary" @click="emit('approve')">
+        {{ t('plan.approve') }}
+      </button>
     </footer>
   </section>
 </template>
@@ -54,6 +61,7 @@ header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 8px;
 }
 h2 {
   font-size: 14px;

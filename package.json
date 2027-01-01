@@ -20,7 +20,8 @@
     "site:build": "npm run build --workspace @omnicode/site",
     "web:test": "npm run test --workspace @omnicode/web",
     "web:typecheck": "npm run typecheck --workspace @omnicode/web",
-    "web:lint": "biome check apps/web/src apps/web/tests apps/web/scripts"
+    "web:lint": "biome check apps/web/src apps/web/tests apps/web/scripts apps/web/e2e apps/web/playwright.config.ts",
+    "web:e2e": "npm run e2e --workspace @omnicode/web"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

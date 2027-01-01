@@ -4,6 +4,7 @@
 
 import { onMounted, ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 
 interface McpServer {
   name: string;
@@ -60,13 +61,20 @@ async function remove(server: McpServer) {
 }
 
 async function test(server: McpServer) {
-  const result = await props.client.request<{ ok: boolean; error?: string; tools: unknown[] }>(
-    'POST',
-    `/api/v2/mcp/${encodeURIComponent(server.name)}/test`,
-  );
-  testResult.value = result.ok
-    ? `${server.name}: ok, ${result.tools.length} tool(s)`
-    : `${server.name}: ${result.error ?? 'failed'}`;
+  try {
+    const result = await props.client.request<{ ok: boolean; error?: string; tools: unknown[] }>(
+      'POST',
+      `/api/v2/mcp/${encodeURIComponent(server.name)}/test`,
+    );
+    testResult.value = result.ok
+      ? t('mcp.ok', { name: server.name, count: result.tools.length })
+      : t('mcp.failed', { name: server.name, error: result.error ?? t('mcp.failedGeneric') });
+  } catch (cause) {
+    testResult.value = t('mcp.failed', {
+      name: server.name,
+      error: cause instanceof Error ? cause.message : String(cause),
+    });
+  }
 }
 
 async function startAuth(server: McpServer) {
@@ -84,22 +92,34 @@ onMounted(refresh);
 <template>
   <section class="mcp-panel">
     <header>
-      <h1>MCP servers</h1>
-      <button type="button" @click="refresh">Refresh</button>
+      <h1>{{ t('mcp.title') }}</h1>
+      <button type="button" @click="refresh">{{ t('common.refresh') }}</button>
     </header>
     <form @submit.prevent="add">
-      <input v-model="name" type="text" placeholder="name" />
-      <input v-model="command" type="text" placeholder="command (stdio)" />
-      <button type="submit" class="primary" :disabled="!name.trim() || !command.trim()">Add</button>
+      <input
+        v-model="name"
+        type="text"
+        :placeholder="t('mcp.namePlaceholder')"
+        :aria-label="t('mcp.namePlaceholder')"
+      />
+      <input
+        v-model="command"
+        type="text"
+        :placeholder="t('mcp.commandPlaceholder')"
+        :aria-label="t('mcp.commandPlaceholder')"
+      />
+      <button type="submit" class="primary" :disabled="!name.trim() || !command.trim()">
+        {{ t('mcp.add') }}
+      </button>
     </form>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="testResult" class="meta">{{ testResult }}</p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="testResult" class="meta" role="status">{{ testResult }}</p>
     <table>
       <thead>
         <tr>
-          <th>name</th>
-          <th>transport</th>
-          <th>enabled</th>
+          <th>{{ t('mcp.name') }}</th>
+          <th>{{ t('mcp.transport') }}</th>
+          <th>{{ t('mcp.enabled') }}</th>
           <th />
         </tr>
       </thead>
@@ -107,22 +127,29 @@ onMounted(refresh);
         <tr v-for="server in servers" :key="server.name">
           <td>
             {{ server.name }}
-            <span v-if="server.pending" class="badge">oauth pending</span>
+            <span v-if="server.pending" class="badge">{{ t('mcp.pending') }}</span>
           </td>
           <td><code>{{ server.transport }}</code></td>
           <td>
-            <input type="checkbox" :checked="server.enabled" @change="toggle(server)" />
+            <input
+              type="checkbox"
+              :checked="server.enabled"
+              :aria-label="`${t('mcp.enabled')} ${server.name}`"
+              @change="toggle(server)"
+            />
           </td>
           <td class="actions">
-            <button type="button" @click="test(server)">Test</button>
+            <button type="button" @click="test(server)">{{ t('mcp.test') }}</button>
             <button v-if="server.auth === 'oauth'" type="button" @click="startAuth(server)">
-              Login
+              {{ t('mcp.login') }}
             </button>
-            <button type="button" class="danger" @click="remove(server)">Remove</button>
+            <button type="button" class="danger" @click="remove(server)">
+              {{ t('mcp.remove') }}
+            </button>
           </td>
         </tr>
         <tr v-if="!servers.length">
-          <td colspan="4" class="empty">No MCP servers configured.</td>
+          <td colspan="4" class="empty">{{ t('mcp.empty') }}</td>
         </tr>
       </tbody>
     </table>

@@ -17,6 +17,8 @@ const config = useConfigStore();
 const chat = useChatStore();
 const interactions = useInteractionsStore();
 
+client.onStatus((connected) => chat.setConnected(connected));
+
 onMounted(async () => {
   if (!boot.token) return;
   interactions.listen(client);

@@ -13,6 +13,8 @@ interface ChatStoreState {
   error?: string;
 }
 
+let unsubscribe: (() => void) | undefined;
+
 export const useChatStore = defineStore('chat', {
   state: (): ChatStoreState => ({ chat: emptyChat(), connected: false }),
   actions: {
@@ -20,17 +22,21 @@ export const useChatStore = defineStore('chat', {
     async open(client: DaemonClient, sessionId: string) {
       this.sessionId = sessionId;
       this.chat = emptyChat();
-      client.onFrame((frame) => {
+      this.connected = false;
+      unsubscribe?.();
+      unsubscribe = client.onFrame((frame) => {
         if (isEventFrame(frame) && frame.session_id === sessionId) {
           this.chat = applyEvent(this.chat, frame.event);
         }
       });
       await client.connect(sessionId, 0);
-      this.connected = true;
     },
     /** Apply a locally known event (e.g. optimistic user prompt). */
     push(event: { kind: string; seq: number; payload?: unknown }) {
       this.chat = applyEvent(this.chat, event);
+    },
+    setConnected(connected: boolean) {
+      this.connected = connected;
     },
     markDisconnected() {
       this.connected = false;

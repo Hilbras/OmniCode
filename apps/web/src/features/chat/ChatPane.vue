@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { t } from '../../i18n';
 import { useChatStore } from '../../stores/chat';
 import { useUiStore } from '../../stores/ui';
 import MessageCard from './MessageCard.vue';
@@ -12,15 +13,15 @@ const entries = computed(() => chat.chat.entries);
 <template>
   <section class="chat">
     <header class="head">
-      <h1>{{ ui.currentSession ?? 'No session' }}</h1>
+      <h1>{{ ui.currentSession ?? t('chat.noSession') }}</h1>
       <span v-if="chat.chat.contextTokens !== undefined" class="tokens">
-        {{ chat.chat.contextTokens.toLocaleString() }} tokens
+        {{ t('chat.tokens', { count: chat.chat.contextTokens.toLocaleString() }) }}
       </span>
     </header>
     <p v-if="chat.chat.notice" class="notice">{{ chat.chat.notice }}</p>
-    <div class="transcript">
+    <div class="transcript" role="log" :aria-label="t('chat.transcript')">
       <MessageCard v-for="(entry, index) in entries" :key="`${entry.seq}-${index}`" :entry="entry" />
-      <p v-if="!entries.length" class="empty">Send a prompt to start.</p>
+      <p v-if="!entries.length" class="empty">{{ t('chat.empty') }}</p>
     </div>
   </section>
 </template>

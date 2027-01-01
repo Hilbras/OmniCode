@@ -3,6 +3,7 @@
 
 import { onMounted, ref } from 'vue';
 import type { DaemonClient } from '../../api/daemon';
+import { t } from '../../i18n';
 
 interface Skill {
   name: string;
@@ -54,17 +55,17 @@ onMounted(refresh);
 <template>
   <section class="catalog-panel">
     <header>
-      <h1>Skills &amp; plugins</h1>
-      <button type="button" @click="refresh">Refresh</button>
+      <h1>{{ t('skills.title') }}</h1>
+      <button type="button" @click="refresh">{{ t('common.refresh') }}</button>
     </header>
-    <p v-if="error" class="error">{{ error }}</p>
-    <h2>Skills ({{ skills.length }})</h2>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <h2>{{ t('skills.skills', { count: skills.length }) }}</h2>
     <table>
       <thead>
         <tr>
-          <th>name</th>
-          <th>source</th>
-          <th>trust</th>
+          <th>{{ t('skills.name') }}</th>
+          <th>{{ t('skills.source') }}</th>
+          <th>{{ t('skills.trust') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -77,17 +78,17 @@ onMounted(refresh);
           <td>{{ skill.trust }}</td>
         </tr>
         <tr v-if="!skills.length">
-          <td colspan="3" class="empty">No skills discovered.</td>
+          <td colspan="3" class="empty">{{ t('skills.emptySkills') }}</td>
         </tr>
       </tbody>
     </table>
-    <h2>Plugins ({{ plugins.length }})</h2>
+    <h2>{{ t('skills.plugins', { count: plugins.length }) }}</h2>
     <table>
       <thead>
         <tr>
-          <th>id</th>
-          <th>version</th>
-          <th>enabled</th>
+          <th>{{ t('skills.name') }}</th>
+          <th>{{ t('skills.version') }}</th>
+          <th>{{ t('skills.enabled') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -95,11 +96,16 @@ onMounted(refresh);
           <td>{{ plugin.id }}</td>
           <td>{{ plugin.version ?? '—' }}</td>
           <td>
-            <input type="checkbox" :checked="plugin.enabled" @change="toggle(plugin)" />
+            <input
+              type="checkbox"
+              :checked="plugin.enabled"
+              :aria-label="`${t('skills.enabled')} ${plugin.id}`"
+              @change="toggle(plugin)"
+            />
           </td>
         </tr>
         <tr v-if="!plugins.length">
-          <td colspan="3" class="empty">No plugins installed.</td>
+          <td colspan="3" class="empty">{{ t('skills.emptyPlugins') }}</td>
         </tr>
       </tbody>
     </table>

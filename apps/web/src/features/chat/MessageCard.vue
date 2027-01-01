@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { t } from '../../i18n';
 import type { TurnView } from '../../lib/events';
 import { renderMarkdown } from '../../lib/markdown';
 
@@ -8,7 +9,7 @@ const html = computed(() => {
   const parts: string[] = [];
   if (props.entry.thinking) {
     parts.push(
-      `<details class="thinking"><summary>thinking</summary>${renderMarkdown(props.entry.thinking)}</details>`,
+      `<details class="thinking"><summary>${t('chat.thinking')}</summary>${renderMarkdown(props.entry.thinking)}</details>`,
     );
   }
   if (props.entry.text) parts.push(renderMarkdown(props.entry.text));
@@ -19,7 +20,7 @@ const html = computed(() => {
 <template>
   <article v-if="entry.role === 'tool' && entry.tool" class="card tool" :data-status="entry.tool.status">
     <header>
-      <span class="name">{{ entry.tool.name || 'tool' }}</span>
+      <span class="name">{{ entry.tool.name || t('chat.tool') }}</span>
       <span class="badge">{{ entry.tool.status }}</span>
     </header>
     <pre v-if="entry.tool.args" class="args">{{ JSON.stringify(entry.tool.args) }}</pre>
@@ -27,7 +28,7 @@ const html = computed(() => {
   </article>
   <article v-else class="card" :class="entry.role">
     <div class="markdown" v-html="html" />
-    <span v-if="entry.streaming" class="caret" aria-label="streaming">▍</span>
+    <span v-if="entry.streaming" class="caret" :aria-label="t('chat.streaming')">▍</span>
   </article>
 </template>
 

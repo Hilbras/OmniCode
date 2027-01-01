@@ -1,16 +1,50 @@
-// Which session is open, which panel shows and the composer draft (spec 0026).
+// Which session is open, which panel shows, the composer draft and the
+// persisted theme (spec 0026 / 0026c).
 
 import { defineStore } from 'pinia';
+import { PREF_THEME, readPref, writePref } from '../lib/prefs';
 
 export type DockPanel =
-  'chat' | 'terminal' | 'tasks' | 'search' | 'usage' | 'mcp' | 'skills' | 'memory' | 'settings';
+  | 'chat'
+  | 'terminal'
+  | 'tasks'
+  | 'files'
+  | 'search'
+  | 'usage'
+  | 'mcp'
+  | 'skills'
+  | 'memory'
+  | 'settings';
+
+export type Theme = 'dark' | 'light';
+
+export const DOCK_PANELS: readonly DockPanel[] = [
+  'chat',
+  'terminal',
+  'tasks',
+  'files',
+  'search',
+  'usage',
+  'mcp',
+  'skills',
+  'memory',
+  'settings',
+];
+
+function storedTheme(): Theme {
+  return readPref(PREF_THEME) === 'light' ? 'light' : 'dark';
+}
+
+function applyTheme(theme: Theme): void {
+  if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme;
+}
 
 interface UiState {
   currentSession?: string;
   panel: DockPanel;
   sidebarOpen: boolean;
   draft: string;
-  theme: 'dark' | 'light';
+  theme: Theme;
 }
 
 export const useUiStore = defineStore('ui', {
@@ -18,7 +52,7 @@ export const useUiStore = defineStore('ui', {
     panel: 'chat',
     sidebarOpen: true,
     draft: '',
-    theme: 'dark',
+    theme: storedTheme(),
   }),
   actions: {
     openSession(id: string) {
@@ -31,9 +65,14 @@ export const useUiStore = defineStore('ui', {
     toggleSidebar() {
       this.sidebarOpen = !this.sidebarOpen;
     },
-    setTheme(theme: 'dark' | 'light') {
+    /** Apply the stored/default theme to `<html>` (called at boot). */
+    initTheme() {
+      applyTheme(this.theme);
+    },
+    setTheme(theme: Theme) {
       this.theme = theme;
-      document.documentElement.dataset.theme = theme;
+      applyTheme(theme);
+      writePref(PREF_THEME, theme);
     },
   },
 });

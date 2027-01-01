@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { QuestionView } from '../../api/generated';
+import { t } from '../../i18n';
 import {
   allAnswered,
   answersPayload,
@@ -39,10 +40,10 @@ function onKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <dialog class="question" open aria-modal="true" @keydown="onKey">
+  <dialog class="question" open aria-modal="true" aria-labelledby="question-title" @keydown="onKey">
     <header>
       <span v-if="current && current.header" class="header">{{ current.header }}</span>
-      <h2>{{ review ? 'Review answers' : current?.question }}</h2>
+      <h2 id="question-title">{{ review ? t('question.review') : current?.question }}</h2>
       <span class="tabs">{{ progress.tab + 1 }} / {{ props.request.questions.length + 1 }}</span>
     </header>
     <p v-if="current?.body && !review" class="body">{{ current.body }}</p>
@@ -62,10 +63,11 @@ function onKey(event: KeyboardEvent) {
         </li>
         <li>
           <label class="other">
-            <span class="label">{{ current.other_label ?? 'Other' }}</span>
+            <span class="label">{{ current.other_label ?? t('question.other') }}</span>
             <input
               type="text"
-              :placeholder="current.other_description ?? 'Type your answer'"
+              :placeholder="current.other_description ?? t('question.otherPlaceholder')"
+              :aria-label="current.other_label ?? t('question.other')"
               :value="progress.answers[progress.tab]?.other"
               @input="
                 setOther(
@@ -85,20 +87,22 @@ function onKey(event: KeyboardEvent) {
       <li v-for="(question, index) in props.request.questions" :key="question.question">
         <span class="q">{{ question.question }}</span>
         <span class="a" :class="{ missing: !isAnswered(progress, index) }">
-          {{ payload[question.question] ?? 'unanswered' }}
+          {{ payload[question.question] ?? t('question.unanswered') }}
         </span>
       </li>
     </ul>
 
     <footer>
-      <button type="button" @click="previousTab(props.request, progress)">← Back</button>
+      <button type="button" @click="previousTab(props.request, progress)">
+        {{ t('question.back') }}
+      </button>
       <button v-if="!review" type="button" @click="nextTab(props.request, progress)">
-        Next →
+        {{ t('question.next') }}
       </button>
       <button v-else type="button" class="primary" :disabled="!allAnswered(progress)" @click="submit">
-        Submit
+        {{ t('question.submit') }}
       </button>
-      <button type="button" class="ghost" @click="emit('dismiss')">Dismiss</button>
+      <button type="button" class="ghost" @click="emit('dismiss')">{{ t('question.dismiss') }}</button>
     </footer>
   </dialog>
 </template>
@@ -110,8 +114,8 @@ function onKey(event: KeyboardEvent) {
   background: var(--bg, #141414);
   color: inherit;
   padding: 14px 16px;
-  min-width: 440px;
-  max-width: 760px;
+  min-width: min(440px, 92vw);
+  max-width: min(760px, 94vw);
 }
 header {
   display: flex;

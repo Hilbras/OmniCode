@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { ApprovalView } from '../../api/generated';
+import { t } from '../../i18n';
 import {
   APPROVAL_OPTIONS,
   type ApprovalAnswer,
@@ -44,30 +45,33 @@ function submitFeedback() {
 </script>
 
 <template>
-  <dialog class="approval" open aria-modal="true" @keydown="onKey">
+  <dialog class="approval" open aria-modal="true" aria-labelledby="approval-title" @keydown="onKey">
     <header>
-      <h2>{{ title }}</h2>
+      <h2 id="approval-title">{{ title }}</h2>
       <span class="tool">{{ props.request.tool_name }}</span>
     </header>
     <pre class="args" :class="{ expanded }" @dblclick="expanded = !expanded">{{ preview }}</pre>
-    <p class="hint">1–4 choose · Enter confirms · Esc rejects</p>
+    <p class="hint">{{ t('approval.hint') }}</p>
     <menu v-if="!state.collecting">
       <li v-for="(option, index) in APPROVAL_OPTIONS" :key="option.choice">
         <button
           type="button"
           :class="{ selected: state.selected === index, danger: option.needsFeedback || option.choice === 'deny' }"
+          :aria-pressed="state.selected === index"
           @click="choose(index)"
         >
-          <kbd>{{ index + 1 }}</kbd> {{ option.label }}
+          <kbd>{{ index + 1 }}</kbd> {{ t(`approval.${option.choice}`) }}
         </button>
       </li>
     </menu>
     <form v-else class="feedback" @submit.prevent="submitFeedback">
-      <label for="feedback">Why reject?</label>
+      <label for="feedback">{{ t('approval.whyReject') }}</label>
       <textarea id="feedback" v-model="state.feedback" rows="3" autofocus />
       <div class="row">
-        <button type="submit" class="danger" :disabled="!state.feedback.trim()">Reject</button>
-        <button type="button" @click="state.collecting = false">Back</button>
+        <button type="submit" class="danger" :disabled="!state.feedback.trim()">
+          {{ t('approval.deny') }}
+        </button>
+        <button type="button" @click="state.collecting = false">{{ t('approval.back') }}</button>
       </div>
     </form>
   </dialog>
@@ -80,8 +84,8 @@ function submitFeedback() {
   background: var(--bg, #141414);
   color: inherit;
   padding: 14px 16px;
-  min-width: 420px;
-  max-width: 720px;
+  min-width: min(420px, 92vw);
+  max-width: min(720px, 94vw);
 }
 header {
   display: flex;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../../i18n';
 import { useTasksStore } from '../../stores/tasks';
 
 const tasks = useTasksStore();
@@ -6,24 +7,24 @@ const tasks = useTasksStore();
 
 <template>
   <section class="panel">
-    <h1>Tasks</h1>
-    <p v-if="tasks.error" class="error">{{ tasks.error }}</p>
+    <h1>{{ t('tasks.title') }}</h1>
+    <p v-if="tasks.error" class="error" role="alert">{{ tasks.error }}</p>
     <table>
       <thead>
         <tr>
-          <th>id</th>
-          <th>state</th>
-          <th>command</th>
+          <th>{{ t('tasks.id') }}</th>
+          <th>{{ t('tasks.state') }}</th>
+          <th>{{ t('tasks.command') }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="task in tasks.tasks" :key="task.id">
           <td><code>{{ task.id }}</code></td>
-          <td>{{ task.state ?? 'unknown' }}</td>
+          <td>{{ task.state ?? t('tasks.unknown') }}</td>
           <td><code>{{ task.command ?? '' }}</code></td>
         </tr>
         <tr v-if="!tasks.tasks.length">
-          <td colspan="3" class="empty">No background tasks.</td>
+          <td colspan="3" class="empty">{{ t('tasks.empty') }}</td>
         </tr>
       </tbody>
     </table>
@@ -47,7 +48,7 @@ th,
 td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border, #2a2a2a);
+  border-bottom: 1px solid var(--border-muted);
 }
 .empty {
   opacity: 0.5;
