@@ -152,36 +152,57 @@ fn resize_is_one_ordered_command_before_later_output() {
 #[test]
 fn output_is_coalesced_and_sequence_numbers_are_ordered() {
     let service = PtyService::new();
+    // The child waits for input so no output precedes the subscription
+    // (events are not replayed; the stream is contiguous from its first seq).
     let id = service
         .spawn(shell(
-            "i=1; while [ $i -le 400 ]; do printf 'line%03d\\n' $i; i=$((i+1)); done; sleep 0.2",
+            "stty -echo; read line; i=1; while [ $i -le 400 ]; do printf 'line%03d\\n' $i; i=$((i+1)); done; sleep 0.2",
         ))
         .expect("spawn");
     let events = service.subscribe(&id).expect("subscribe");
+    service.write(&id, b"go\n").expect("write");
 
     let mut chunks = 0usize;
     let mut bytes = 0usize;
-    let mut last_seq = 0u64;
+    let mut last_seq: Option<u64> = None;
     let deadline = Instant::now() + WAIT;
-    // The PTY translates \n to \r\n (ONLCR): each line arrives as 9 bytes.
-    while bytes < 400 * 9 && Instant::now() < deadline {
-        match events.recv_timeout(Duration::from_millis(100)) {
+    loop {
+        match events.recv_timeout(Duration::from_millis(50)) {
             Ok(PtyEvent::Output { seq, data }) => {
-                assert_eq!(seq, last_seq + 1, "sequence numbers are contiguous");
-                last_seq = seq;
+                if let Some(last) = last_seq {
+                    assert_eq!(seq, last + 1, "sequence numbers are contiguous");
+                }
+                last_seq = Some(seq);
                 assert!(data.len() <= 8 * 1024, "chunk {} bytes", data.len());
                 bytes += data.len();
                 chunks += 1;
             }
             Ok(_) => {}
-            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                // Quiet: done once the screen shows the last line. (Bytes may
+                // exceed 400*9 by the echo of the "go" input when the write
+                // races ahead of `stty -echo`.)
+                if service
+                    .snapshot(&id)
+                    .expect("snapshot")
+                    .text
+                    .contains("line400")
+                {
+                    break;
+                }
+            }
             Err(RecvTimeoutError::Disconnected) => break,
         }
+        assert!(
+            Instant::now() < deadline,
+            "timed out, {bytes} bytes in {chunks} chunks"
+        );
     }
-    assert_eq!(bytes, 400 * 9, "every byte delivered");
-    assert!(chunks < 400, "output coalesced into {chunks} chunks");
     let snap = service.snapshot(&id).expect("snapshot");
     assert!(snap.text.contains("line400"), "{}", snap.text);
+    // The PTY translates \n to \r\n (ONLCR): each line arrives as 9 bytes.
+    assert!(bytes >= 400 * 9, "every byte delivered (got {bytes})");
+    assert!(chunks < 400, "output coalesced into {chunks} chunks");
     service.close(&id).expect("close");
 }
 
