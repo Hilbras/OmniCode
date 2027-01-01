@@ -80,7 +80,11 @@ Current test suite: **1473 tests** across the workspace.
   writer/waiter threads, byte-bounded queues, VT state, replay tail, snapshots); 0054b controllers/
   observers/tickets + daemon `/api/v1/terminals` routes + WS binary terminal frames done (0054b);
   TUI terminal pane not built yet.
-- Web renderer (Vue 3 Vapor) — approvals, questions, plan review, panels.
+- Web renderer (`apps/web`, Vue 3) — 0026a–b done: generated contract client, one event reducer,
+  Pinia stores, shell/sidebar, streaming chat, composer, approval/question/plan-review dialogs,
+  terminal (xterm.js over WS binary frames), search, usage, MCP, skills/plugins, memory panels;
+  reference design tokens. 0026c (i18n en/zh, Playwright against a live daemon, files preview,
+  chunk splitting) planned.
 - CLI parity and flags; TUI missing slash commands, keybindings, themes, `tui.toml`.
 
 ## Wave 4 — distribution (planned)

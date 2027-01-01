@@ -17,7 +17,10 @@
     "web:dev": "npm run dev --workspace @omnicode/web",
     "web:build": "npm run build --workspace @omnicode/web",
     "site:dev": "npm run dev --workspace @omnicode/site",
-    "site:build": "npm run build --workspace @omnicode/site"
+    "site:build": "npm run build --workspace @omnicode/site",
+    "web:test": "npm run test --workspace @omnicode/web",
+    "web:typecheck": "npm run typecheck --workspace @omnicode/web",
+    "web:lint": "biome check apps/web/src apps/web/tests"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

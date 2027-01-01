@@ -38,6 +38,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Terminal UI', slug: 'guides/tui' },
+            { label: 'Web UI', slug: 'guides/web' },
             { label: 'Sessions', slug: 'guides/sessions' },
             { label: 'Providers', slug: 'guides/providers' },
             { label: 'Permissions & sandbox', slug: 'guides/permissions-and-sandbox' },

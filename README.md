@@ -37,6 +37,7 @@ rebuildable, and every security decision is explicit.
 | **Fail-safe security** | Permission modes (`manual`, `auto`, `yolo`), ordered `[policy]` statements across repo/user/org/managed layers with last-match wildcards, composable policy algebra with case-aware path matching, hard-deny patterns, tree-sitter-bash dangerous-command guard, data-only exec policy, bubblewrap/Landlock/seccomp-bpf/Seatbelt/AppContainer sandbox (deny-read paths, cgroup limits), per-run token-authenticated egress broker with SSRF/redirect checks, host allowlist + credential injection + DNS pinning. |
 | **Real terminal UI** | Full-screen ratatui app: trust gate, streaming transcript, inline approvals, slash-command pages, task and subagent panels, swarm dashboard, memory review, plan mode, goals. |
 | **Extensible** | Skills (`SKILL.md`), MCP servers (stdio), subagent profiles, background tasks, cron and automations, external hooks (20 events), declarative plugins, a durable inbox with steer/queue delivery, auxiliary model routes with key-pool rotation/fallback ladders/stream watchdog, a typed memory system with trust algebra, language-server code intelligence (`Lsp`), and per-session/turn/agent usage accounting with `[budgets]` hard limits and optional pricing. |
+| **Surfaces** | One local daemon serves the terminal UI, a browser renderer (`apps/web`: sessions, streaming chat, approval/question dialogs, plan review, terminals over a binary WS protocol, search, MCP/skills/plugins/memory panels) and a Rust SDK. |
 | **Scriptable** | Rust SDK (`Harness` / `SessionHandle`), JSON-RPC 2.0 over stdio, generated JSON Schema + TypeScript contract, and prompt-surface snapshot gates. |
 
 ## Quick start
@@ -108,6 +109,7 @@ docs/               documentation source (rendered by apps/site)
 - [Getting started](docs/guides/getting-started.md) — install, configure a provider, first session
 - [Quick start](docs/guides/quick-start.md) — the shortest path from clone to working chat
 - [Terminal UI](docs/guides/tui.md) — keys, panels, slash commands, approvals
+- [Web UI](docs/guides/web.md) — browser renderer: sessions, streaming chat, approvals, panels, terminals
 - [Tools](docs/guides/tools.md) — all builtin tools and how to extend them
 - [Subagents & swarm](docs/guides/subagents.md) — delegation, profiles, background work
 - [Tasks & cron](docs/guides/tasks-and-cron.md) — supervised processes, schedules, automations
