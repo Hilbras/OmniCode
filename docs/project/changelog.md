@@ -7,6 +7,9 @@ description: Release history and notable changes.
 
 ## Unreleased — WS binary terminal frames (W3-07 / 0054b part 2)
 
+- Fixed the workspace test total (README badge/status, roadmap): 1341 → **1473** as measured by
+  `cargo test --workspace`; per-crate counts were updated each commit but the workspace figure was not.
+
 - Fixed: attach tickets now fail closed when the RNG fails (previously a RNG error
   would have produced an all-zero, predictable ticket); `crates/pty` added to the README
   crate list.
