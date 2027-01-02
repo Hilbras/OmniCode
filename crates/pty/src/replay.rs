@@ -3,11 +3,12 @@
 //! explicit truncation marker when the requested offset is older than the
 //! tail.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::limits::REPLAY_BYTES;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReplayRead {
     /// Bytes from `offset` (or from the oldest kept byte when truncated).
     pub data: Vec<u8>,

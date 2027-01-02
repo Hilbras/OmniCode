@@ -1,5 +1,6 @@
 //! Types of the FS, workspace, upload and search routes (spec 0025e R42–R45).
 
+use omnicode_sdk::search::SearchHit;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -140,7 +141,7 @@ pub struct SearchParams {
 #[serde(deny_unknown_fields)]
 pub struct SearchResponse {
     pub query: String,
-    pub hits: Vec<Value>,
+    pub hits: Vec<SearchHit>,
     pub total: Option<u64>,
     pub has_more: bool,
     /// False when a scan budget clipped the result set (`reason` says why).

@@ -8,7 +8,6 @@
 //! `0x11` resize (`rows: u16 BE`, `cols: u16 BE`).
 
 use omnicode_pty::{PtyEvent, Role};
-use serde_json::Value;
 
 use crate::auth::AuthContext;
 use crate::contract::{
@@ -178,7 +177,7 @@ pub(crate) async fn handle_attach(
     let attached = ServerFrame::TerminalAttached(TerminalAttachedFrame {
         terminal_id: terminal_id.clone(),
         role: role_name(role).to_string(),
-        snapshot: serde_json::to_value(&snapshot).unwrap_or(Value::Null),
+        snapshot,
     });
     if !connection.send_text(&attached.to_text()).await {
         return false;

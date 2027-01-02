@@ -10,12 +10,14 @@ use axum::response::Response;
 use axum::routing::{get, patch, post};
 use axum::{Extension, Router};
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::admission::{RequestId, middleware as admission_middleware};
 use crate::auth::{AuthContext, Grant};
 use crate::error::{ApiError, ApiErrorCode};
 use crate::state::DaemonState;
 
+pub mod account;
 pub mod approvals;
 pub mod auth;
 pub mod bootstrap;
@@ -28,6 +30,7 @@ pub mod gui;
 pub mod mcp;
 pub mod messages;
 pub mod meta;
+pub mod parity;
 pub mod plugins;
 pub mod prompts;
 pub mod providers;
@@ -52,6 +55,16 @@ pub(crate) fn require(
 ) -> Result<(), Response> {
     auth.require(required)
         .map_err(|error| error.response(request_id))
+}
+
+/// Convert a route value into its typed response model without panicking.
+pub(crate) fn typed<T: DeserializeOwned>(value: Value, what: &str) -> Result<T, ApiError> {
+    serde_json::from_value(value).map_err(|error| {
+        ApiError::new(
+            ApiErrorCode::Internal,
+            format!("{what} response drifted from its model: {error}"),
+        )
+    })
 }
 
 /// Parse query parameters, mapping rejections to `400 invalid_request`.
@@ -98,7 +111,26 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         .route("/sessions/{id}/prompt", post(prompts::prompt))
         .route("/sessions/{id}/steer", post(prompts::steer))
         .route("/sessions/{id}/cancel", post(prompts::cancel))
-        .route("/sessions/{id}/queue", post(prompts::queue))
+        .route(
+            "/sessions/{id}/queue",
+            get(parity::queue_list).post(prompts::queue),
+        )
+        .route("/sessions/{id}/compact", post(parity::compact))
+        .route(
+            "/sessions/{id}/goal",
+            get(parity::goal_get)
+                .post(parity::goal_create)
+                .patch(parity::goal_action),
+        )
+        .route("/sessions/{id}/btw", post(parity::btw))
+        .route("/workspaces", get(parity::workspaces))
+        .route("/account", get(account::status))
+        .route("/account/logout", post(account::logout))
+        .route("/account/login/api-key", post(account::login_api_key))
+        .route("/account/login/device", post(account::login_device_start))
+        .route("/account/login/{id}", get(account::login_status))
+        .route("/account/userinfo", get(account::userinfo))
+        .route("/account/usage", get(account::usage))
         .route("/sessions/{id}/messages", get(messages::messages))
         .route("/sessions/{id}/transcript", get(messages::messages))
         .route("/sessions/{id}/events", get(events::events))
@@ -185,7 +217,7 @@ pub fn router(state: Arc<DaemonState>) -> Router {
             "/sessions/{id}/history/{turn}/restore",
             post(surfaces::history_restore),
         )
-        .route("/sessions/{id}/runtime", get(surfaces::runtime))
+        .route("/sessions/{id}/runtime", get(parity::runtime))
         .route(
             "/sessions/{id}/workspaces",
             get(workspaces::list)
@@ -215,12 +247,12 @@ pub fn router(state: Arc<DaemonState>) -> Router {
         );
     let body_limit = state.max_body_bytes;
     Router::new()
-        .route("/", get(bootstrap::root))
+        .route("/", get(crate::web::root))
         .route("/healthz", get(meta::health))
         .route("/ws", get(ws::ws_handler))
         .nest("/api/v1", v1)
         .nest("/api/v2", v2)
-        .fallback(not_found)
+        .fallback(crate::web::fallback)
         .method_not_allowed_fallback(method_not_allowed)
         .layer(DefaultBodyLimit::max(body_limit))
         .layer(middleware::from_fn_with_state(
@@ -228,10 +260,6 @@ pub fn router(state: Arc<DaemonState>) -> Router {
             admission_middleware,
         ))
         .with_state(state)
-}
-
-async fn not_found(Extension(req_id): Extension<RequestId>) -> Response {
-    ApiError::new(ApiErrorCode::NotFound, "route not found").response(&req_id.0)
 }
 
 async fn method_not_allowed(Extension(req_id): Extension<RequestId>) -> Response {

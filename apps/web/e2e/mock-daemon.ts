@@ -63,7 +63,7 @@ export async function startScriptedDaemon(): Promise<ScriptedDaemon> {
   const CORS = {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*',
-    'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
   };
 
   function json(res: ServerResponse, status: number, payload: unknown): void {

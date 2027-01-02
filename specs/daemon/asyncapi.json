@@ -710,7 +710,9 @@
             "description": "`controller` or `observer`.",
             "type": "string"
           },
-          "snapshot": true,
+          "snapshot": {
+            "$ref": "#/$defs/TerminalSnapshot"
+          },
           "terminal_id": {
             "type": "string"
           },
@@ -767,6 +769,199 @@
         ],
         "title": "TerminalDetachedFrame",
         "type": "object"
+      },
+      "TerminalSnapshot": {
+        "description": "Everything a client needs to render a terminal without the VT parser.",
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checkpoint": {
+            "description": "VT state that re-establishes the screen at `rows`/`cols`.",
+            "type": "string"
+          },
+          "cols": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "command": {
+            "type": "string"
+          },
+          "created_at_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cursor_col": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cursor_row": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eof": {
+            "type": "boolean"
+          },
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "foreground_pgid": {
+            "description": "Foreground process group leader of the TTY, when known.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "replay_end_offset": {
+            "description": "Absolute offset just past the newest byte.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "replay_start_offset": {
+            "description": "Absolute offset of the oldest byte kept in the replay tail.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "replay_truncated": {
+            "description": "The replay tail dropped older bytes (start_offset > 0).",
+            "type": "boolean"
+          },
+          "rows": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/$defs/TerminalStatus"
+          },
+          "text": {
+            "description": "Plain screen text (visible rows, no escapes).",
+            "type": "string"
+          },
+          "title": {
+            "description": "Effective title: user title, else the VT title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_title": {
+            "description": "Explicit user rename.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vt_title": {
+            "description": "Title announced by the program (OSC 0/2).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "args",
+          "created_at_ms",
+          "rows",
+          "cols",
+          "cursor_row",
+          "cursor_col",
+          "text",
+          "checkpoint",
+          "replay_start_offset",
+          "replay_end_offset",
+          "replay_truncated",
+          "status",
+          "eof"
+        ],
+        "type": "object"
+      },
+      "TerminalStatus": {
+        "description": "Lifecycle status of a terminal.",
+        "oneOf": [
+          {
+            "properties": {
+              "pid": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "state": {
+                "const": "running",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The child exited (the PTY may still deliver buffered output).",
+            "properties": {
+              "code": {
+                "format": "int32",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "state": {
+                "const": "exited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Closed by the service.",
+            "properties": {
+              "state": {
+                "const": "closed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "UnsubscribeFrame": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

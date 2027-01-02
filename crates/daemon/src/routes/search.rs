@@ -81,11 +81,7 @@ pub async fn search(
         Ok(page) => envelope::ok(
             SearchResponse {
                 query: text.to_string(),
-                hits: page
-                    .hits
-                    .iter()
-                    .filter_map(|hit| serde_json::to_value(hit).ok())
-                    .collect(),
+                hits: page.hits,
                 total: page.total,
                 has_more: page.has_more,
                 complete: page.complete,

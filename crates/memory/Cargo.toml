@@ -10,6 +10,7 @@ description = "OmniCode memory model, scope isolation, trust algebra and durable
 [dependencies]
 blake3.workspace = true
 serde.workspace = true
+schemars.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

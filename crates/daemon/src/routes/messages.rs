@@ -8,12 +8,13 @@ use axum::extract::{Path as AxumPath, Query, State};
 use axum::response::Response;
 use schemars::JsonSchema;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
 use crate::envelope;
 use crate::error::{ApiError, ApiErrorCode};
+use crate::models::{MessagesResponse, TranscriptEntry};
 use crate::routes::{parse_query, require};
 use crate::service::map_sdk_error;
 use crate::state::DaemonState;
@@ -32,7 +33,7 @@ pub struct MessagesQuery {
     pub limit: Option<usize>,
 }
 
-pub(crate) fn transcript_entry(event: &SdkEvent) -> Option<Value> {
+pub(crate) fn transcript_entry(event: &SdkEvent) -> Option<TranscriptEntry> {
     let payload = &event.payload;
     let text = |key: &str| {
         payload
@@ -73,14 +74,14 @@ pub(crate) fn transcript_entry(event: &SdkEvent) -> Option<Value> {
         "budget_reached" => ("system", format!("budget reached: {}", text("limit"))),
         _ => return None,
     };
-    Some(json!({
-        "seq": event.seq,
-        "kind": event.kind,
-        "role": role,
-        "ts": event.ts,
-        "text": text,
-        "payload": payload,
-    }))
+    Some(TranscriptEntry {
+        seq: event.seq,
+        kind: event.kind.clone(),
+        role: role.to_string(),
+        ts: event.ts,
+        text,
+        payload: payload.clone(),
+    })
 }
 
 /// `GET /api/v1/sessions/{id}/messages` (alias `/transcript`), read grant.
@@ -126,20 +127,16 @@ pub async fn messages(
         }
         entries.push(entry);
     }
-    let next_after = entries
-        .last()
-        .and_then(|entry| entry.get("seq"))
-        .and_then(Value::as_u64)
-        .unwrap_or(after_seq);
+    let next_after = entries.last().map(|entry| entry.seq).unwrap_or(after_seq);
     let last_seq = runtime.handle.last_seq().unwrap_or(0);
     envelope::ok(
-        json!({
-            "session_id": id,
-            "entries": entries,
-            "next_after": next_after,
-            "has_more": has_more,
-            "last_seq": last_seq,
-        }),
+        MessagesResponse {
+            session_id: id,
+            entries,
+            next_after,
+            has_more,
+            last_seq,
+        },
         &req_id.0,
     )
 }

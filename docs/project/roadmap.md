@@ -32,8 +32,8 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1565 tests** — 1529 Rust across 369 test binaries plus 36 web (Vitest);
-Playwright e2e adds 3 browser specs against the scripted daemon.
+Current test suite: **1598 tests** — 1535 Rust across 371 test binaries plus 63 web (Vitest);
+Playwright e2e adds 4 browser specs against the scripted daemon.
 
 ## Wave 1 — runtime (complete)
 
@@ -86,6 +86,23 @@ Playwright e2e adds 3 browser specs against the scripted daemon.
   memory and files panels; reference design tokens; en/zh i18n with persisted locale/theme;
   a11y + responsive tablet layout; Playwright e2e (chat flow + reconnect, preferences, files
   policy errors) against a scripted daemon.
+- Web advanced parity (WEB-01–23) — complete (`specs/0055-daemon-web-contract.md`,
+  `0026d`–`0026i`): daemon serves `apps/web/dist` with CSP/security headers, cache policy, SPA
+  history fallback and traversal rejection; `omnicode web` discovers the build; generated
+  contract is fully typed (DTOs replace `Value`, WS frames carry literal tags and an
+  `EventPayloadMap`); parity routes for queue, manual compact, goal lifecycle, `/btw`, derived
+  workspaces, managed account status/login/poll/logout/userinfo/usage and `/meta` capability
+  flags; client core with cookie/token auth, multiplexed WS (cursors, heartbeat, jittered
+  backoff, overflow resync) and `/gui/state` `web.*` persistence; studio default + oc-2
+  alternate themes with self-hosted fonts; resizable shell, workspace/session sidebar with
+  pins/archive/search, URL session routing, keymap service, toasts/errors, auth dialog and
+  onboarding; virtualized transcript with a pure projector, goal/todo dock, find, Markdown
+  sanitizer, lazy Shiki, tool cards + diffs; composer 2.0 (slash/mention menus, attachments,
+  queue/steer/cancel, model/permission/plan/context controls); tabbed right dock and terminal
+  dock; files/editor-save, diff, history, tasks/cron, memory, skills+plugins, MCP admin,
+  `/btw`, goals, debug and gated browser panels; searchable settings with providers CRUD,
+  account, shortcuts, config, connectors, archived and about; en/zh expanded; bundle budget
+  gate (`web:budget`, wired into CI); 63 Vitest + 4 Playwright e2e specs.
 - CLI: 0027a subcommands done (`provider` list/add/add-manual/add-builtin/catalog/edit/remove/auth,
   `auth status|login|logout`, `mcp edit`, top-level `fork`/`export`/`import`/`apply`/`import-apply`,
   `web --log-level`, future-wave stubs with clear unavailable messages); 0027b root flags and prompt

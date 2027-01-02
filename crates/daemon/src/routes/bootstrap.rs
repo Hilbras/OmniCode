@@ -30,16 +30,34 @@ const BOOTSTRAP_HTML: &str = r#"<!doctype html>
 </body></html>
 "#;
 
-/// `GET /` — serve the bootstrap page.
-pub async fn root(Extension(req_id): Extension<RequestId>) -> Response {
+/// `GET /` fallback when no built SPA directory is configured: the token
+/// fragment exchange page (no token is ever embedded).
+pub fn page(request_id: &str) -> Response {
     let mut response = Html(BOOTSTRAP_HTML).into_response();
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    if let Ok(value) = HeaderValue::from_str(&req_id.0) {
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response
+        .headers_mut()
+        .insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    response.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"),
+    );
+    if let Ok(value) = HeaderValue::from_str(request_id) {
         response
             .headers_mut()
             .insert(header::HeaderName::from_static("x-request-id"), value);
     }
     response
+}
+
+/// Legacy handler moved to `crate::web::root`; kept for tests/callers that
+/// only want the no-assets bootstrap page.
+pub async fn root(Extension(req_id): Extension<RequestId>) -> Response {
+    page(&req_id.0)
 }

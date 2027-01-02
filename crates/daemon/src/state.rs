@@ -13,6 +13,19 @@ use crate::error::DaemonError;
 use crate::service::SessionService;
 use crate::service::terminals::TerminalService;
 use crate::shutdown::Shutdown;
+use crate::web::WebAssets;
+
+/// In-flight managed-account device login (one at a time per daemon).
+#[derive(Debug, Clone)]
+pub struct AccountLoginState {
+    pub login_id: String,
+    pub status: String,
+    pub user_code: Option<String>,
+    pub verification_uri: Option<String>,
+    pub verification_uri_complete: Option<String>,
+    pub expires_in: Option<u64>,
+    pub error: Option<String>,
+}
 
 /// Runtime state shared by every route, extractor and middleware.
 pub struct DaemonState {
@@ -30,6 +43,8 @@ pub struct DaemonState {
     pub socket_path: Option<PathBuf>,
     pub token_file: PathBuf,
     pub started_at_ms: i64,
+    pub web_assets: Option<Arc<WebAssets>>,
+    pub account_login: std::sync::Mutex<Option<AccountLoginState>>,
 }
 
 impl std::fmt::Debug for DaemonState {
@@ -55,6 +70,7 @@ impl DaemonState {
         token_file: PathBuf,
         started_at_ms: i64,
         feed_capacity: Option<usize>,
+        web_dir: Option<PathBuf>,
     ) -> Result<Self, DaemonError> {
         if config.max_body_bytes == 0 {
             return Err(DaemonError::Config(
@@ -64,6 +80,9 @@ impl DaemonState {
         let allowed_hosts = allowed_hosts(&config, http_addr);
         let allowed_origins = allowed_origins(&config, http_addr);
         let sessions = Arc::new(SessionService::with_feed_capacity(&home, feed_capacity)?);
+        let web_assets = web_dir
+            .map(|dir| WebAssets::new(dir).map(Arc::new))
+            .transpose()?;
         Ok(Self {
             home,
             auth: Auth::new(token, password),
@@ -79,6 +98,8 @@ impl DaemonState {
             token_file,
             config,
             started_at_ms,
+            web_assets,
+            account_login: std::sync::Mutex::new(None),
         })
     }
 }

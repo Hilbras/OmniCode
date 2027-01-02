@@ -11,8 +11,9 @@ use axum::{Extension, Json};
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
 use crate::envelope;
-use crate::models::{PluginEnableBody, PluginInstallBody};
+use crate::models::{PluginEnableBody, PluginInstallBody, PluginsResponse};
 use crate::routes::require;
+use crate::routes::typed;
 use crate::service::{plugins, settings};
 use crate::state::DaemonState;
 
@@ -30,7 +31,12 @@ pub async fn list(
         return response;
     }
     match config(&state) {
-        Ok(config) => envelope::ok(plugins::list(&state.home, &config), &req_id.0),
+        Ok(config) => {
+            match typed::<PluginsResponse>(plugins::list(&state.home, &config), "plugins") {
+                Ok(view) => envelope::ok(view, &req_id.0),
+                Err(error) => error.response(&req_id.0),
+            }
+        }
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -54,7 +60,10 @@ pub async fn install(
         Err(error) => return error.response(&req_id.0),
     };
     match plugins::install(&state.home, &config, &body.source_dir) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<PluginsResponse>(view, "plugin install") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -79,7 +88,10 @@ pub async fn enable(
         Err(error) => return error.response(&req_id.0),
     };
     match plugins::set(&state.home, &config, &id, body.enabled) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<PluginsResponse>(view, "plugin update") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -99,7 +111,10 @@ pub async fn remove(
         Err(error) => return error.response(&req_id.0),
     };
     match plugins::remove(&state.home, &config, &id) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<PluginsResponse>(view, "plugin remove") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }

@@ -94,10 +94,10 @@ id, so re-sending identical bytes is idempotent.
 
 | Route | Grant | Notes |
 | --- | --- | --- |
-| `GET /` | public | Bootstrap page; exchanges the `#token=` fragment, never embeds the token |
+| `GET /` | public | Serves built SPA (`apps/web/dist`, discovered or `OMNICODE_WEB_DIR`) with CSP/cache/security headers and SPA history fallback; otherwise the bootstrap page that exchanges the `#token=` fragment without embedding the token |
 | `GET /healthz`, `GET /api/v1/health` | public | `{status: "ok", service: "omnicode-daemon"}` |
 | `GET /api/v1/version` | read | `{package, protocol, wire}` |
-| `GET /api/v1/meta` | read | Version, API flags, home, identity, grant, credential, `started_at_ms` |
+| `GET /api/v1/meta` | read | Version, API flags, home, identity, grant, credential, `started_at_ms`, `capabilities` (`terminals`, `plugins`, `mcp`, `account`, `compact`, `goals`, `btw`, `browser`, `remote_control`, `web_ui`) |
 | `GET /api/v2/meta` | read | v2 routing skeleton |
 | `POST /api/v1/auth/exchange` | public | Root secret → session cookie |
 | `GET /api/v1/auth/session` | read | Current identity, grant, credential |
@@ -118,6 +118,12 @@ id, so re-sending identical bytes is idempotent.
 | `POST /api/v1/sessions/{id}/steer` | interactive | `{text}` at next step boundary (409 when no active turn) |
 | `POST /api/v1/sessions/{id}/cancel` | interactive | Cancel active turn (`note {cancel_requested}`) |
 | `POST /api/v1/sessions/{id}/queue` | interactive | `{text, item_id?}` → durable inbox admission |
+| `GET /api/v1/sessions/{id}/queue` | read | Pending durable inbox items (`{items}`) |
+| `POST /api/v1/sessions/{id}/compact` | interactive | Manual compaction `{instruction?}` (blocking worker) |
+| `GET /api/v1/sessions/{id}/goal` | read | Current goal state or `null` |
+| `POST /api/v1/sessions/{id}/goal` | interactive | Create/replace goal `{objective, max_turns?, max_budget?}` |
+| `PATCH /api/v1/sessions/{id}/goal` | interactive | Goal action (`pause`/`resume`/`cancel`/`block`) |
+| `POST /api/v1/sessions/{id}/btw` | interactive | Side question `{question, context?}` → `{answer, tool_calls}` |
 | `GET /api/v1/sessions/{id}/messages` (`/transcript`) | read | Paged transcript (`after_seq`, `limit`) |
 | `GET /api/v1/sessions/{id}/events` | read | Raw events (`after`, `limit`, `kinds`) |
 | `GET /api/v1/approvals`, `GET /api/v1/questions` | read | Pending approval/question views |
@@ -173,6 +179,14 @@ id, so re-sending identical bytes is idempotent.
 | `PUT /api/v1/gui/state/{key}` | interactive | `{value}`; `null` clears the key |
 | `DELETE /api/v1/gui/state/{key}` | interactive | Remove one key |
 | `GET /api/v1/connections` | read | `{providers, mcp, account}` status composed from the existing readers |
+| `GET /api/v1/workspaces` | read | Workspaces derived from session `work_dir` (`{workspaces: [{work_dir, session_count, archived_count}]}`) |
+| `GET /api/v1/account` | read | Managed account status (`region`, `oauth_host`, `base_url`, `has_token`, `has_api_key`) |
+| `POST /api/v1/account/logout` | interactive | Clear stored managed token/API key (`{logged_out}`) |
+| `POST /api/v1/account/login/api-key` | interactive | Write-only API-key login body → status; never echoes the key |
+| `POST /api/v1/account/login/device` | interactive | Start OAuth device flow → `{login_id, status, user_code, verification_uri…}` |
+| `GET /api/v1/account/login/{id}` | read | Poll device-login progress (`pending`/`complete`/`failed`) |
+| `GET /api/v1/account/userinfo` | read | Managed profile (when signed in) |
+| `GET /api/v1/account/usage` | read | Managed usage + booster wallet |
 | `GET /api/v1/debug/subsystems` | admin + debug | Paths, counts, feed `encoded`, limits (`403 debug_disabled` unless enabled) |
 | `GET /api/v1/debug/paths` | admin + debug | Files the daemon writes |
 | `GET /api/v1/debug/interactions` | admin + debug | Pending approvals/questions and connection count |
@@ -266,8 +280,8 @@ Rust types into `specs/daemon/` and fails the gate when a committed file is stal
 | --- | --- |
 | `openapi.json` | OpenAPI 3.1 — every REST route with its grant, typed request bodies, query parameters, response models, standard error responses and the error-code table |
 | `asyncapi.json` | AsyncAPI 2.6 — both WebSocket frame directions with their `type` discriminators |
-| `client.ts` | TypeScript frame interfaces and the `ClientFrame` / `ServerFrame` unions |
-| `client-http.ts` | TypeScript response models, `Envelope<T>` and `ErrorEnvelope` |
+| `client.ts` | TypeScript frame interfaces (literal `type` tags), event payload interfaces, `EventPayloadMap` and `ClientFrame` / `ServerFrame` unions |
+| `client-http.ts` | Typed TypeScript response models (including transcript entries, config, terminals, parity and account DTOs), `Envelope<T>` and `ErrorEnvelope` |
 
 Generated files are never hand-edited; change the Rust types and regenerate. The schema source
 is the workspace `schemars` derive, the two JSON documents are exempt from the 400-line file
@@ -277,4 +291,6 @@ document cannot drift from the daemon.
 Sessions/messages/prompts/WS are 0025b, the feed, contracts and cassette harness are 0025c,
 settings/providers/models/skills/tools/MCP are 0025d (`specs/0025-daemon.md`); FS, workspaces,
 uploads, search, memory, tasks, cron, history, plugins, GUI state, connections and the gated
-debug routes are 0025e (`specs/0025e-surfaces.md`); terminals are 0054b (`specs/0054-pty-service.md`).
+debug routes are 0025e (`specs/0025e-surfaces.md`); terminals are 0054b (`specs/0054-pty-service.md`);
+SPA hosting, typed DTOs/event payloads and parity routes (queue, compact, goals, btw, workspaces,
+account, capabilities) are 0055 (`specs/0055-daemon-web-contract.md`).

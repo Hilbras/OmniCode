@@ -6,13 +6,14 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use omnicode_kernel::cas::BlobStore;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::limits::RetentionPolicy;
 use crate::{HistoryError, Result, canonicalize_lenient, retention};
 
 /// Kind of file change in one turn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum FileOp {
     Added,
@@ -31,7 +32,7 @@ impl FileOp {
 }
 
 /// One changed file in a turn: pre-image and post-image BLAKE3 hashes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FileEntry {
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -65,7 +66,7 @@ impl FileEntry {
 }
 
 /// One `history/turns.jsonl` record: `{turn_seq, files:[...]}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TurnRecord {
     pub turn_seq: u64,
     #[serde(default)]
@@ -73,7 +74,7 @@ pub struct TurnRecord {
 }
 
 /// Store statistics for maintenance/host surfaces.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default, JsonSchema)]
 pub struct HistoryStatus {
     pub turns: usize,
     pub files: usize,

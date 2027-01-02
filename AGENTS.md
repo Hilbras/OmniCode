@@ -31,11 +31,11 @@ Plans, timing, memory live in `.tmp/` (gitignored) — see `.tmp/PROJECT-MEMORY.
 | `crates/media` | Image decode/resize/region crop/budget compression and video frame limits |
 | `crates/lsp` | stdio LSP client pool, server defaults/`.omnicode/lsp.toml`, code-intelligence formatting |
 | `crates/pty` | Persistent PTY service core: per-terminal actor/reader/writer/waiter threads, byte-bounded queues, VT state, replay tail, owned snapshots, controller/observer roles, attach tickets |
-| `crates/daemon` | Local daemon: axum HTTP + WS API (sessions, settings, surfaces, terminals), auth grants, admission, generated OpenAPI/AsyncAPI/TypeScript contracts |
+| `crates/daemon` | Local daemon: axum HTTP + WS API (sessions, settings, surfaces, terminals, parity routes, managed account), SPA hosting/CSP, auth grants, admission, typed generated OpenAPI/AsyncAPI/TypeScript contracts |
 | `crates/sdk` | Harness/Session facade, event cursor, approvals, channels, compaction, auxiliary model routes/observer hooks, schema generation |
 | `crates/tui` | Interactive terminal UI (ratatui): trust gate, welcome, editor, footer, slash commands + pages (`/settings`, `/experiments`, `/editor`, `/connectors`, `/restore`, `/model`, `/providers`, `/mcp`, `/skills`, `/tasks`, `/plugins`, `/memory`, `/help`, …), built-in/dynamic skill activation, Updates panel, full keybindings (newline, Ctrl-G editor, input undo, Esc Esc undo selector, Ctrl-P/N), `tui.toml` prefs, custom themes (`themes/custom.toml`), PTY capture tests |
 | `apps/cli` | Thin `omnicode` binary — no args opens the TUI or `-p` prompt mode (stream-json input/output, `--json-schema`, headless `/goal` exit codes, `--skills-dir`/`--add-dir`); subcommands: session, tools, skills, mcp, provider, auth, sdk, prompt, web, hidden daemon, fork/export/import/apply, login/logout (future-wave stubs report unavailable) |
-| `apps/web` | Vue 3.5 + Pinia browser renderer over the generated daemon contract: shell, chat, dialogs, panels, xterm terminal |
+| `apps/web` | Vue 3.5 + Pinia browser renderer over the generated daemon contract: resizable shell/sidebar, virtualized rich chat, tool cards, composer 2.0, tabbed panel + terminal docks, settings/auth/onboarding, en/zh i18n, keymap, studio/oc-2 themes |
 | `apps/site` | Astro 7 + Starlight documentation site consuming `docs/` |
 
 Layer order: `prompt < protocol < kernel < session < auth < sdk < tui`; `tools → skills`,
@@ -62,6 +62,7 @@ npm run web:test
 npm run web:typecheck
 npm run web:lint
 npm run web:build
+npm run web:budget
 npm run web:e2e
 npm run site:build
 ```

@@ -1,6 +1,7 @@
-// Thin daemon client: REST through the uniform envelope plus one event
-// socket with cursor-based reconnect/backoff (spec 0026 R1). Types come from
-// the generated contract (`./generated`), never hand-written.
+// Thin typed daemon client (WEB-04): uniform envelope parsing, cookie or
+// bearer auth, timeouts/abort, and one multiplexed event socket. HTTP methods
+// are installed from routes.ts/routesPanels.ts/routesAdmin.ts so each file
+// stays small; all models come from the generated contract.
 
 import type {
   ApprovalRequestFrame,
@@ -11,24 +12,48 @@ import type {
   QuestionResolvedFrame,
   ServerFrame,
 } from './generated';
+import { installCoreRoutes } from './routes';
+import { installAdminRoutes } from './routesAdmin';
+import { installPanelRoutes } from './routesPanels';
+import { EventTransport, isEventFrame } from './transport';
 
-type SessionView = models.SessionView;
+export type { EventFrame, ServerFrame };
+export { isEventFrame };
 
-export interface Envelope<T> {
+interface Envelope<T> {
   ok: boolean;
   data?: T;
   error?: { code: string; message: string; details?: unknown };
   request_id: string;
 }
 
+export function isApprovalRequest(frame: ServerFrame): frame is ApprovalRequestFrame {
+  return frame.type === 'approval_request';
+}
+export function isApprovalResolved(frame: ServerFrame): frame is ApprovalResolvedFrame {
+  return frame.type === 'approval_resolved';
+}
+export function isQuestionRequest(frame: ServerFrame): frame is QuestionRequestFrame {
+  return frame.type === 'question_request';
+}
+export function isQuestionResolved(frame: ServerFrame): frame is QuestionResolvedFrame {
+  return frame.type === 'question_resolved';
+}
+
 export interface DaemonOptions {
   /** `http://127.0.0.1:PORT` (loopback daemon). */
   baseUrl: string;
-  /** Root token or a session `wt-` ticket for the socket. */
+  /** Root token or a session `wt-` ticket; empty when using the session cookie. */
   token: string;
   /** Client identity headers (`web` by default). */
   clientId?: string;
   clientName?: string;
+  clientVersion?: string;
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 export class DaemonError extends Error {
@@ -39,203 +64,175 @@ export class DaemonError extends Error {
     readonly details?: unknown,
   ) {
     super(message);
+    this.name = 'DaemonError';
   }
 }
 
+export interface UnauthorizedEvent {
+  message: string;
+  status: number;
+}
+
 export class DaemonClient {
-  private socket?: WebSocket;
-  private closed = false;
-  private retry = 0;
-  private retryTimer?: ReturnType<typeof setTimeout>;
-  private sessionId?: string;
-  private lastSeq = 0;
-  private listeners = new Set<(frame: ServerFrame) => void>();
-  private statusListeners = new Set<(connected: boolean) => void>();
+  readonly options: DaemonOptions;
+  private readonly transport: EventTransport;
+  private readonly frameListeners = new Set<(frame: ServerFrame) => void>();
+  private readonly statusListeners = new Set<(connected: boolean) => void>();
+  private readonly unauthorizedListeners = new Set<(event: UnauthorizedEvent) => void>();
 
-  constructor(readonly options: DaemonOptions) {}
+  constructor(options: DaemonOptions) {
+    this.options = { ...options };
+    this.transport = new EventTransport({
+      baseUrl: this.options.baseUrl,
+      ticket: () => this.ticket(),
+      onFrame: (frame) => {
+        for (const listener of this.frameListeners) listener(frame);
+      },
+      onStatus: (connected) => {
+        for (const listener of this.statusListeners) listener(connected);
+      },
+    });
+  }
 
-  private headers(): Record<string, string> {
+  /** Switch to the HttpOnly session cookie after same-origin token exchange. */
+  useCookie(): void {
+    this.options.token = '';
+  }
+
+  get usingCookie(): boolean {
+    return this.options.token === '';
+  }
+
+  headers(hasBody: boolean): Record<string, string> {
     const id = this.options.clientId ?? 'web';
-    return {
-      authorization: `Bearer ${this.options.token}`,
+    const headers: Record<string, string> = {
       'x-omnicode-client-id': id,
       'x-omnicode-client-name': this.options.clientName ?? id,
       'x-omnicode-client-ui-mode': 'web',
     };
+    if (this.options.clientVersion)
+      headers['x-omnicode-client-version'] = this.options.clientVersion;
+    if (this.options.token) headers.authorization = `Bearer ${this.options.token}`;
+    if (hasBody) headers['content-type'] = 'application/json';
+    return headers;
   }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.options.baseUrl}${path}`, {
-      method,
-      headers: { ...this.headers(), 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const envelope = (await response.json()) as Envelope<T>;
-    if (!envelope.ok || envelope.error) {
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: RequestOptions,
+  ): Promise<T> {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, options?.timeoutMs ?? 30_000);
+    const onAbort = () => controller.abort();
+    options?.signal?.addEventListener('abort', onAbort, { once: true });
+    let response: Response;
+    try {
+      response = await fetch(`${this.options.baseUrl}${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers: this.headers(body !== undefined),
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (cause) {
+      clearTimeout(timeout);
+      options?.signal?.removeEventListener('abort', onAbort);
+      if (responselikeAbort(cause) || timedOut) {
+        const code = options?.signal?.aborted ? 'cancelled' : 'timeout';
+        throw new DaemonError(
+          code,
+          code === 'timeout' ? 'request timed out' : 'request cancelled',
+          0,
+        );
+      }
+      throw new DaemonError('network', cause instanceof Error ? cause.message : String(cause), 0);
+    }
+    clearTimeout(timeout);
+    options?.signal?.removeEventListener('abort', onAbort);
+    const text = await response.text();
+    let envelope: Envelope<T>;
+    try {
+      envelope = JSON.parse(text) as Envelope<T>;
+    } catch {
+      throw new DaemonError(
+        'invalid_response',
+        `daemon returned a non-JSON response (${response.status})`,
+        response.status,
+      );
+    }
+    if (!envelope.ok || envelope.error || envelope.data === undefined) {
       const error = envelope.error ?? { code: 'internal', message: response.statusText };
+      if (response.status === 401 || error.code === 'unauthorized') {
+        for (const listener of this.unauthorizedListeners) {
+          listener({ message: error.message, status: response.status });
+        }
+      }
       throw new DaemonError(error.code, error.message, response.status, error.details);
     }
-    return envelope.data as T;
-  }
-
-  listSessions(): Promise<{ sessions: SessionView[] }> {
-    return this.request('GET', '/api/v1/sessions');
-  }
-
-  getSession(id: string): Promise<{ session: SessionView }> {
-    return this.request('GET', `/api/v1/sessions/${encodeURIComponent(id)}`);
-  }
-
-  createSession(title: string): Promise<{ session: SessionView }> {
-    return this.request('POST', '/api/v1/sessions', { title });
-  }
-
-  prompt(sessionId: string, text: string, wait = false): Promise<unknown> {
-    return this.request('POST', `/api/v1/sessions/${encodeURIComponent(sessionId)}/prompt`, {
-      text,
-      wait,
-    });
-  }
-
-  async messages(sessionId: string, afterSeq = 0, limit = 200): Promise<{ entries: unknown[] }> {
-    return this.request(
-      'GET',
-      `/api/v1/sessions/${encodeURIComponent(sessionId)}/messages?after_seq=${afterSeq}&limit=${limit}`,
-    );
+    return envelope.data;
   }
 
   /** One-shot WebSocket ticket (single use, 30 s). */
   async ticket(): Promise<string> {
-    const data = await this.request<{ ticket: string }>('POST', '/api/v1/ws/ticket');
+    const data = await this.request<{ ticket: string; expires_in_ms?: number }>(
+      'POST',
+      '/api/v1/ws/ticket',
+      undefined,
+      { timeoutMs: 10_000 },
+    );
     return data.ticket;
   }
 
   onFrame(listener: (frame: ServerFrame) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    this.frameListeners.add(listener);
+    return () => this.frameListeners.delete(listener);
   }
 
-  /** Observe socket connection state (live/offline indicator). */
   onStatus(listener: (connected: boolean) => void): () => void {
     this.statusListeners.add(listener);
     return () => this.statusListeners.delete(listener);
   }
 
-  private status(connected: boolean): void {
-    for (const listener of this.statusListeners) listener(connected);
+  onUnauthorized(listener: (event: UnauthorizedEvent) => void): () => void {
+    this.unauthorizedListeners.add(listener);
+    return () => this.unauthorizedListeners.delete(listener);
   }
 
-  /**
-   * Connect the event socket for one session. Reconnects with capped
-   * exponential backoff and resumes from the last applied event `seq`.
-   */
-  async connect(sessionId: string, after = 0): Promise<void> {
-    this.closed = false;
-    if (this.sessionId !== sessionId) {
-      this.sessionId = sessionId;
-      this.lastSeq = after;
-    } else if (after > this.lastSeq) {
-      this.lastSeq = after;
-    }
-    this.clearRetry();
-    this.dropSocket();
-    await this.openSocket(sessionId);
+  /** Subscribe to one session (multiplexed on the single socket). */
+  subscribe(sessionId: string, after = 0): void {
+    this.transport.subscribe(sessionId, after);
   }
 
-  private clearRetry(): void {
-    if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
-      this.retryTimer = undefined;
-    }
+  /** Legacy single-session connect (primary subscription). */
+  connect(sessionId: string, after = 0): Promise<void> {
+    this.transport.connect(sessionId, after);
+    return Promise.resolve();
   }
 
-  private dropSocket(): void {
-    const prior = this.socket;
-    this.socket = undefined;
-    prior?.close();
-    this.status(false);
+  unsubscribe(sessionId: string): void {
+    this.transport.unsubscribe(sessionId);
   }
 
-  private scheduleRetry(sessionId: string): void {
-    if (this.closed) return;
-    const delay = Math.min(1000 * 2 ** this.retry, 15_000);
-    this.retry += 1;
-    this.clearRetry();
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = undefined;
-      if (!this.closed && this.sessionId === sessionId) void this.openSocket(sessionId);
-    }, delay);
-  }
-
-  private async openSocket(sessionId: string): Promise<void> {
-    let ticket: string;
-    try {
-      ticket = await this.ticket();
-    } catch {
-      this.scheduleRetry(sessionId);
-      return;
-    }
-    if (this.closed || this.sessionId !== sessionId) return;
-    const url = `${this.options.baseUrl.replace(/^http/, 'ws')}/ws?ticket=${encodeURIComponent(ticket)}`;
-    const socket = new WebSocket(url);
-    this.socket = socket;
-    socket.onopen = () => {
-      if (this.socket !== socket) return;
-      this.retry = 0;
-      this.status(true);
-      socket.send(
-        JSON.stringify({ type: 'subscribe', session_id: sessionId, after: this.lastSeq }),
-      );
-    };
-    socket.onmessage = (message) => {
-      if (this.socket !== socket) return;
-      if (typeof message.data !== 'string') return;
-      try {
-        const frame = JSON.parse(message.data) as ServerFrame;
-        if (isEventFrame(frame) && frame.session_id === sessionId) {
-          const seq = frame.event.seq;
-          if (typeof seq === 'number' && seq > this.lastSeq) this.lastSeq = seq;
-        }
-        for (const listener of this.listeners) listener(frame);
-      } catch {
-        /* ignore malformed frames */
-      }
-    };
-    socket.onclose = () => {
-      if (this.socket !== socket) return;
-      this.socket = undefined;
-      this.status(false);
-      this.scheduleRetry(sessionId);
-    };
+  /** Force a socket reconnect and cursor resync. */
+  resync(): void {
+    this.transport.resync();
   }
 
   close(): void {
-    this.closed = true;
-    this.clearRetry();
-    this.dropSocket();
+    this.transport.close();
   }
 }
 
-/** Frames that carry a session event. */
-export function isEventFrame(frame: ServerFrame): frame is EventFrame {
-  return (frame as { type?: string }).type === 'event';
+function responselikeAbort(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === 'AbortError';
 }
 
-// The generated frame interfaces all declare `type: string` (not a literal),
-// so the `ServerFrame` union does not discriminate in TypeScript. These
-// guards narrow on the runtime tag instead.
-export function isApprovalRequest(frame: ServerFrame): frame is ApprovalRequestFrame {
-  return (frame as { type?: string }).type === 'approval_request';
-}
-
-export function isApprovalResolved(frame: ServerFrame): frame is ApprovalResolvedFrame {
-  return (frame as { type?: string }).type === 'approval_resolved';
-}
-
-export function isQuestionRequest(frame: ServerFrame): frame is QuestionRequestFrame {
-  return (frame as { type?: string }).type === 'question_request';
-}
-
-export function isQuestionResolved(frame: ServerFrame): frame is QuestionResolvedFrame {
-  return (frame as { type?: string }).type === 'question_resolved';
-}
+installCoreRoutes(DaemonClient.prototype);
+installPanelRoutes(DaemonClient.prototype);
+installAdminRoutes(DaemonClient.prototype);

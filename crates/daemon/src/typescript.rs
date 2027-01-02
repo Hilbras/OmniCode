@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
+use omnicode_config::Config;
 use omnicode_protocol::SessionMeta;
+use omnicode_pty::{ReplayRead, TerminalRows, TerminalSnapshot};
 use omnicode_sdk::schema::render_types;
 use schemars::JsonSchema;
 use serde_json::Value;
@@ -54,7 +56,8 @@ fn session_view() -> (String, Value) {
     (name, view)
 }
 
-/// WebSocket frame interfaces plus the discriminated unions over `type`.
+/// WebSocket frame interfaces, the discriminated unions over `type`, and the
+/// typed payload map for durable events.
 pub fn client() -> String {
     let mut types = BTreeMap::new();
     for spec in FRAMES {
@@ -67,17 +70,176 @@ pub fn client() -> String {
             .collect::<Vec<_>>()
             .join(" | ")
     };
-    format!(
-        "{HEADER}{}/** Text frame sent by the client on /ws. */\nexport type ClientFrame = {};\n\n/** Text frame received from the daemon on /ws. */\nexport type ServerFrame = {};\n",
+    let payload_types = [
+        (
+            "PromptSubmittedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::PromptSubmittedPayload
+            )),
+        ),
+        (
+            "AssistantDeltaPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::AssistantDeltaPayload
+            )),
+        ),
+        (
+            "AssistantMessagePayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::AssistantMessagePayload
+            )),
+        ),
+        (
+            "UsagePayload",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::UsagePayload)),
+        ),
+        (
+            "ToolCallRef",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::ToolCallRef)),
+        ),
+        (
+            "ToolCallPayload",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::ToolCallPayload)),
+        ),
+        (
+            "ToolResultPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::ToolResultPayload
+            )),
+        ),
+        (
+            "ApprovalRequestedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::ApprovalRequestedPayload
+            )),
+        ),
+        (
+            "ApprovalDecidedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::ApprovalDecidedPayload
+            )),
+        ),
+        (
+            "TodoUpdatedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::TodoUpdatedPayload
+            )),
+        ),
+        (
+            "TodoItemPayload",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::TodoItemPayload)),
+        ),
+        (
+            "GoalUpdatedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::GoalUpdatedPayload
+            )),
+        ),
+        (
+            "CompactionAppliedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::CompactionAppliedPayload
+            )),
+        ),
+        (
+            "FileChangedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::FileChangedPayload
+            )),
+        ),
+        (
+            "TurnDiffPayload",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::TurnDiffPayload)),
+        ),
+        (
+            "RetryScheduledPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::RetryScheduledPayload
+            )),
+        ),
+        (
+            "GuardStoppedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::GuardStoppedPayload
+            )),
+        ),
+        (
+            "SkillActivatedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::SkillActivatedPayload
+            )),
+        ),
+        (
+            "NotePayload",
+            serde_json::to_value(schemars::schema_for!(crate::event_models::NotePayload)),
+        ),
+        (
+            "MemoryUpdatedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::MemoryUpdatedPayload
+            )),
+        ),
+        (
+            "HookDecisionPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::HookDecisionPayload
+            )),
+        ),
+        (
+            "InboxEnqueuedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::InboxEnqueuedPayload
+            )),
+        ),
+        (
+            "InboxDeliveredPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::InboxDeliveredPayload
+            )),
+        ),
+        (
+            "SessionRenamedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::SessionRenamedPayload
+            )),
+        ),
+        (
+            "BudgetReachedPayload",
+            serde_json::to_value(schemars::schema_for!(
+                crate::event_models::BudgetReachedPayload
+            )),
+        ),
+    ];
+    let mut event_types: BTreeMap<String, Value> = BTreeMap::new();
+    for (name, value) in payload_types {
+        event_types.insert(name.to_string(), value.unwrap_or(Value::Null));
+    }
+    let mut map_out = String::from(
+        "/** Known durable event kinds mapped to their payload shape. */\nexport interface EventPayloadMap {\n",
+    );
+    for (kind, name) in crate::event_models::EVENT_PAYLOAD_MAP {
+        map_out.push_str(&format!("  {kind}: {name};\n"));
+    }
+    map_out.push_str("}\n\nexport type KnownEventKind = keyof EventPayloadMap;\n\n");
+    let mut out = format!(
+        "{HEADER}{}/** Text frame sent by the client on /ws. */\nexport type ClientFrame = {};\n\n/** Text frame received from the daemon on /ws. */\nexport type ServerFrame = {};\n\n{}{}",
         render_types(&types),
         union(Direction::ClientToServer),
         union(Direction::ServerToClient),
-    )
+        render_types(&event_types),
+        map_out,
+    );
+    while out.ends_with('\n') {
+        out.pop();
+    }
+    out.push('\n');
+    out
 }
 
-/// HTTP response `data` models and the envelope shapes.
+/// HTTP response `data` models, event rows and the envelope shapes.
 pub fn client_http() -> String {
-    let types: BTreeMap<String, Value> = vec![
+    let mut types = BTreeMap::new();
+    for item in [
         named::<Health>(),
         named::<Version>(),
         named::<ApiFlags>(),
@@ -89,6 +251,7 @@ pub fn client_http() -> String {
         named::<LogoutResponse>(),
         named::<AgentProfile>(),
         session_view(),
+        named::<SessionResponse>(),
         named::<SessionListResponse>(),
         named::<SessionEventResponse>(),
         named::<DeletedResponse>(),
@@ -108,9 +271,87 @@ pub fn client_http() -> String {
         named::<QuestionResolvedResponse>(),
         named::<TicketResponse>(),
         named::<ErrorBody>(),
-    ]
-    .into_iter()
-    .collect();
+        named::<TranscriptEntry>(),
+        named::<ConfigResponse>(),
+        named::<Config>(),
+        named::<ProviderView>(),
+        named::<ProvidersResponse>(),
+        named::<ProviderBody>(),
+        named::<ProviderPatch>(),
+        named::<CheckBody>(),
+        named::<ProviderCheck>(),
+        named::<DiscoveredModels>(),
+        named::<ModelsCatalog>(),
+        named::<ProviderModels>(),
+        named::<ModelRef>(),
+        named::<RefreshSummary>(),
+        named::<ProviderFailure>(),
+        named::<SkillView>(),
+        named::<SkillsResponse>(),
+        named::<SkillDetail>(),
+        named::<SkillActivateBody>(),
+        named::<SkillActivation>(),
+        named::<ToolView>(),
+        named::<ToolsResponse>(),
+        named::<FsEntry>(),
+        named::<FsListResponse>(),
+        named::<FsReadResponse>(),
+        named::<FsWriteBody>(),
+        named::<FsWriteResponse>(),
+        named::<WorkspaceResponse>(),
+        named::<WorkspaceBody>(),
+        named::<UploadView>(),
+        named::<UploadsResponse>(),
+        named::<SearchResponse>(),
+        named::<MemoryListResponse>(),
+        named::<MemoryRecordResponse>(),
+        named::<MemoryMutationResponse>(),
+        named::<TasksResponse>(),
+        named::<TaskStopResponse>(),
+        named::<CronListResponse>(),
+        named::<CronDeletedResponse>(),
+        named::<HistoryResponse>(),
+        named::<HistoryTurnResponse>(),
+        named::<HistoryRestoreResponse>(),
+        named::<RuntimeView>(),
+        named::<PluginsResponse>(),
+        named::<ConnectionsResponse>(),
+        named::<GuiStateResponse>(),
+        named::<GuiValueResponse>(),
+        named::<McpServerView>(),
+        named::<McpServersResponse>(),
+        named::<McpServerBody>(),
+        named::<McpPatchBody>(),
+        named::<McpDeletedResponse>(),
+        named::<McpTestResult>(),
+        named::<McpAuthStart>(),
+        named::<McpAuthStatus>(),
+        named::<TerminalsResponse>(),
+        named::<TerminalSnapshot>(),
+        named::<TerminalRows>(),
+        named::<ReplayRead>(),
+        named::<TerminalAttachResponse>(),
+        named::<TerminalDetachedResponse>(),
+        named::<TerminalResizeResponse>(),
+        named::<TerminalTicketResponse>(),
+        named::<TerminalTitleResponse>(),
+        named::<TerminalInputResponse>(),
+        named::<TerminalPromoteResponse>(),
+        named::<TerminalDeletedResponse>(),
+        named::<QueueListResponse>(),
+        named::<GoalResponse>(),
+        named::<omnicode_sdk::tools::goal::GoalState>(),
+        named::<omnicode_sdk::btw::SideAnswer>(),
+        named::<WorkspacesResponse>(),
+        named::<AccountStatusResponse>(),
+        named::<AccountLoginView>(),
+        named::<AccountLogoutResponse>(),
+        named::<AccountUserInfoResponse>(),
+        named::<AccountUsageResponse>(),
+        named::<CapabilitiesView>(),
+    ] {
+        types.insert(item.0, item.1);
+    }
     format!(
         "{HEADER}{}/** Success envelope: `{{ok: true, data, request_id}}`. */\nexport interface Envelope<T> {{\n  ok: boolean;\n  data: T;\n  request_id: string;\n}}\n\n/** Error envelope: `{{ok: false, error, request_id}}`. */\nexport interface ErrorEnvelope {{\n  ok: boolean;\n  error: ErrorBody;\n  request_id: string;\n}}\n",
         render_types(&types),

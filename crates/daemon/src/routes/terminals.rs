@@ -9,7 +9,6 @@ use axum::extract::{Path as AxumPath, Query, State};
 use axum::response::Response;
 use axum::{Extension, Json};
 use omnicode_pty::{Role, TerminalSpec};
-use serde_json::json;
 
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
@@ -17,18 +16,14 @@ use crate::envelope;
 use crate::error::{ApiError, ApiErrorCode};
 use crate::models::{
     TerminalAttachBody, TerminalAttachResponse, TerminalCreateBody, TerminalDeletedResponse,
-    TerminalInputBody, TerminalInputResponse, TerminalPromoteBody, TerminalPromoteResponse,
-    TerminalReplayQuery, TerminalResizeBody, TerminalResizeResponse, TerminalRowsQuery,
-    TerminalTicketBody, TerminalTicketResponse, TerminalTitleBody, TerminalTitleResponse,
-    TerminalsResponse,
+    TerminalDetachedResponse, TerminalInputBody, TerminalInputResponse, TerminalPromoteBody,
+    TerminalPromoteResponse, TerminalReplayQuery, TerminalResizeBody, TerminalResizeResponse,
+    TerminalRowsQuery, TerminalTicketBody, TerminalTicketResponse, TerminalTitleBody,
+    TerminalTitleResponse, TerminalsResponse,
 };
 use crate::routes::{parse_query, require};
 use crate::service::terminals::TerminalService;
 use crate::state::DaemonState;
-
-fn snapshot_json(snapshot: &omnicode_pty::TerminalSnapshot) -> serde_json::Value {
-    serde_json::to_value(snapshot).unwrap_or(serde_json::Value::Null)
-}
 
 fn parse_role(raw: Option<&str>) -> Result<Role, ApiError> {
     match raw.map(str::trim).filter(|r| !r.is_empty()) {
@@ -100,7 +95,7 @@ pub async fn list(
     if let Err(response) = require(&auth, &req_id.0, Grant::Read) {
         return response;
     }
-    let terminals = terminals(&state).list().iter().map(snapshot_json).collect();
+    let terminals = terminals(&state).list();
     envelope::ok(TerminalsResponse { terminals }, &req_id.0)
 }
 
@@ -313,7 +308,7 @@ pub async fn attach(
         Ok((role, snapshot)) => envelope::ok(
             TerminalAttachResponse {
                 role: role_name(role).to_string(),
-                snapshot: snapshot_json(&snapshot),
+                snapshot,
             },
             &req_id.0,
         ),
@@ -371,7 +366,7 @@ pub async fn detach(
         Err(response) => return response,
     };
     match terminals(&state).detach(&id, &body.client) {
-        Ok(detached) => envelope::ok(json!({ "detached": detached }), &req_id.0),
+        Ok(detached) => envelope::ok(TerminalDetachedResponse { detached }, &req_id.0),
         Err(error) => error.response(&req_id.0),
     }
 }

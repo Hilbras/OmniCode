@@ -5,6 +5,64 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — Advanced web renderer parity (WEB-01..23 / specs 0055 + 0026d–i)
+
+- **Daemon SPA hosting (`crates/daemon/src/web.rs`, 0055)**: validates `apps/web/dist`
+  (`index.html` present, canonical root), serves hashed assets with immutable caching and
+  `index.html` with `no-store`, content-type map, CSP (`script-src 'self'`, no framing,
+  self/data/blob images), `nosniff`, `no-referrer`, `X-Frame-Options: DENY`; percent-decoded
+  paths reject traversal, backslashes and NUL; extensionless routes fall back to the SPA while
+  missing assets and `/api/*`/`/ws` keep JSON 404s. `OMNICODE_WEB_DIR` or checkout/exe
+  discovery feeds `DaemonOptions::with_web_dir`; `omnicode web`/`daemon` pass it through;
+  without assets the original bootstrap page remains. Bootstrap response carries the same
+  security headers. Tests: `tests/web_assets.rs` (2) + `web.rs` unit tests (2).
+- **Typed contract (0055)**: `view_models.rs` and `event_models.rs` replace `serde_json::Value`
+  response bodies across surfaces/plugins/terminals/search/config/messages/runtime with real
+  domain DTOs (`TranscriptEntry`, memory/task/cron/history/runtime, plugins, connections,
+  terminal snapshot/rows/replay, queue/goal/workspace/account/capabilities); terminal WS
+  attach frame carries `TerminalSnapshot`; event payload structs and `EventPayloadMap` are
+  generated into `client.ts`; `schema::ts_type` emits literal (`const`) tags so generated
+  `ClientFrame`/`ServerFrame` unions narrow. `specs/daemon/*` regenerated; internal contract
+  copies pinned byte-identically (`tests/generated.test.ts`).
+- **Parity routes (0055)**: `GET/POST /sessions/{id}/queue`, `POST /sessions/{id}/compact`
+  (grant-enforced, blocking worker), `GET/POST/PATCH /sessions/{id}/goal` (create/pause/
+  resume/cancel/block), `POST /sessions/{id}/btw`, `GET /api/v1/workspaces` (derived from
+  session `work_dir` with archived counts), `GET /api/v1/account`, `POST /account/logout`,
+  `POST /account/login/api-key` (write-only key), `POST /account/login/device` with
+  background poll state + `GET /account/login/{id}`, `GET /account/userinfo`,
+  `GET /account/usage`, and `/meta` capability flags. Typed registrations added to OpenAPI.
+  Tests: `tests/parity_routes.rs` (2: capabilities/workspaces/queue/goal/btw/grants/auth).
+- **Client core**: `api/daemon.ts` (typed envelope/error/timeout/abort/401 hook, cookie or
+  bearer mode, same-origin `#token` exchange), `api/transport.ts` (single multiplexed WS,
+  per-session cursors, tickets, 20 s heartbeat, 1→15 s jittered backoff, `subscriber_overflow`
+  resync), declaration-merged `api/routes*.ts` over generated DTOs, `lib/guiState.ts`
+  (`/gui/state` `web.*` keys + localStorage cache), `lib/events.ts` + `eventsHelpers.ts`
+  (pure rich projector preserving legacy tests, unknown kinds as notices), keymap, panel
+  registry, markdown allowlist sanitizer, lazy Shiki, diff parser.
+- **UI**: studio default + oc-2 alternate token palettes with self-hosted Schibsted
+  Grotesk/JetBrains Mono; resizable shell and sidebar (Open/Done/Workspaces, pins, labels,
+  archive/restore, inline rename, search, panel rail, connection status); URL `?session=`
+  routing; virtualized chat with goal/todo dock, queued strip, find, jump-to-bottom, fork/
+  edit/copy, thinking blocks; tool cards (Read/Write/Edit-Patch diff/Bash/Grep-Glob/Web/
+  Agent/AskUser/Task-Cron/Skill-Memory-Todo-Goal-Notify + fallback); composer 2.0 with slash
+  and `@` menus, attachments, queue/steer/cancel, model/permission/plan/context controls;
+  tabbed right panel dock (drag reorder, close menu, launcher gating, `/gui/state`
+  persistence) and bottom terminal dock (multi-tab, controller/observer role, selection
+  quote); files editor save, diff, history restore, tasks+cron, memory, skills/plugins, MCP
+  admin, `/btw`, goals, debug, gated browser notice; searchable settings (general, providers,
+  account, agent, skills, MCP, plugins, connectors, shortcuts, advanced, experiments,
+  archived, about); auth dialog and onboarding wizard; en/zh extra strings; 18 panel entries.
+- **Quality**: `apps/web/scripts/check-bundle.mjs` + `npm run web:budget` (initial JS ≤250 KiB
+  gz, CSS ≤60 KiB gz, max chunk ≤500 KiB gz / 2 MiB raw, no source maps), wired into CI web
+  job; new Vitest suites (`transcript_extra`, `markdown`, `keymap`, `client_core`,
+  `components_extra`) → 63 tests across 14 files; new Playwright `e2e/parity.spec.ts` (dock
+  files open/close, mock daemon CORS PUT) → 4 e2e specs; specs `0055`, `0026d`–`0026i`,
+  `0026` pointer, rewritten `docs/guides/web.md`, README, roadmap, AGENTS commands, plan
+  status/tracker/memory/timing.
+- Verified: workspace `cargo test --workspace -j 1` 1535 passed across 371 test binaries + 63
+  web tests = 1598 (4 Playwright e2e); fmt, clippy `-D warnings`, guards, prompt-surface,
+  SDK/daemon schema drift, web typecheck/lint/build/budget/e2e, docs-site build.
+
 ## Unreleased — TUI keybindings, tui.toml, custom themes, PTY capture (W3-14 / 0028b)
 
 - Keybindings (`keys.rs`, `input_keys.rs`, `draft_undo.rs`, `keybindings.rs`): `Shift-Enter` /

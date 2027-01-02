@@ -1,12 +1,13 @@
 //! Owned snapshot and bounded row-read values (spec 0054a R7). Nothing here
 //! borrows from the VT parser: snapshots cross threads and serialize.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::terminal::TerminalStatus;
 
 /// Everything a client needs to render a terminal without the VT parser.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TerminalSnapshot {
     pub id: String,
     pub command: String,
@@ -41,7 +42,7 @@ pub struct TerminalSnapshot {
 }
 
 /// A bounded read of visible rows.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TerminalRows {
     pub start: usize,
     pub total: usize,

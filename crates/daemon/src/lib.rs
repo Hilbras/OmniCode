@@ -8,6 +8,7 @@ pub mod auth;
 pub mod contract;
 pub mod envelope;
 pub mod error;
+pub mod event_models;
 pub mod feed;
 pub mod fs_models;
 pub mod identity;
@@ -17,6 +18,7 @@ pub mod models;
 pub mod openapi;
 pub mod openapi_routes;
 pub mod openapi_routes_actions;
+pub mod openapi_routes_parity;
 pub mod openapi_routes_plugins;
 pub mod openapi_routes_settings;
 pub mod openapi_routes_surfaces;
@@ -29,6 +31,8 @@ pub mod shutdown;
 pub mod state;
 pub mod terminal_models;
 pub mod typescript;
+pub mod view_models;
+pub mod web;
 
 pub use auth::{Auth, ClientIdentity, ClientUiMode, Grant};
 pub use error::{ApiError, ApiErrorCode, DaemonError};
@@ -61,6 +65,8 @@ pub struct DaemonOptions {
     pub token_file: Option<PathBuf>,
     /// Per-connection event queue capacity override (tests); default 4,096.
     pub feed_capacity: Option<usize>,
+    /// Built SPA directory to serve at `/` (same-origin browser UI).
+    pub web_dir: Option<PathBuf>,
 }
 
 impl DaemonOptions {
@@ -72,6 +78,7 @@ impl DaemonOptions {
             password: None,
             token_file: None,
             feed_capacity: None,
+            web_dir: None,
         }
     }
 
@@ -98,6 +105,12 @@ impl DaemonOptions {
 
     pub fn with_token_file(mut self, path: impl Into<PathBuf>) -> Self {
         self.token_file = Some(path.into());
+        self
+    }
+
+    /// Serve a built SPA directory from the daemon root.
+    pub fn with_web_dir(mut self, web_dir: impl Into<PathBuf>) -> Self {
+        self.web_dir = Some(web_dir.into());
         self
     }
 }
@@ -241,6 +254,7 @@ pub async fn start(options: DaemonOptions) -> Result<RunningDaemon, DaemonError>
         password,
         token_file,
         feed_capacity,
+        web_dir,
     } = options;
     if config.host.trim().is_empty() {
         return Err(DaemonError::Config(
@@ -304,6 +318,7 @@ pub async fn start(options: DaemonOptions) -> Result<RunningDaemon, DaemonError>
         token_file.clone(),
         started_at_ms,
         feed_capacity,
+        web_dir,
     )?);
     let info = InstanceInfo {
         pid: std::process::id(),

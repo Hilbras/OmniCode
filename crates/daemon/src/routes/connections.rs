@@ -10,7 +10,8 @@ use axum::response::Response;
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
 use crate::envelope;
-use crate::routes::require;
+use crate::models::ConnectionsResponse;
+use crate::routes::{require, typed};
 use crate::service::{connections, settings};
 use crate::state::DaemonState;
 
@@ -24,7 +25,13 @@ pub async fn status(
         return response;
     }
     match settings::load_config(&state.home) {
-        Ok(layered) => envelope::ok(connections::status(&layered, &state.home), &req_id.0),
+        Ok(layered) => match typed::<ConnectionsResponse>(
+            connections::status(&layered, &state.home),
+            "connections",
+        ) {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }

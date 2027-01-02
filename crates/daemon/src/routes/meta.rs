@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
 use crate::envelope;
+use crate::models::CapabilitiesView;
 use crate::state::DaemonState;
 
 pub fn version_json() -> Value {
@@ -58,6 +59,18 @@ pub async fn meta(
             "grant": auth.grant.as_str(),
             "credential": auth.kind.as_str(),
             "started_at_ms": state.started_at_ms,
+            "capabilities": CapabilitiesView {
+                terminals: true,
+                plugins: true,
+                mcp: true,
+                account: true,
+                compact: true,
+                goals: true,
+                btw: true,
+                browser: false,
+                remote_control: false,
+                web_ui: state.web_assets.is_some(),
+            },
         }),
         &req_id.0,
     )

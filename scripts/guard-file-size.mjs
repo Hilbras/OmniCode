@@ -12,6 +12,10 @@ const ALLOWED = new Set([
   'package-lock.json',
   'specs/daemon/openapi.json',
   'specs/daemon/asyncapi.json',
+  'specs/daemon/client.ts',
+  'specs/daemon/client-http.ts',
+  'apps/web/src/api/client.ts',
+  'apps/web/src/api/models.ts',
 ]);
 const EXTS = [
   '.rs',

@@ -5,12 +5,13 @@
 //! persisted key used by the store and index; visibility is evaluated against
 //! a [`ScopeView`] (the caller's current workspace/repository/session/channel).
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::MemoryError;
 
 /// The scope a memory belongs to.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MemoryScope {
     Global,

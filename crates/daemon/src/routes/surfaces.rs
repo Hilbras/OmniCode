@@ -1,25 +1,25 @@
 //! Memory, task, cron and history routes (spec 0025e R46–R49) for one
 //! session, delegating to the SDK helpers the tools and the TUI use.
 
-use std::sync::Arc;
-
-use axum::extract::rejection::{JsonRejection, QueryRejection};
-use axum::extract::{Path as AxumPath, Query, State};
-use axum::response::Response;
-use axum::{Extension, Json};
-use serde_json::json;
-
 use crate::admission::RequestId;
 use crate::auth::{AuthExtract, Grant};
 use crate::envelope;
 use crate::error::{ApiError, ApiErrorCode};
 use crate::models::{
-    CronAddBody, HistoryQuery, MemoryConfirmBody, MemoryForgetBody, MemoryListQuery, TaskQuery,
+    CronAddBody, CronDeletedResponse, CronListResponse, HistoryQuery, HistoryResponse,
+    HistoryRestoreResponse, HistoryTurnResponse, MemoryConfirmBody, MemoryForgetBody,
+    MemoryListQuery, MemoryListResponse, MemoryMutationResponse, MemoryRecordResponse, TaskQuery,
+    TaskStopResponse, TasksResponse,
 };
-use crate::routes::{parse_query, require};
+use crate::routes::{parse_query, require, typed};
 use crate::service::{settings, surfaces};
 use crate::state::DaemonState;
-
+use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::response::Response;
+use axum::{Extension, Json};
+use omnicode_sdk::tools::CronJobView;
+use std::sync::Arc;
 /// Config + the session's work dir (home when unset).
 struct Scope {
     config: omnicode_config::Config,
@@ -38,7 +38,6 @@ fn scope(state: &DaemonState, id: &str) -> Result<Scope, ApiError> {
 fn now_ms() -> i64 {
     crate::state::now_ms()
 }
-
 /// `GET /api/v1/sessions/{id}/memory` (read).
 pub async fn memory_list(
     State(state): State<Arc<DaemonState>>,
@@ -67,11 +66,13 @@ pub async fn memory_list(
         query.status.as_deref(),
         query.limit,
     ) {
-        Ok((view, _enabled)) => envelope::ok(view, &req_id.0),
+        Ok((view, _enabled)) => match typed::<MemoryListResponse>(view, "memory list") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
-
 /// `GET /api/v1/sessions/{id}/memory/{memory}` (read).
 pub async fn memory_get(
     State(state): State<Arc<DaemonState>>,
@@ -93,11 +94,13 @@ pub async fn memory_get(
         Some(&id),
         &memory,
     ) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<MemoryRecordResponse>(view, "memory") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
-
 /// `POST /api/v1/sessions/{id}/memory/{memory}/confirm` (interactive).
 pub async fn memory_confirm(
     State(state): State<Arc<DaemonState>>,
@@ -124,11 +127,13 @@ pub async fn memory_confirm(
         &memory,
         now_ms(),
     ) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<MemoryMutationResponse>(view, "memory confirm") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
-
 /// `POST /api/v1/sessions/{id}/memory/{memory}/forget` (interactive).
 pub async fn memory_forget(
     State(state): State<Arc<DaemonState>>,
@@ -157,11 +162,13 @@ pub async fn memory_forget(
         body.reason.as_deref(),
         now_ms(),
     ) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<MemoryMutationResponse>(view, "memory forget") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
-
 /// `GET /api/v1/sessions/{id}/tasks` (read).
 pub async fn task_list(
     State(state): State<Arc<DaemonState>>,
@@ -192,7 +199,10 @@ pub async fn task_list(
         query.active_only.unwrap_or(false),
         limit,
     ) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<TasksResponse>(view, "task list") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -212,7 +222,7 @@ pub async fn task_stop(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::stop_task(&config, &state.home, &id, &task, "stopped by a client") {
-        Ok(stopped) => envelope::ok(json!({ "stopped": stopped }), &req_id.0),
+        Ok(stopped) => envelope::ok(TaskStopResponse { stopped }, &req_id.0),
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -236,7 +246,10 @@ pub async fn cron_list(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::cron_jobs(&config, &runtime.handle) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<CronListResponse>(view, "cron list") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -271,7 +284,10 @@ pub async fn cron_add(
         &body.prompt,
         body.recurring.unwrap_or(true),
     ) {
-        Ok(job) => envelope::ok(job, &req_id.0),
+        Ok(job) => match typed::<CronJobView>(job, "cron add") {
+            Ok(job) => envelope::ok(job, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -295,7 +311,7 @@ pub async fn cron_remove(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::cron_remove(&config, &runtime.handle, &job) {
-        Ok(true) => envelope::ok(json!({ "deleted": job }), &req_id.0),
+        Ok(true) => envelope::ok(CronDeletedResponse { deleted: job }, &req_id.0),
         Ok(false) => ApiError::new(ApiErrorCode::NotFound, format!("unknown cron job '{job}'"))
             .response(&req_id.0),
         Err(error) => error.response(&req_id.0),
@@ -322,7 +338,10 @@ pub async fn history(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::history(&runtime.handle, query.limit) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<HistoryResponse>(view, "history") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -342,7 +361,10 @@ pub async fn history_turn(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::history_diff(&runtime.handle, Some(turn), None) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<HistoryTurnResponse>(view, "history turn") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
 }
@@ -366,33 +388,10 @@ pub async fn history_restore(
         Err(error) => return error.response(&req_id.0),
     };
     match surfaces::history_restore(&config, &runtime.handle, Some(turn), None, false) {
-        Ok(view) => envelope::ok(view, &req_id.0),
+        Ok(view) => match typed::<HistoryRestoreResponse>(view, "history restore") {
+            Ok(view) => envelope::ok(view, &req_id.0),
+            Err(error) => error.response(&req_id.0),
+        },
         Err(error) => error.response(&req_id.0),
     }
-}
-
-/// `GET /api/v1/sessions/{id}/runtime` (read): the session's live flags.
-pub async fn runtime(
-    State(state): State<Arc<DaemonState>>,
-    Extension(req_id): Extension<RequestId>,
-    AuthExtract(auth): AuthExtract,
-    AxumPath(id): AxumPath<String>,
-) -> Response {
-    if let Err(response) = require(&auth, &req_id.0, Grant::Read) {
-        return response;
-    }
-    let runtime = match state.sessions.runtime(&id) {
-        Ok(runtime) => runtime,
-        Err(error) => return error.response(&req_id.0),
-    };
-    envelope::ok(
-        json!({
-            "session_id": runtime.id,
-            "prompt_running": runtime.is_prompt_running(),
-            "permission_mode": runtime.handle.permission_mode(),
-            "plan_mode": runtime.handle.plan_mode(),
-            "last_seq": runtime.handle.last_seq().ok(),
-        }),
-        &req_id.0,
-    )
 }

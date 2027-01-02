@@ -10,6 +10,7 @@ description = "OmniCode background task supervision, durable records and registr
 [dependencies]
 omnicode-tools.workspace = true
 serde.workspace = true
+schemars.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

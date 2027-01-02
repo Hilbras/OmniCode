@@ -159,7 +159,10 @@ pub fn run_web(
             home.display()
         ),
     );
-    let options = DaemonOptions::new(home).with_config(config);
+    let mut options = DaemonOptions::new(home).with_config(config);
+    if let Some(dir) = omnicode_daemon::web::discover_web_dir() {
+        options = options.with_web_dir(dir);
+    }
     let token_file = home.join(omnicode_daemon::auth::TOKEN_FILE);
     omnicode_sdk::runtime::block_on(async move {
         match omnicode_daemon::start(options).await {

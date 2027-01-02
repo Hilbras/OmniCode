@@ -1,6 +1,8 @@
 //! ToolContext host ports (spec 0021d): optional capabilities injected by the
 //! SDK/runtime so the tools crate stays a leaf with no dependency cycles.
 
+use schemars::JsonSchema;
+
 pub use crate::memory_port::MemoryPort;
 
 fn system_now_ms() -> i64 {
@@ -11,7 +13,7 @@ fn system_now_ms() -> i64 {
 }
 
 /// Cron job snapshot exposed to `CronCreate`/`CronList`.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, JsonSchema)]
 pub struct CronJobView {
     pub id: String,
     pub cron: String,

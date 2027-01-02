@@ -3,12 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use omnicode_tools::task_port::{TaskKind, TaskStatus};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::TaskError;
 
 /// One durable background task record.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TaskRecord {
     pub id: String,
     #[serde(default)]

@@ -1,7 +1,10 @@
+import { enExtra1 } from './enExtra1';
+import { enExtra2 } from './enExtra2';
+
 // English dictionary (spec 0026c). Every key must exist in `zh.ts` too;
 // `tests/i18n.test.ts` fails on drift or empty values.
 
-export const en: Record<string, string> = {
+const enBase: Record<string, string> = {
   'common.refresh': 'Refresh',
   'common.back': 'Back',
   'common.yes': 'yes',
@@ -190,3 +193,5 @@ export const en: Record<string, string> = {
   'settings.note':
     'Provider, MCP, skills and memory management live in their panels; destructive credential editing stays in the TUI and CLI for now.',
 };
+
+export const en: Record<string, string> = { ...enBase, ...enExtra1, ...enExtra2 };

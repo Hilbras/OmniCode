@@ -5,6 +5,10 @@ export interface AgentProfile {
   name: string;
 }
 
+export interface AgentsSection {
+  extra_agent_dirs?: string[];
+}
+
 export interface ApiFlags {
   v1: boolean;
   v2: boolean;
@@ -21,6 +25,79 @@ export interface ApprovalView {
   tool_name: string;
 }
 
+export interface AutomationSection {
+  enabled?: boolean | null;
+  max_parallel_jobs?: number | null;
+  timezone?: string | null;
+}
+
+export interface AuxFallbackEntry {
+  base_url?: string | null;
+  effort?: string | null;
+  model?: string;
+  provider?: string;
+}
+
+export interface AuxiliarySection {
+  compression?: AuxiliaryTaskConfig;
+  curator?: AuxiliaryTaskConfig;
+  memory_consolidation?: AuxiliaryTaskConfig;
+  search_summary?: AuxiliaryTaskConfig;
+  title?: AuxiliaryTaskConfig;
+  vision?: AuxiliaryTaskConfig;
+}
+
+export interface AuxiliaryTaskConfig {
+  base_url?: string | null;
+  effort?: string | null;
+  fallback_chain?: AuxFallbackEntry[];
+  fallback_to_main?: boolean | null;
+  model?: string | null;
+  provider?: string | null;
+}
+
+export interface BackgroundSection {
+  bash_auto_background_on_timeout?: boolean | null;
+  bash_task_timeout_s?: number | null;
+  keep_alive_on_exit?: boolean | null;
+  max_running_tasks?: number | null;
+  print_background_mode?: string | null;
+  print_max_turns?: number | null;
+  print_wait_ceiling_s?: number | null;
+}
+
+export interface BudgetLimitsSection {
+  max_tokens?: number | null;
+  max_turns?: number | null;
+  max_wall_clock_seconds?: number | null;
+}
+
+export interface BudgetPricingSection {
+  cache_read_per_mtok?: number | null;
+  cache_write_per_mtok?: number | null;
+  input_per_mtok?: number | null;
+  output_per_mtok?: number | null;
+}
+
+export interface BudgetsSection {
+  agent?: BudgetLimitsSection;
+  pricing?: BudgetPricingSection | null;
+  session?: BudgetLimitsSection;
+}
+
+export interface CapabilitiesView {
+  account: boolean;
+  browser: boolean;
+  btw: boolean;
+  compact: boolean;
+  goals: boolean;
+  mcp: boolean;
+  plugins: boolean;
+  remote_control: boolean;
+  terminals: boolean;
+  web_ui: boolean;
+}
+
 export interface ClientIdentity {
   client_id?: string;
   client_name?: string;
@@ -29,6 +106,354 @@ export interface ClientIdentity {
 }
 
 export type ClientUiMode = "cli" | "web" | "desktop" | "mobile";
+
+export interface CompactionSection {
+  auto?: boolean | null;
+  clear_tool_results?: boolean | null;
+  hygiene_ratio?: number | null;
+  keep_tokens?: number | null;
+  min_context?: number | null;
+  model?: string | null;
+  models?: Record<string, number>;
+  overflow_cooldown_secs?: number | null;
+  protect_first?: number | null;
+  protect_last?: number | null;
+  tool_output_max_chars?: number | null;
+  trigger_ratio?: number | null;
+}
+
+export interface Config {
+  agents?: AgentsSection;
+  automation?: AutomationSection;
+  auxiliary?: AuxiliarySection;
+  background?: BackgroundSection;
+  budgets?: BudgetsSection;
+  compaction?: CompactionSection;
+  cron?: CronSection;
+  daemon?: DaemonSection;
+  disabled_providers?: unknown[] | null;
+  enabled_providers?: unknown[] | null;
+  experimental?: ExperimentalSection;
+  hooks?: HooksSection;
+  identity?: IdentitySection;
+  image?: ImageSection;
+  loop_control?: LoopControlSection;
+  memory?: MemorySection;
+  model?: ModelSection;
+  models?: Record<string, ModelOverrideSection>;
+  permissions?: PermissionsSection;
+  plugins?: PluginsSection;
+  policy?: PolicySection;
+  providers?: Record<string, ProviderEntry>;
+  sandbox?: SandboxSection;
+  secondary_model?: SecondaryModelSection;
+  subagent?: SubagentSection;
+  swarm?: SwarmSection;
+  version?: number;
+  workspace?: WorkspaceSection;
+}
+
+export interface ConnectionAccount {
+  base_url: string;
+  has_api_key: boolean;
+  has_token: boolean;
+  region: string;
+}
+
+export interface ConnectionMcp {
+  auth?: string | null;
+  enabled: boolean;
+  name: string;
+  oauth?: unknown;
+  pending: boolean;
+  transport: string;
+}
+
+export interface ConnectionProvider {
+  base_url: string;
+  configured: boolean;
+  denied: boolean;
+  has_key: boolean;
+  id: string;
+  label: string;
+}
+
+export interface CronJobView {
+  created_at: number;
+  cron: string;
+  human_schedule: string;
+  id: string;
+  next_fire_at?: string | null;
+  prompt: string;
+  recurring: boolean;
+  stale: boolean;
+}
+
+export interface CronSection {
+  catch_up_missed?: boolean | null;
+  disabled?: boolean | null;
+  grace_minutes?: number | null;
+  no_jitter?: boolean | null;
+  no_stale?: boolean | null;
+  timeout_s?: number | null;
+  timezone?: string | null;
+}
+
+export interface DaemonSection {
+  allowed_hosts?: string[];
+  allowed_origins?: string[];
+  debug?: boolean;
+  host?: string;
+  max_body_bytes?: number;
+  port?: number;
+  rate_limit_burst?: number;
+  rate_limit_per_second?: number;
+  socket?: string | null;
+}
+
+export interface DiscoveredModels {
+  added: string[];
+  id: string;
+  models: string[];
+  saved: boolean;
+}
+
+export interface ExperimentalSection {
+  file_restore?: boolean | null;
+  memory?: boolean | null;
+}
+
+export interface FileEntry {
+  after_hash?: string | null;
+  before_hash?: string | null;
+  op: FileOp;
+  path: string;
+}
+
+export type FileOp = "added" | "modified" | "deleted";
+
+export interface FsEntry {
+  kind: string;
+  name: string;
+  path: string;
+  sensitive: boolean;
+  size: number;
+}
+
+export interface GoalBudgetLimits {
+  tokenBudget?: number | null;
+  turnBudget?: number | null;
+  wallClockBudgetMs?: number | null;
+}
+
+export interface GoalState {
+  budgetLimits?: GoalBudgetLimits;
+  completionCriterion?: string | null;
+  goalId: string;
+  objective: string;
+  status: GoalStatus;
+  terminalReason?: string | null;
+  tokensUsed?: number;
+  turnsUsed?: number;
+  wallClockMs?: number;
+  wallClockResumedAt?: number | null;
+}
+
+export type GoalStatus = "active" | "paused" | "blocked" | "complete";
+
+export interface HistoryStatus {
+  bytes: number;
+  files: number;
+  newest_turn?: number | null;
+  oldest_turn?: number | null;
+  turns: number;
+}
+
+export interface HookConfig {
+  command: string;
+  cwd?: string | null;
+  env?: Record<string, string>;
+  event: HookEventName;
+  matcher?: string | null;
+  timeout?: number | null;
+}
+
+export type HookEventName = "UserPromptSubmit" | "UserPromptQueued" | "PreToolUse" | "PostToolUse" | "PostToolUseFailure" | "Stop" | "StopFailure" | "Interrupt" | "TurnStarted" | "PermissionRequest" | "PermissionResult" | "SessionStart" | "SessionEnd" | "SessionHeartbeat" | "SubagentStart" | "SubagentStop" | "TaskStarted" | "Notification" | "PreCompact" | "PostCompact";
+
+export type HooksSection = HookConfig[];
+
+export interface IdentitySection {
+  name?: string;
+  slug?: string;
+}
+
+export interface ImageSection {
+  max_edge_px?: number | null;
+  read_byte_budget?: number | null;
+}
+
+export interface InstalledPlugin {
+  enabled: boolean;
+  id: string;
+  source: string;
+  version?: string | null;
+}
+
+export interface LoopControlSection {
+  max_output_tokens?: number | null;
+  max_steps?: number | null;
+  repeat_breaker?: boolean | null;
+  repeat_hard_cap?: number | null;
+  repeat_reminder_cap?: number | null;
+  retry_base_delay_ms?: number | null;
+  retry_jitter?: boolean | null;
+  retry_max_delay_ms?: number | null;
+  retry_max_retries?: number | null;
+  stall_cap?: number | null;
+  stall_guard?: boolean | null;
+  text_loop_breaker?: boolean | null;
+  text_loop_hard_cap?: number | null;
+  text_loop_reminder_cap?: number | null;
+  text_loop_window?: number | null;
+}
+
+export interface McpServerView {
+  auth?: string | null;
+  enabled: boolean;
+  name: string;
+  oauth?: unknown;
+  pending: boolean;
+  target: string;
+  transport: string;
+}
+
+export interface MemoryEvidence {
+  captured_at: number;
+  hash: string;
+  path: string;
+}
+
+export interface MemoryRecord {
+  content: string;
+  created_at: number;
+  evidence: MemoryEvidence[];
+  expires_at?: number | null;
+  id: string;
+  last_used_at?: number | null;
+  legal_hold: boolean;
+  provenance: Provenance;
+  retention: Retention;
+  scope: MemoryScope;
+  scope_key: string;
+  sensitivity: Sensitivity;
+  stale?: boolean;
+  status: MemoryStatus;
+  superseded_by?: string | null;
+  tags: string[];
+  trust: TrustLevel;
+  updated_at: number;
+}
+
+export type MemoryScope = unknown;
+
+export interface MemorySection {
+  dir?: string | null;
+  enabled?: boolean | null;
+  max_content_chars?: number | null;
+}
+
+export type MemoryStatus = "active" | "superseded" | "expired" | "invalidated";
+
+export interface ModelOverrideSection {
+  adaptive_thinking?: boolean | null;
+  capabilities?: unknown[] | null;
+  display_name?: string | null;
+  max_context_size?: number | null;
+  max_output_size?: number | null;
+  reasoning_key?: string | null;
+  thinking_effort?: string | null;
+}
+
+export interface ModelRef {
+  alias: string;
+  id: string;
+}
+
+export interface ModelSection {
+  context_window?: number;
+  effort?: string;
+  model?: string;
+  provider?: string;
+}
+
+export type PermissionMode = "manual" | "auto" | "yolo";
+
+export interface PermissionsSection {
+  dangerous_command_guard?: boolean | null;
+  default_plan_mode?: boolean;
+  exec_policy?: string | null;
+  hard_deny?: string[];
+  mode?: PermissionMode;
+}
+
+export interface PluginsSection {
+  disabled?: string[];
+  enabled?: string[];
+}
+
+export type PolicyAction = "provider.use" | "tool.use" | "integration.connect" | "integration.use" | "mcp.use" | "skill.use" | "plugin.use" | "websearch.use";
+
+export type PolicyEffect = "allow" | "deny";
+
+export interface PolicySection {
+  statements?: PolicyStatement[];
+}
+
+export interface PolicyStatement {
+  action: PolicyAction;
+  effect: PolicyEffect;
+  resource: string;
+}
+
+export type Provenance = "agent" | "user" | "system";
+
+export interface ProviderEntry {
+  allow_private_network?: boolean;
+  api_key_env?: string | null;
+  api_key_envs?: string[];
+  auth?: string;
+  base_url?: string;
+  custom_headers?: Record<string, string>;
+  header?: string | null;
+  models?: string[];
+  source_url?: string | null;
+  wire?: string | null;
+}
+
+export interface ProviderFailure {
+  error: string;
+  id: string;
+}
+
+export interface ProviderModels {
+  id: string;
+  models: ModelRef[];
+}
+
+export interface ProviderView {
+  api_key_env?: string | null;
+  auth: string;
+  base_url: string;
+  configured: boolean;
+  denied: boolean;
+  has_key: boolean;
+  header?: string | null;
+  id: string;
+  label: string;
+  models: string[];
+  preset: boolean;
+  wire: string;
+}
 
 export interface QuestionItem {
   body?: string;
@@ -54,6 +479,31 @@ export interface QuestionView {
   tool_call_id: string;
 }
 
+export interface QueueItemView {
+  delivered_seq?: number | null;
+  item_id: string;
+  kind: string;
+  payload: unknown;
+  resume: boolean;
+  seq: number;
+  status: string;
+  text?: string | null;
+}
+
+export type Retention = "pinned" | "persistent" | "ephemeral" | "decaying";
+
+export interface SandboxSection {
+  backend?: string | null;
+  cgroup_memory_mb?: number | null;
+  cgroup_pids_max?: number | null;
+  deny_read_paths?: string[];
+  enabled?: boolean;
+  mode?: string | null;
+  net_allow?: string[];
+  network_shared?: boolean | null;
+  write_roots?: string[];
+}
+
 export interface SdkEvent {
   agent_id: string;
   hash?: string;
@@ -63,6 +513,34 @@ export interface SdkEvent {
   session_id: string;
   ts: number;
 }
+
+export interface SearchHit {
+  agent_id: string;
+  kind: string;
+  message_id: string;
+  role: SearchKind;
+  seq: number;
+  session_id: string;
+  session_title?: string | null;
+  snippet: string;
+  ts: number;
+  work_dir?: string | null;
+}
+
+export type SearchKind = "user" | "assistant" | "tool";
+
+export interface SecondaryModelEntry {
+  effort?: string | null;
+  model: string;
+  provider: string;
+}
+
+export interface SecondaryModelSection {
+  default_model?: string | null;
+  models?: Record<string, SecondaryModelEntry>;
+}
+
+export type Sensitivity = "normal" | "secret";
 
 export interface SessionSummary {
   archived: boolean;
@@ -98,16 +576,175 @@ export interface SessionView {
   work_dir?: string;
 }
 
+export interface SideToolCall {
+  args: unknown;
+  name: string;
+}
+
+export interface SkillView {
+  description: string;
+  disable_model_invocation: boolean;
+  name: string;
+  path: string;
+  source: string;
+  trust: string;
+  when_to_use?: string | null;
+}
+
+export interface SubagentSection {
+  auto_resume?: boolean | null;
+  max_concurrent_children?: number | null;
+  max_spawn_depth?: number | null;
+  orchestrator_enabled?: boolean | null;
+  timeout_ms?: number | null;
+}
+
+export interface SwarmSection {
+  max_concurrency?: number | null;
+  timeout_ms?: number | null;
+}
+
+export type TaskKind = "process" | "agent" | "question";
+
+export interface TaskRecord {
+  agent?: string;
+  command?: string | null;
+  description?: string;
+  detached?: boolean;
+  ended_at?: number | null;
+  error?: string | null;
+  exit_code?: number | null;
+  id: string;
+  kind?: TaskKind;
+  output_path?: string | null;
+  owner_turn?: number | null;
+  reported?: boolean;
+  session?: string;
+  started_at?: number;
+  status?: TaskStatus;
+}
+
+export type TaskStatus = unknown;
+
+export interface TerminalSnapshot {
+  args: string[];
+  checkpoint: string;
+  cols: number;
+  command: string;
+  created_at_ms: number;
+  cursor_col: number;
+  cursor_row: number;
+  cwd?: string | null;
+  eof: boolean;
+  exit_code?: number | null;
+  foreground_pgid?: number | null;
+  id: string;
+  replay_end_offset: number;
+  replay_start_offset: number;
+  replay_truncated: boolean;
+  rows: number;
+  status: TerminalStatus;
+  text: string;
+  title?: string | null;
+  user_title?: string | null;
+  vt_title?: string | null;
+}
+
+export type TerminalStatus = unknown;
+
+export interface ToolView {
+  concurrent_safe: boolean;
+  description: string;
+  destructive: boolean;
+  name: string;
+  parameters: unknown;
+  read_only: boolean;
+  source: string;
+}
+
+export interface TranscriptEntry {
+  kind: string;
+  payload: unknown;
+  role: string;
+  seq: number;
+  text: string;
+  ts: number;
+}
+
+export type TrustLevel = "unverified" | "trusted" | "verified" | "system";
+
+export interface TurnRecord {
+  files?: FileEntry[];
+  turn_seq: number;
+}
+
+export interface UploadView {
+  bytes: number;
+  id: string;
+  name: string;
+  path: string;
+}
+
 export interface Version {
   package: string;
   protocol: string;
   wire: number;
 }
 
+export interface WorkspaceSection {
+  additional_dirs?: string[];
+}
+
+export interface WorkspaceView {
+  archived_count: number;
+  session_count: number;
+  work_dir: string;
+}
+
 export interface WriterLease {
   client_id: string;
   expires_at_ms: number;
   lease_id: string;
+}
+
+export interface AccountLoginView {
+  error?: string | null;
+  expires_in?: number | null;
+  login_id: string;
+  status: string;
+  user_code?: string | null;
+  verification_uri?: string | null;
+  verification_uri_complete?: string | null;
+}
+
+export interface AccountLogoutResponse {
+  logged_out: boolean;
+}
+
+export interface AccountStatusResponse {
+  base_url: string;
+  has_api_key: boolean;
+  has_token: boolean;
+  oauth_host: string;
+  region: string;
+}
+
+export interface AccountUsageResponse {
+  booster_wallet?: unknown;
+  usages: unknown;
+}
+
+export interface AccountUserInfoResponse {
+  domain: number;
+  domain_name: string;
+  email?: string | null;
+  nickname: string;
+  region: string;
+  status: string;
+  user_id: string;
+  user_level: number;
+  user_level_name: string;
+  username?: string | null;
 }
 
 export interface AgentProfile {
@@ -129,8 +766,85 @@ export interface ApprovalsResponse {
   approvals: ApprovalView[];
 }
 
+export interface CapabilitiesView {
+  account: boolean;
+  browser: boolean;
+  btw: boolean;
+  compact: boolean;
+  goals: boolean;
+  mcp: boolean;
+  plugins: boolean;
+  remote_control: boolean;
+  terminals: boolean;
+  web_ui: boolean;
+}
+
+export interface CheckBody {
+  model?: string | null;
+}
+
+export interface Config {
+  agents?: AgentsSection;
+  automation?: AutomationSection;
+  auxiliary?: AuxiliarySection;
+  background?: BackgroundSection;
+  budgets?: BudgetsSection;
+  compaction?: CompactionSection;
+  cron?: CronSection;
+  daemon?: DaemonSection;
+  disabled_providers?: unknown[] | null;
+  enabled_providers?: unknown[] | null;
+  experimental?: ExperimentalSection;
+  hooks?: HooksSection;
+  identity?: IdentitySection;
+  image?: ImageSection;
+  loop_control?: LoopControlSection;
+  memory?: MemorySection;
+  model?: ModelSection;
+  models?: Record<string, ModelOverrideSection>;
+  permissions?: PermissionsSection;
+  plugins?: PluginsSection;
+  policy?: PolicySection;
+  providers?: Record<string, ProviderEntry>;
+  sandbox?: SandboxSection;
+  secondary_model?: SecondaryModelSection;
+  subagent?: SubagentSection;
+  swarm?: SwarmSection;
+  version?: number;
+  workspace?: WorkspaceSection;
+}
+
+export interface ConfigResponse {
+  managed: string[];
+  managed_path?: string | null;
+  sections: Config;
+  user_path: string;
+}
+
+export interface ConnectionsResponse {
+  account?: ConnectionAccount | null;
+  mcp: ConnectionMcp[];
+  providers: ConnectionProvider[];
+}
+
+export interface CronDeletedResponse {
+  deleted: string;
+}
+
+export interface CronListResponse {
+  jobs: CronJobView[];
+  next_fire_at?: string | null;
+}
+
 export interface DeletedResponse {
   deleted: string;
+}
+
+export interface DiscoveredModels {
+  added: string[];
+  id: string;
+  models: string[];
+  saved: boolean;
 }
 
 export interface ErrorBody {
@@ -160,9 +874,84 @@ export interface ExportResponse {
   document: unknown;
 }
 
+export interface FsEntry {
+  kind: string;
+  name: string;
+  path: string;
+  sensitive: boolean;
+  size: number;
+}
+
+export interface FsListResponse {
+  entries: FsEntry[];
+  path: string;
+  truncated: boolean;
+}
+
+export interface FsReadResponse {
+  bytes: number;
+  content: string;
+  path: string;
+}
+
+export interface FsWriteBody {
+  content: string;
+  overwrite?: boolean;
+  path: string;
+}
+
+export interface FsWriteResponse {
+  bytes: number;
+  path: string;
+}
+
+export interface GoalResponse {
+  goal?: GoalState | null;
+}
+
+export interface GoalState {
+  budgetLimits?: GoalBudgetLimits;
+  completionCriterion?: string | null;
+  goalId: string;
+  objective: string;
+  status: GoalStatus;
+  terminalReason?: string | null;
+  tokensUsed?: number;
+  turnsUsed?: number;
+  wallClockMs?: number;
+  wallClockResumedAt?: number | null;
+}
+
+export interface GuiStateResponse {
+  values: unknown;
+}
+
+export interface GuiValueResponse {
+  key: string;
+  value: unknown;
+}
+
 export interface Health {
   service: string;
   status: string;
+}
+
+export interface HistoryResponse {
+  status: HistoryStatus;
+  total: number;
+  turns: TurnRecord[];
+}
+
+export interface HistoryRestoreResponse {
+  files: number;
+  outcomes: Record<string, string>;
+  text: string;
+  turn_seq: number;
+}
+
+export interface HistoryTurnResponse {
+  diff: string;
+  turn?: number | null;
 }
 
 export interface LeaseResponse {
@@ -174,8 +963,73 @@ export interface LogoutResponse {
   logged_out: boolean;
 }
 
+export interface McpAuthStart {
+  authorization_url: string;
+  expires_in_ms: number;
+}
+
+export interface McpAuthStatus {
+  configured: boolean;
+  name: string;
+  oauth?: unknown;
+  pending: boolean;
+}
+
+export interface McpDeletedResponse {
+  deleted: string;
+}
+
+export interface McpPatchBody {
+  config?: unknown;
+  enabled?: boolean | null;
+}
+
+export interface McpServerBody {
+  config: unknown;
+  name: string;
+}
+
+export interface McpServerView {
+  auth?: string | null;
+  enabled: boolean;
+  name: string;
+  oauth?: unknown;
+  pending: boolean;
+  target: string;
+  transport: string;
+}
+
+export interface McpServersResponse {
+  servers: McpServerView[];
+}
+
+export interface McpTestResult {
+  error?: string | null;
+  latency_ms: number;
+  name: string;
+  oauth?: unknown;
+  ok: boolean;
+  tools: unknown[];
+}
+
+export interface MemoryListResponse {
+  enabled: boolean;
+  records: MemoryRecord[];
+  truncated: boolean;
+}
+
+export interface MemoryMutationResponse {
+  outcome: string;
+  reason?: string | null;
+  record: MemoryRecord;
+}
+
+export interface MemoryRecordResponse {
+  record: MemoryRecord;
+}
+
 export interface MessagesResponse {
-  entries: unknown[];
+  entries: TranscriptEntry[];
   has_more: boolean;
   last_seq: number;
   next_after: number;
@@ -184,6 +1038,7 @@ export interface MessagesResponse {
 
 export interface Meta {
   api: ApiFlags;
+  capabilities: CapabilitiesView;
   credential: string;
   grant: string;
   home: string;
@@ -197,6 +1052,22 @@ export interface MetaV2 {
   version: Version;
 }
 
+export interface ModelRef {
+  alias: string;
+  id: string;
+}
+
+export interface ModelsCatalog {
+  default?: string | null;
+  providers: ProviderModels[];
+}
+
+export interface PluginsResponse {
+  diagnostics: string[];
+  engine_host_version: string;
+  plugins: InstalledPlugin[];
+}
+
 export interface PromptAccepted {
   accepted: boolean;
   session_id: string;
@@ -204,6 +1075,68 @@ export interface PromptAccepted {
 
 export interface PromptTurn {
   turn: unknown;
+}
+
+export interface ProviderBody {
+  allow_private_network?: boolean | null;
+  api_key?: string | null;
+  api_key_env?: string | null;
+  auth?: string | null;
+  base_url: string;
+  header?: string | null;
+  id?: string | null;
+  models?: string[];
+  wire?: string | null;
+}
+
+export interface ProviderCheck {
+  effort?: string | null;
+  error?: string | null;
+  has_key: boolean;
+  id: string;
+  model?: string | null;
+  ok: boolean;
+}
+
+export interface ProviderFailure {
+  error: string;
+  id: string;
+}
+
+export interface ProviderModels {
+  id: string;
+  models: ModelRef[];
+}
+
+export interface ProviderPatch {
+  allow_private_network?: boolean | null;
+  api_key?: string | null;
+  api_key_env?: string | null;
+  auth?: string | null;
+  base_url?: string | null;
+  header?: string | null;
+  models?: unknown[] | null;
+  wire?: string | null;
+}
+
+export interface ProviderView {
+  api_key_env?: string | null;
+  auth: string;
+  base_url: string;
+  configured: boolean;
+  denied: boolean;
+  has_key: boolean;
+  header?: string | null;
+  id: string;
+  label: string;
+  models: string[];
+  preset: boolean;
+  wire: string;
+}
+
+export interface ProvidersResponse {
+  managed: boolean;
+  providers: ProviderView[];
 }
 
 export interface QuestionResolvedResponse {
@@ -215,14 +1148,51 @@ export interface QuestionsResponse {
   questions: QuestionView[];
 }
 
+export interface QueueListResponse {
+  items: QueueItemView[];
+}
+
 export interface QueueResponse {
   admission: unknown;
   session_id: string;
 }
 
+export interface RefreshSummary {
+  failed: ProviderFailure[];
+  refreshed: DiscoveredModels[];
+}
+
 export interface ReleaseResponse {
   released: boolean;
   session_id: string;
+}
+
+export interface ReplayRead {
+  data: number[];
+  end_offset: number;
+  next_offset: number;
+  start_offset: number;
+  truncated: boolean;
+}
+
+export interface RuntimeView {
+  last_seq?: number | null;
+  permission_mode?: string | null;
+  plan_mode: boolean;
+  prompt_running: boolean;
+  session_id: string;
+}
+
+export interface SearchResponse {
+  complete: boolean;
+  has_more: boolean;
+  hits: SearchHit[];
+  limit: number;
+  live_tail: number;
+  offset: number;
+  query: string;
+  reason?: string | null;
+  total?: number | null;
 }
 
 export interface SessionAuth {
@@ -239,6 +1209,10 @@ export interface SessionEventResponse {
 
 export interface SessionListResponse {
   sessions: SessionSummary[];
+}
+
+export interface SessionResponse {
+  session: SessionView;
 }
 
 export interface SessionView {
@@ -265,19 +1239,186 @@ export interface Shutdown {
   shutting_down: boolean;
 }
 
+export interface SideAnswer {
+  text: string;
+  thinking: string;
+  tool_calls: SideToolCall[];
+}
+
+export interface SkillActivateBody {
+  args?: string;
+  cwd?: string | null;
+}
+
+export interface SkillActivation {
+  activation: unknown;
+  text: string;
+}
+
+export interface SkillDetail {
+  body: string;
+  skill: SkillView;
+}
+
+export interface SkillView {
+  description: string;
+  disable_model_invocation: boolean;
+  name: string;
+  path: string;
+  source: string;
+  trust: string;
+  when_to_use?: string | null;
+}
+
+export interface SkillsResponse {
+  cwd: string;
+  skills: SkillView[];
+}
+
+export interface TaskStopResponse {
+  stopped: boolean;
+}
+
+export interface TasksResponse {
+  tasks: TaskRecord[];
+}
+
+export interface TerminalAttachResponse {
+  role: string;
+  snapshot: TerminalSnapshot;
+}
+
+export interface TerminalDeletedResponse {
+  deleted: string;
+}
+
+export interface TerminalDetachedResponse {
+  detached: boolean;
+}
+
+export interface TerminalInputResponse {
+  written: number;
+}
+
+export interface TerminalPromoteResponse {
+  client: string;
+  controller?: string | null;
+  observers: string[];
+  role: string;
+}
+
+export interface TerminalResizeResponse {
+  checkpoint: string;
+  cols: number;
+  rows: number;
+}
+
+export interface TerminalRows {
+  bytes: number;
+  rows: string[];
+  start: number;
+  total: number;
+  truncated: boolean;
+}
+
+export interface TerminalSnapshot {
+  args: string[];
+  checkpoint: string;
+  cols: number;
+  command: string;
+  created_at_ms: number;
+  cursor_col: number;
+  cursor_row: number;
+  cwd?: string | null;
+  eof: boolean;
+  exit_code?: number | null;
+  foreground_pgid?: number | null;
+  id: string;
+  replay_end_offset: number;
+  replay_start_offset: number;
+  replay_truncated: boolean;
+  rows: number;
+  status: TerminalStatus;
+  text: string;
+  title?: string | null;
+  user_title?: string | null;
+  vt_title?: string | null;
+}
+
+export interface TerminalTicketResponse {
+  expires_in_ms: number;
+  ticket: string;
+}
+
+export interface TerminalTitleResponse {
+  title?: string | null;
+}
+
+export interface TerminalsResponse {
+  terminals: TerminalSnapshot[];
+}
+
 export interface TicketResponse {
   expires_in_ms: number;
   ticket: string;
+}
+
+export interface ToolView {
+  concurrent_safe: boolean;
+  description: string;
+  destructive: boolean;
+  name: string;
+  parameters: unknown;
+  read_only: boolean;
+  source: string;
+}
+
+export interface ToolsResponse {
+  tools: ToolView[];
+}
+
+export interface TranscriptEntry {
+  kind: string;
+  payload: unknown;
+  role: string;
+  seq: number;
+  text: string;
+  ts: number;
 }
 
 export interface UndoResponse {
   seq: number;
 }
 
+export interface UploadView {
+  bytes: number;
+  id: string;
+  name: string;
+  path: string;
+}
+
+export interface UploadsResponse {
+  uploads: UploadView[];
+}
+
 export interface Version {
   package: string;
   protocol: string;
   wire: number;
+}
+
+export interface WorkspaceBody {
+  path: string;
+}
+
+export interface WorkspaceResponse {
+  additional_dirs: string[];
+  local_dirs: string[];
+  work_dir: string;
+}
+
+export interface WorkspacesResponse {
+  workspaces: WorkspaceView[];
 }
 
 /** Success envelope: `{ok: true, data, request_id}`. */

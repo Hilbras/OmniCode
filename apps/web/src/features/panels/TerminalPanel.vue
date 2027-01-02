@@ -9,10 +9,13 @@ import type { DaemonClient } from '../../api/daemon';
 import { t } from '../../i18n';
 import { encodeInput, encodeResize } from '../../lib/terminalFrames';
 import { useTerminalsStore } from '../../stores/terminals';
+import { useToastsStore } from '../../stores/toasts';
 import { useUiStore } from '../../stores/ui';
 
 const props = defineProps<{ client: DaemonClient }>();
 const store = useTerminalsStore();
+const toasts = useToastsStore();
+const role = ref<'controller' | 'observer'>('controller');
 const ui = useUiStore();
 const host = ref<HTMLDivElement>();
 const attachError = ref<string>();
@@ -76,7 +79,7 @@ async function attach(id: string) {
 
   let ticket: string;
   try {
-    ticket = await store.ticket(props.client, id);
+    ticket = await store.ticket(props.client, id, role.value);
   } catch (cause) {
     if (current === generation) {
       attachError.value = cause instanceof Error ? cause.message : String(cause);
@@ -129,6 +132,19 @@ async function attach(id: string) {
 function reconnect() {
   const id = store.selected;
   if (id) void attach(id);
+}
+
+function toggleRole() {
+  role.value = role.value === 'controller' ? 'observer' : 'controller';
+  const id = store.selected;
+  if (id) void attach(id);
+}
+
+function quoteSelection() {
+  const selection = term?.getSelection();
+  if (!selection) return;
+  ui.setDraft(ui.draft ? `${ui.draft}\n${selection}` : selection);
+  toasts.success(t('terminal.quoted'));
 }
 
 function fitAndResize() {
@@ -195,15 +211,20 @@ watch(host, async (element) => {
 <template>
   <section class="terminal-panel">
     <header>
-      <select
-        :value="store.selected"
-        :aria-label="t('terminal.select')"
-        @change="store.select(($event.target as HTMLSelectElement).value)"
-      >
-        <option v-for="row in store.rows" :key="row.id" :value="row.id">
-          {{ row.title ?? row.command }} · {{ row.id }}
-        </option>
-      </select>
+      <div class="term-tabs" role="tablist" :aria-label="t('terminal.tabs')">
+        <button
+          v-for="row in store.rows"
+          :key="row.id"
+          type="button"
+          role="tab"
+          class="term-tab"
+          :class="{ active: store.selected === row.id }"
+          :aria-selected="store.selected === row.id"
+          @click="store.select(row.id)"
+        >
+          {{ row.title ?? row.command }}
+        </button>
+      </div>
       <button type="button" :aria-label="t('terminal.newLabel')" @click="createTerminal">
         {{ t('terminal.new') }}
       </button>
@@ -215,6 +236,10 @@ watch(host, async (element) => {
       >
         {{ t('terminal.close') }}
       </button>
+      <button type="button" class="ghost mini" :title="t('terminal.role')" @click="toggleRole">
+        {{ role === 'controller' ? t('terminal.controller') : t('terminal.observer') }}
+      </button>
+      <button type="button" class="ghost mini" @click="quoteSelection">{{ t('terminal.quote') }}</button>
       <button v-if="closed" type="button" class="primary" @click="reconnect">
         {{ t('terminal.reconnect') }}
       </button>
@@ -240,13 +265,23 @@ header {
   align-items: center;
   gap: 8px;
 }
-select {
-  background: var(--surface-base);
-  color: inherit;
-  border: 1px solid var(--border-muted);
-  border-radius: var(--radius-md);
-  padding: 4px 8px;
-  font: inherit;
+.term-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.term-tab {
+  font-size: 11px;
+  padding: 3px 7px;
+}
+.term-tab.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.mini {
+  font-size: 11px;
+  padding: 2px 6px;
 }
 .screen {
   flex: 1;

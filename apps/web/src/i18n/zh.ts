@@ -1,7 +1,10 @@
+import { zhExtra1 } from './zhExtra1';
+import { zhExtra2 } from './zhExtra2';
+
 // 中文词典 (spec 0026c). Keys must match `en.ts` exactly; the parity test fails
 // on drift or empty values.
 
-export const zh: Record<string, string> = {
+const zhBase: Record<string, string> = {
   'common.refresh': '刷新',
   'common.back': '返回',
   'common.yes': '是',
@@ -189,3 +192,5 @@ export const zh: Record<string, string> = {
   'settings.note':
     '提供方、MCP、技能和记忆的管理位于各自面板；凭据的破坏性编辑目前仍在 TUI 和 CLI 中进行。',
 };
+
+export const zh: Record<string, string> = { ...zhBase, ...zhExtra1, ...zhExtra2 };

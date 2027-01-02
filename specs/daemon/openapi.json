@@ -101,6 +101,165 @@
       }
     },
     "schemas": {
+      "AccountLoginView": {
+        "additionalProperties": false,
+        "description": "Device-login progress view.",
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_in": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "login_id": {
+            "type": "string"
+          },
+          "status": {
+            "description": "`pending` | `complete` | `failed`",
+            "type": "string"
+          },
+          "user_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification_uri_complete": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "login_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AccountLogoutResponse": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/account/logout`.",
+        "properties": {
+          "logged_out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "logged_out"
+        ],
+        "type": "object"
+      },
+      "AccountStatusResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/account`.",
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "has_api_key": {
+            "type": "boolean"
+          },
+          "has_token": {
+            "type": "boolean"
+          },
+          "oauth_host": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "oauth_host",
+          "base_url",
+          "has_token",
+          "has_api_key"
+        ],
+        "type": "object"
+      },
+      "AccountUsageResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/account/usage`.",
+        "properties": {
+          "booster_wallet": true,
+          "usages": true
+        },
+        "required": [
+          "usages"
+        ],
+        "type": "object"
+      },
+      "AccountUserInfoResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/account/userinfo`.",
+        "properties": {
+          "domain": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "domain_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "user_level": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "user_level_name": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "user_id",
+          "nickname",
+          "status",
+          "region",
+          "user_level",
+          "user_level_name",
+          "domain",
+          "domain_name"
+        ],
+        "type": "object"
+      },
       "AgentProfile": {
         "description": "Main agent profile of a session, when one is loaded.",
         "properties": {
@@ -118,6 +277,20 @@
         "required": [
           "name"
         ],
+        "type": "object"
+      },
+      "AgentsSection": {
+        "additionalProperties": false,
+        "properties": {
+          "extra_agent_dirs": {
+            "default": [],
+            "description": "Additional directories scanned for agent `.md` files (scope: extra,\nbelow project and above user).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "AnswerBody": {
@@ -156,6 +329,19 @@
         "required": [
           "v1",
           "v2"
+        ],
+        "type": "object"
+      },
+      "ApiKeyBody": {
+        "additionalProperties": false,
+        "description": "Body of `POST /api/v1/account/login/api-key`.",
+        "properties": {
+          "api_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key"
         ],
         "type": "object"
       },
@@ -253,6 +439,375 @@
         ],
         "type": "object"
       },
+      "AutomationSection": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "Enable automation entities and triggers (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "max_parallel_jobs": {
+            "description": "Maximum automation runs dispatched per home tick (default 4).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timezone": {
+            "description": "Default timezone for automation triggers without a `tz`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AuxFallbackEntry": {
+        "additionalProperties": false,
+        "description": "One entry of an auxiliary task's ordered fallback model chain.",
+        "properties": {
+          "base_url": {
+            "description": "Optional endpoint override for this candidate.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "description": "Optional effort override for this candidate.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "default": "",
+            "description": "Model id for this fallback candidate.",
+            "type": "string"
+          },
+          "provider": {
+            "default": "",
+            "description": "Provider id for this fallback candidate.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuxiliarySection": {
+        "additionalProperties": false,
+        "description": "`[auxiliary]` config section with the six built-in task slots.",
+        "properties": {
+          "compression": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          },
+          "curator": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          },
+          "memory_consolidation": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          },
+          "search_summary": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          },
+          "title": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          },
+          "vision": {
+            "$ref": "#/components/schemas/AuxiliaryTaskConfig"
+          }
+        },
+        "type": "object"
+      },
+      "AuxiliaryTaskConfig": {
+        "additionalProperties": false,
+        "description": "One `[auxiliary.<task>]` block.",
+        "properties": {
+          "base_url": {
+            "description": "Optional endpoint override (uses the provider's auth/key settings).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "description": "Optional reasoning effort override.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fallback_chain": {
+            "description": "Ordered fallback routes tried after the primary route.",
+            "items": {
+              "$ref": "#/components/schemas/AuxFallbackEntry"
+            },
+            "type": "array"
+          },
+          "fallback_to_main": {
+            "description": "Fall back to the main model after the chain (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "model": {
+            "description": "Model id (blank follows the main model).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "description": "Provider id (`auto` / blank follows the main provider).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BackgroundSection": {
+        "additionalProperties": false,
+        "properties": {
+          "bash_auto_background_on_timeout": {
+            "description": "Move a foreground Bash command to the background on timeout (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "bash_task_timeout_s": {
+            "description": "Default background Bash timeout in seconds (`0` = none; default 600; print default 0).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "keep_alive_on_exit": {
+            "description": "Keep running background tasks when the session closes (default false).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "max_running_tasks": {
+            "description": "Maximum concurrently running background tasks (unset = no cap).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "print_background_mode": {
+            "description": "Print mode pending-task behavior: `exit` | `drain` | `steer` (default steer).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "print_max_turns": {
+            "description": "Max new turns triggered by background completions in print steer mode.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "print_wait_ceiling_s": {
+            "description": "Wall-clock ceiling for print-mode drain/steer waits in seconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BtwBody": {
+        "additionalProperties": false,
+        "description": "Body of `POST /sessions/{id}/btw`.",
+        "properties": {
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "BudgetLimitsSection": {
+        "additionalProperties": false,
+        "description": "One scope's optional hard limits; absent or zero means unlimited.",
+        "properties": {
+          "max_tokens": {
+            "default": null,
+            "description": "Cumulative token ceiling (input + output + cached tokens).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_turns": {
+            "default": null,
+            "description": "Turn ceiling (prompts started / agent runs).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_wall_clock_seconds": {
+            "default": null,
+            "description": "Wall-clock ceiling in seconds from session start.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BudgetPricingSection": {
+        "additionalProperties": false,
+        "description": "Optional per-model-token pricing (USD per million tokens).",
+        "properties": {
+          "cache_read_per_mtok": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cache_write_per_mtok": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "input_per_mtok": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "output_per_mtok": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "BudgetsSection": {
+        "additionalProperties": false,
+        "description": "`[budgets]` config table.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/BudgetLimitsSection",
+            "default": {
+              "max_tokens": null,
+              "max_turns": null,
+              "max_wall_clock_seconds": null
+            }
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetPricingSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "session": {
+            "$ref": "#/components/schemas/BudgetLimitsSection",
+            "default": {
+              "max_tokens": null,
+              "max_turns": null,
+              "max_wall_clock_seconds": null
+            }
+          }
+        },
+        "type": "object"
+      },
+      "CapabilitiesView": {
+        "additionalProperties": false,
+        "description": "Capability flags advertised by `GET /api/v1/meta` so clients hide\nunavailable surfaces instead of surfacing dead controls.",
+        "properties": {
+          "account": {
+            "type": "boolean"
+          },
+          "browser": {
+            "type": "boolean"
+          },
+          "btw": {
+            "type": "boolean"
+          },
+          "compact": {
+            "type": "boolean"
+          },
+          "goals": {
+            "type": "boolean"
+          },
+          "mcp": {
+            "type": "boolean"
+          },
+          "plugins": {
+            "type": "boolean"
+          },
+          "remote_control": {
+            "type": "boolean"
+          },
+          "terminals": {
+            "type": "boolean"
+          },
+          "web_ui": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "terminals",
+          "plugins",
+          "mcp",
+          "account",
+          "compact",
+          "goals",
+          "btw",
+          "browser",
+          "remote_control",
+          "web_ui"
+        ],
+        "type": "object"
+      },
       "CheckBody": {
         "additionalProperties": false,
         "description": "`POST /api/v1/providers/{id}/check` body.",
@@ -299,6 +854,329 @@
         ],
         "type": "string"
       },
+      "CompactBody": {
+        "additionalProperties": false,
+        "description": "Body of `POST /sessions/{id}/compact`.",
+        "properties": {
+          "instruction": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CompactionSection": {
+        "additionalProperties": false,
+        "description": "`[compaction]` config table. All fields optional so an absent table keeps\nthe old defaults.",
+        "properties": {
+          "auto": {
+            "default": null,
+            "description": "Auto-compact when the context nears the model window (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "clear_tool_results": {
+            "default": null,
+            "description": "Clear stale tool results before a request (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "hygiene_ratio": {
+            "default": null,
+            "description": "Gateway/session hygiene safety-net ratio (default 0.85).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "keep_tokens": {
+            "default": null,
+            "description": "Recent-context token budget kept after compaction (default 30000).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "min_context": {
+            "default": null,
+            "description": "Minimum context floor in tokens (default 64000).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "model": {
+            "default": null,
+            "description": "Optional model alias for the summary call (default: the session model).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "default": {},
+            "description": "Per-model trigger overrides: key is a model substring, optionally\nprovider-scoped as `\"provider:substring\"`. Longest match wins; a\nprovider-scoped key breaks ties.",
+            "type": "object"
+          },
+          "overflow_cooldown_secs": {
+            "default": null,
+            "description": "Failure cooldown after provider-proven context overflow, seconds\n(default 300; 0 disables).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "protect_first": {
+            "default": null,
+            "description": "Protected head message count for compression boundaries (default 3).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "protect_last": {
+            "default": null,
+            "description": "Protected tail message count for compression boundaries (default 20).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tool_output_max_chars": {
+            "default": null,
+            "description": "Per-tool-output character cap inside recent context (default 4096).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trigger_ratio": {
+            "default": null,
+            "description": "Agent compressor trigger ratio (default 0.50; per-model overrides in\n`models`).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Config": {
+        "additionalProperties": false,
+        "description": "Top-level configuration document.",
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/AgentsSection",
+            "default": {
+              "extra_agent_dirs": []
+            }
+          },
+          "automation": {
+            "$ref": "#/components/schemas/AutomationSection",
+            "default": {}
+          },
+          "auxiliary": {
+            "$ref": "#/components/schemas/AuxiliarySection",
+            "default": {}
+          },
+          "background": {
+            "$ref": "#/components/schemas/BackgroundSection",
+            "default": {}
+          },
+          "budgets": {
+            "$ref": "#/components/schemas/BudgetsSection"
+          },
+          "compaction": {
+            "$ref": "#/components/schemas/CompactionSection",
+            "default": {
+              "auto": null,
+              "clear_tool_results": null,
+              "hygiene_ratio": null,
+              "keep_tokens": null,
+              "min_context": null,
+              "model": null,
+              "models": {},
+              "overflow_cooldown_secs": null,
+              "protect_first": null,
+              "protect_last": null,
+              "tool_output_max_chars": null,
+              "trigger_ratio": null
+            }
+          },
+          "cron": {
+            "$ref": "#/components/schemas/CronSection",
+            "default": {}
+          },
+          "daemon": {
+            "$ref": "#/components/schemas/DaemonSection"
+          },
+          "disabled_providers": {
+            "description": "Legacy provider deny-list (migrated into `provider.use` statements).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "enabled_providers": {
+            "description": "Legacy provider allow-list (migrated into `provider.use` statements).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "experimental": {
+            "$ref": "#/components/schemas/ExperimentalSection",
+            "default": {}
+          },
+          "hooks": {
+            "$ref": "#/components/schemas/HooksSection",
+            "default": []
+          },
+          "identity": {
+            "$ref": "#/components/schemas/IdentitySection",
+            "default": {
+              "name": "OmniCode"
+            }
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageSection"
+          },
+          "loop_control": {
+            "$ref": "#/components/schemas/LoopControlSection",
+            "default": {
+              "max_output_tokens": null,
+              "max_steps": null,
+              "repeat_breaker": null,
+              "repeat_hard_cap": null,
+              "repeat_reminder_cap": null,
+              "retry_base_delay_ms": null,
+              "retry_jitter": null,
+              "retry_max_delay_ms": null,
+              "retry_max_retries": null,
+              "stall_cap": null,
+              "stall_guard": null,
+              "text_loop_breaker": null,
+              "text_loop_hard_cap": null,
+              "text_loop_reminder_cap": null,
+              "text_loop_window": null
+            }
+          },
+          "memory": {
+            "$ref": "#/components/schemas/MemorySection",
+            "default": {}
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelSection",
+            "default": {
+              "effort": "medium",
+              "model": "",
+              "provider": "anthropic"
+            }
+          },
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ModelOverrideSection"
+            },
+            "description": "Per-model alias overrides (`[models.<alias>]`), keyed by\n`provider/model` or a bare model id.",
+            "type": "object"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/PermissionsSection",
+            "default": {
+              "default_plan_mode": false,
+              "hard_deny": [
+                "~/.ssh/**",
+                "~/.aws/**",
+                "~/.gnupg/**",
+                "**/.env",
+                "**/.env.*"
+              ],
+              "mode": "auto"
+            }
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsSection",
+            "default": {
+              "disabled": [],
+              "enabled": []
+            }
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicySection",
+            "default": {}
+          },
+          "providers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProviderEntry"
+            },
+            "default": {},
+            "type": "object"
+          },
+          "sandbox": {
+            "$ref": "#/components/schemas/SandboxSection",
+            "default": {
+              "enabled": true,
+              "net_allow": []
+            }
+          },
+          "secondary_model": {
+            "$ref": "#/components/schemas/SecondaryModelSection",
+            "default": {
+              "models": {}
+            }
+          },
+          "subagent": {
+            "$ref": "#/components/schemas/SubagentSection",
+            "default": {}
+          },
+          "swarm": {
+            "$ref": "#/components/schemas/SwarmSection",
+            "default": {}
+          },
+          "version": {
+            "default": 1,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceSection",
+            "default": {}
+          }
+        },
+        "type": "object"
+      },
       "ConfigPatch": {
         "additionalProperties": false,
         "description": "`PUT /api/v1/config`.",
@@ -335,7 +1213,8 @@
             ]
           },
           "sections": {
-            "description": "Every section as JSON (`[providers.x]` becomes `providers.x`)."
+            "$ref": "#/components/schemas/Config",
+            "description": "Effective redacted config sections (`[providers.x]` becomes `providers.x`)."
           },
           "user_path": {
             "type": "string"
@@ -345,6 +1224,129 @@
           "sections",
           "managed",
           "user_path"
+        ],
+        "type": "object"
+      },
+      "ConnectionAccount": {
+        "additionalProperties": false,
+        "description": "Managed-account summary in `GET /api/v1/connections`.",
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "has_api_key": {
+            "type": "boolean"
+          },
+          "has_token": {
+            "type": "boolean"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "base_url",
+          "has_token",
+          "has_api_key"
+        ],
+        "type": "object"
+      },
+      "ConnectionMcp": {
+        "additionalProperties": false,
+        "description": "One MCP server in `GET /api/v1/connections`.",
+        "properties": {
+          "auth": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oauth": true,
+          "pending": {
+            "type": "boolean"
+          },
+          "transport": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "transport",
+          "enabled",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "ConnectionProvider": {
+        "additionalProperties": false,
+        "description": "One configured provider in `GET /api/v1/connections`.",
+        "properties": {
+          "base_url": {
+            "type": "string"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "denied": {
+            "type": "boolean"
+          },
+          "has_key": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "configured",
+          "has_key",
+          "denied",
+          "base_url"
+        ],
+        "type": "object"
+      },
+      "ConnectionsResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/connections`.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mcp": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionMcp"
+            },
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionProvider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers",
+          "mcp"
         ],
         "type": "object"
       },
@@ -392,11 +1394,215 @@
         ],
         "type": "object"
       },
+      "CronDeletedResponse": {
+        "additionalProperties": false,
+        "description": "`DELETE /sessions/{id}/cron/{job}`.",
+        "properties": {
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "CronJobView": {
+        "description": "Cron job snapshot exposed to `CronCreate`/`CronList`.",
+        "properties": {
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cron": {
+            "type": "string"
+          },
+          "human_schedule": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "next_fire_at": {
+            "description": "Local ISO timestamp with explicit numeric offset (None = no future fire).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "recurring": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "cron",
+          "human_schedule",
+          "prompt",
+          "recurring",
+          "created_at",
+          "stale"
+        ],
+        "type": "object"
+      },
+      "CronListResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/cron`.",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/CronJobView"
+            },
+            "type": "array"
+          },
+          "next_fire_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "CronSection": {
+        "additionalProperties": false,
+        "properties": {
+          "catch_up_missed": {
+            "description": "Catch up missed fires (default true; false skips with a logged reason).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "disabled": {
+            "description": "Disable scheduling globally (`OMNICODE_DISABLE_CRON=1`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "grace_minutes": {
+            "description": "Default catch-up grace override in minutes (`0` = never).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no_jitter": {
+            "description": "Disable deterministic jitter (tests / explicit config).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "no_stale": {
+            "description": "Disable stale (>7 days) final fire behavior.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "timeout_s": {
+            "description": "Inactivity watchdog in seconds (`0` = unlimited; default 600).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timezone": {
+            "description": "Default IANA timezone pin for schedules (None = system local zone).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "CwdQuery": {
         "additionalProperties": false,
         "description": "`?cwd=` of the skills routes (defaults to the daemon home).",
         "properties": {
           "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "DaemonSection": {
+        "additionalProperties": false,
+        "description": "`[daemon]` section.",
+        "properties": {
+          "allowed_hosts": {
+            "description": "Extra exact `Host` header values (with port) accepted by admission.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowed_origins": {
+            "description": "Extra exact `Origin` values accepted by admission/CORS.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "debug": {
+            "description": "Enable the `/api/v1/debug/*` routes (off by default; also\n`OMNICODE_DAEMON_DEBUG=1`). They expose raw store state, so they are\nadmin-only even when enabled.",
+            "type": "boolean"
+          },
+          "host": {
+            "default": "127.0.0.1",
+            "description": "Bind host for the loopback HTTP listener (`127.0.0.1` by default).",
+            "type": "string"
+          },
+          "max_body_bytes": {
+            "default": 2097152,
+            "description": "Maximum request body size in bytes.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "port": {
+            "default": 0,
+            "description": "Bind port (`0` = ephemeral).",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate_limit_burst": {
+            "default": 100,
+            "description": "Token-bucket burst size (0 = disabled).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate_limit_per_second": {
+            "default": 50,
+            "description": "Sustained request rate per credential key (0 = disabled).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "socket": {
+            "description": "Unix domain socket path (default `<home>/daemon.sock`).",
             "type": [
               "string",
               "null"
@@ -640,6 +1846,26 @@
         ],
         "type": "object"
       },
+      "ExperimentalSection": {
+        "additionalProperties": false,
+        "properties": {
+          "file_restore": {
+            "description": "Enable history-backed file restore (`RestoreFile` / `/restore`; default\nfalse; env wins).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "memory": {
+            "description": "Enable the experimental memory feature (default true; env wins).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ExportQuery": {
         "additionalProperties": false,
         "properties": {
@@ -660,6 +1886,43 @@
           "document"
         ],
         "type": "object"
+      },
+      "FileEntry": {
+        "description": "One changed file in a turn: pre-image and post-image BLAKE3 hashes.",
+        "properties": {
+          "after_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "before_hash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "op": {
+            "$ref": "#/components/schemas/FileOp"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "op"
+        ],
+        "type": "object"
+      },
+      "FileOp": {
+        "description": "Kind of file change in one turn.",
+        "enum": [
+          "added",
+          "modified",
+          "deleted"
+        ],
+        "type": "string"
       },
       "ForkBody": {
         "additionalProperties": false,
@@ -823,6 +2086,174 @@
         ],
         "type": "object"
       },
+      "GoalActionBody": {
+        "additionalProperties": false,
+        "description": "Body of `PATCH /sessions/{id}/goal`.",
+        "properties": {
+          "action": {
+            "description": "`pause` | `resume` | `cancel` | `block`",
+            "type": "string"
+          },
+          "reason": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "GoalBudgetLimits": {
+        "description": "Hard stop limits (old `GoalBudgetLimits`).",
+        "properties": {
+          "tokenBudget": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turnBudget": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "wallClockBudgetMs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GoalCreateBody": {
+        "additionalProperties": false,
+        "description": "Body of `POST /sessions/{id}/goal`.",
+        "properties": {
+          "completion_criterion": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "objective": {
+            "type": "string"
+          },
+          "replace": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "objective"
+        ],
+        "type": "object"
+      },
+      "GoalResponse": {
+        "additionalProperties": false,
+        "description": "`GET|POST|PATCH /sessions/{id}/goal`.",
+        "properties": {
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GoalState": {
+        "description": "Durable goal state (old `GoalState`).",
+        "properties": {
+          "budgetLimits": {
+            "$ref": "#/components/schemas/GoalBudgetLimits",
+            "default": {}
+          },
+          "completionCriterion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "goalId": {
+            "type": "string"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GoalStatus"
+          },
+          "terminalReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokensUsed": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turnsUsed": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wallClockMs": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wallClockResumedAt": {
+            "description": "Epoch ms when the goal was last resumed (live wall clock anchor).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "goalId",
+          "objective",
+          "status"
+        ],
+        "type": "object"
+      },
+      "GoalStatus": {
+        "description": "Old `GoalStatus`.",
+        "enum": [
+          "active",
+          "paused",
+          "blocked",
+          "complete"
+        ],
+        "type": "string"
+      },
       "GuiStateBody": {
         "additionalProperties": false,
         "properties": {
@@ -901,6 +2332,245 @@
         },
         "type": "object"
       },
+      "HistoryResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/history`.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HistoryStatus"
+          },
+          "total": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "turns",
+          "total",
+          "status"
+        ],
+        "type": "object"
+      },
+      "HistoryRestoreResponse": {
+        "additionalProperties": false,
+        "description": "`POST /sessions/{id}/history/{turn}/restore`.",
+        "properties": {
+          "files": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "text": {
+            "type": "string"
+          },
+          "turn_seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn_seq",
+          "files",
+          "outcomes",
+          "text"
+        ],
+        "type": "object"
+      },
+      "HistoryStatus": {
+        "description": "Store statistics for maintenance/host surfaces.",
+        "properties": {
+          "bytes": {
+            "description": "Bytes of referenced blobs that exist in the CAS.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "newest_turn": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "oldest_turn": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turns": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turns",
+          "files",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "HistoryTurnResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/history/{turn}`.",
+        "properties": {
+          "diff": {
+            "type": "string"
+          },
+          "turn": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "diff"
+        ],
+        "type": "object"
+      },
+      "HookConfig": {
+        "description": "One validated hook rule.",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HookEventName"
+          },
+          "matcher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeout": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "event",
+          "command"
+        ],
+        "type": "object"
+      },
+      "HookEventName": {
+        "description": "The 20 known hook event names.",
+        "enum": [
+          "UserPromptSubmit",
+          "UserPromptQueued",
+          "PreToolUse",
+          "PostToolUse",
+          "PostToolUseFailure",
+          "Stop",
+          "StopFailure",
+          "Interrupt",
+          "TurnStarted",
+          "PermissionRequest",
+          "PermissionResult",
+          "SessionStart",
+          "SessionEnd",
+          "SessionHeartbeat",
+          "SubagentStart",
+          "SubagentStop",
+          "TaskStarted",
+          "Notification",
+          "PreCompact",
+          "PostCompact"
+        ],
+        "type": "string"
+      },
+      "HooksSection": {
+        "description": "`[[hooks]]` section: a list of hook rules.",
+        "items": {
+          "$ref": "#/components/schemas/HookConfig"
+        },
+        "type": "array"
+      },
+      "IdentitySection": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "default": "OmniCode",
+            "description": "Name the agent calls itself in the system prompt.",
+            "type": "string"
+          },
+          "slug": {
+            "description": "`User-Agent` product token and MCP client name (derived when empty).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ImageSection": {
+        "additionalProperties": false,
+        "description": "`[image]` config table; absent fields keep defaults.",
+        "properties": {
+          "max_edge_px": {
+            "default": null,
+            "description": "Longest-edge ceiling in pixels; larger images scale down proportionally.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "read_byte_budget": {
+            "default": null,
+            "description": "Per-image byte budget for default `ReadMediaFile` reads.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ImportBody": {
         "additionalProperties": false,
         "properties": {
@@ -908,6 +2578,32 @@
         },
         "required": [
           "document"
+        ],
+        "type": "object"
+      },
+      "InstalledPlugin": {
+        "description": "One installed plugin record.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "enabled"
         ],
         "type": "object"
       },
@@ -961,6 +2657,140 @@
         "required": [
           "logged_out"
         ],
+        "type": "object"
+      },
+      "LoopControlSection": {
+        "additionalProperties": false,
+        "description": "`[loop_control]` table; absent fields fall back to the defaults above.",
+        "properties": {
+          "max_output_tokens": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_steps": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "repeat_breaker": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "repeat_hard_cap": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "repeat_reminder_cap": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "retry_base_delay_ms": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "retry_jitter": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "retry_max_delay_ms": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "retry_max_retries": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stall_cap": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stall_guard": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text_loop_breaker": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text_loop_hard_cap": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text_loop_reminder_cap": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text_loop_window": {
+            "default": null,
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "McpAuthStart": {
@@ -1149,6 +2979,27 @@
         "description": "Confirm/forget bodies.",
         "type": "object"
       },
+      "MemoryEvidence": {
+        "description": "One citation backing a memory. `hash` is the content hash at capture time.",
+        "properties": {
+          "captured_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "hash",
+          "captured_at"
+        ],
+        "type": "object"
+      },
       "MemoryForgetBody": {
         "additionalProperties": false,
         "properties": {
@@ -1188,6 +3039,284 @@
         },
         "type": "object"
       },
+      "MemoryListResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/memory`.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryRecord"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "records",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "MemoryMutationResponse": {
+        "additionalProperties": false,
+        "description": "Confirm/forget result.",
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record": {
+            "$ref": "#/components/schemas/MemoryRecord"
+          }
+        },
+        "required": [
+          "outcome",
+          "record"
+        ],
+        "type": "object"
+      },
+      "MemoryRecord": {
+        "description": "A stored memory record.",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryEvidence"
+            },
+            "type": "array"
+          },
+          "expires_at": {
+            "description": "Optional expiry timestamp (ignored when retention is pinned).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "legal_hold": {
+            "type": "boolean"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "retention": {
+            "$ref": "#/components/schemas/Retention"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/MemoryScope"
+          },
+          "scope_key": {
+            "type": "string"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          },
+          "stale": {
+            "default": false,
+            "description": "Set when evidence changed and trust was demoted; shown as `(stale)`.",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MemoryStatus"
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/TrustLevel"
+          },
+          "updated_at": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "scope",
+          "scope_key",
+          "trust",
+          "sensitivity",
+          "status",
+          "provenance",
+          "evidence",
+          "created_at",
+          "updated_at",
+          "retention",
+          "legal_hold",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "MemoryRecordResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/memory/{memory}`.",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/MemoryRecord"
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "MemoryScope": {
+        "description": "The scope a memory belongs to.",
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "const": "global",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "workspace",
+                "type": "string"
+              },
+              "workspace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "workspace_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "repository",
+                "type": "string"
+              },
+              "repository_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "repository_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "session",
+                "type": "string"
+              },
+              "session_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "session_id"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "channel_id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "channel",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "channel_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "MemorySection": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "description": "Store directory (default `<home>/memory`; `~/` expands to HOME).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "Enable memory storage/tools/injection (default true; feature gate also applies).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "max_content_chars": {
+            "description": "Maximum memory content length in characters (default 4000, 1..=100000).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "MemoryStatus": {
+        "description": "Lifecycle status.",
+        "enum": [
+          "active",
+          "superseded",
+          "expired",
+          "invalidated"
+        ],
+        "type": "string"
+      },
       "MessagesQuery": {
         "additionalProperties": false,
         "properties": {
@@ -1217,7 +3346,9 @@
         "description": "`GET /sessions/{id}/messages` (entries are rendered transcript rows).",
         "properties": {
           "entries": {
-            "items": true,
+            "items": {
+              "$ref": "#/components/schemas/TranscriptEntry"
+            },
             "type": "array"
           },
           "has_more": {
@@ -1253,6 +3384,9 @@
           "api": {
             "$ref": "#/components/schemas/ApiFlags"
           },
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitiesView"
+          },
           "credential": {
             "type": "string"
           },
@@ -1280,7 +3414,8 @@
           "identity",
           "grant",
           "credential",
-          "started_at_ms"
+          "started_at_ms",
+          "capabilities"
         ],
         "type": "object"
       },
@@ -1301,6 +3436,76 @@
         ],
         "type": "object"
       },
+      "ModelOverrideSection": {
+        "additionalProperties": false,
+        "description": "One model alias's override fields.",
+        "properties": {
+          "adaptive_thinking": {
+            "default": null,
+            "description": "Whether Anthropic adaptive thinking is supported (`thinking: adaptive`).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "capabilities": {
+            "default": null,
+            "description": "Capability list override (e.g. `[\"image_in\", \"thinking\"]`).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "display_name": {
+            "default": null,
+            "description": "Human-readable display name override.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_context_size": {
+            "default": null,
+            "description": "Context window override in tokens.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_output_size": {
+            "default": null,
+            "description": "Maximum output tokens override.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reasoning_key": {
+            "default": null,
+            "description": "OpenAI-compatible reasoning field override (`reasoning_content`,\n`reasoning_details`, `reasoning`, or a custom key).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thinking_effort": {
+            "default": null,
+            "description": "Default thinking effort override (`low`/`medium`/`high`/...).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ModelRef": {
         "additionalProperties": false,
         "properties": {
@@ -1316,6 +3521,33 @@
           "id",
           "alias"
         ],
+        "type": "object"
+      },
+      "ModelSection": {
+        "additionalProperties": false,
+        "properties": {
+          "context_window": {
+            "description": "Context window in tokens for the selected model (0 = unknown). When\nset, the footer reports `context: N% (used/window)` instead of a raw\ntoken count.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "effort": {
+            "default": "medium",
+            "description": "Reasoning effort: low | medium | high.",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "Default model id (empty = provider default).",
+            "type": "string"
+          },
+          "provider": {
+            "default": "anthropic",
+            "description": "Default provider id, e.g. `anthropic`, `openai`.",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ModelsCatalog": {
@@ -1389,6 +3621,58 @@
         },
         "type": "object"
       },
+      "PermissionMode": {
+        "description": "Permission mode. `manual` asks for everything risky, `auto` asks when\nneeded, `yolo` never asks (hard denies still apply).",
+        "enum": [
+          "manual",
+          "auto",
+          "yolo"
+        ],
+        "type": "string"
+      },
+      "PermissionsSection": {
+        "additionalProperties": false,
+        "properties": {
+          "dangerous_command_guard": {
+            "description": "Dangerous-command guard (old `permissions.dangerousCommandGuard`,\ndefault true; `OMNICODE_DANGEROUS_COMMAND_GUARD=false` disables).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "default_plan_mode": {
+            "default": false,
+            "description": "Start new sessions in plan mode (read-only planning; old\n`defaultPlanMode`).",
+            "type": "boolean"
+          },
+          "exec_policy": {
+            "description": "Path to the exec-policy JSON file (old `[execPolicy] path`). Relative\npaths resolve against the Omnicode home, never the workspace.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hard_deny": {
+            "default": [
+              "~/.ssh/**",
+              "~/.aws/**",
+              "~/.gnupg/**",
+              "**/.env",
+              "**/.env.*"
+            ],
+            "description": "Patterns never allowed regardless of mode or approvals.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/PermissionMode",
+            "default": "auto"
+          }
+        },
+        "type": "object"
+      },
       "PluginEnableBody": {
         "additionalProperties": false,
         "description": "`PATCH /api/v1/plugins/{id}`.",
@@ -1412,6 +3696,112 @@
         },
         "required": [
           "source_dir"
+        ],
+        "type": "object"
+      },
+      "PluginsResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/plugins` and mutations returning the refreshed list.",
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "engine_host_version": {
+            "type": "string"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/InstalledPlugin"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugins",
+          "diagnostics",
+          "engine_host_version"
+        ],
+        "type": "object"
+      },
+      "PluginsSection": {
+        "additionalProperties": false,
+        "properties": {
+          "disabled": {
+            "default": [],
+            "description": "Plugin ids that are always disabled.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "default": [],
+            "description": "When non-empty, only these plugin ids are enabled.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PolicyAction": {
+        "description": "Resource families controlled by policy statements.",
+        "enum": [
+          "provider.use",
+          "tool.use",
+          "integration.connect",
+          "integration.use",
+          "mcp.use",
+          "skill.use",
+          "plugin.use",
+          "websearch.use"
+        ],
+        "type": "string"
+      },
+      "PolicyEffect": {
+        "description": "Allow or deny effect for a policy statement.",
+        "enum": [
+          "allow",
+          "deny"
+        ],
+        "type": "string"
+      },
+      "PolicySection": {
+        "additionalProperties": false,
+        "description": "Top-level `[policy]` section.",
+        "properties": {
+          "statements": {
+            "description": "Ordered statements; later matches win within a document.",
+            "items": {
+              "$ref": "#/components/schemas/PolicyStatement"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PolicyStatement": {
+        "additionalProperties": false,
+        "description": "One `{effect, action, resource}` policy statement.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/PolicyAction"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/PolicyEffect"
+          },
+          "resource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "action",
+          "resource"
         ],
         "type": "object"
       },
@@ -1461,6 +3851,15 @@
           "turn"
         ],
         "type": "object"
+      },
+      "Provenance": {
+        "description": "Who authored a memory. Agent-authored memories always start unverified.",
+        "enum": [
+          "agent",
+          "user",
+          "system"
+        ],
+        "type": "string"
       },
       "ProviderBody": {
         "additionalProperties": false,
@@ -1565,6 +3964,81 @@
           "ok",
           "has_key"
         ],
+        "type": "object"
+      },
+      "ProviderEntry": {
+        "additionalProperties": false,
+        "description": "One configured provider (builtin vendor or custom endpoint).",
+        "properties": {
+          "allow_private_network": {
+            "default": false,
+            "description": "Allow loopback/private targets and plain http (local model servers).",
+            "type": "boolean"
+          },
+          "api_key_env": {
+            "default": null,
+            "description": "Identifier of an environment variable holding the API key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_key_envs": {
+            "description": "Additional environment variables for an ordered key pool (each value\nmay also be a comma/newline separated list). Tried after `api_key_env`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "auth": {
+            "default": "api_key",
+            "description": "Auth scheme: `api_key` | `bearer` | `custom_header` | `none`.",
+            "type": "string"
+          },
+          "base_url": {
+            "default": "",
+            "description": "Vendor/base URL (e.g. `https://api.anthropic.com`).",
+            "type": "string"
+          },
+          "custom_headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Extra HTTP headers attached to provider requests (lowest precedence;\nauth headers still win).",
+            "type": "object"
+          },
+          "header": {
+            "default": null,
+            "description": "Optional custom header name when `auth = \"custom_header\"`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "default": [],
+            "description": "Models known for this provider (alias → model id is the key).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source_url": {
+            "description": "Registry URL this provider was imported from (groups registry rows).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wire": {
+            "default": null,
+            "description": "Optional explicit wire protocol (`openai-chat`, `openai-responses`,\n`anthropic`, `google-genai`); inferred from the provider/base URL when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "ProviderFailure": {
@@ -1896,6 +4370,69 @@
         ],
         "type": "object"
       },
+      "QueueItemView": {
+        "additionalProperties": false,
+        "description": "One pending durable queue item (`GET /sessions/{id}/queue`).",
+        "properties": {
+          "delivered_seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "payload": true,
+          "resume": {
+            "type": "boolean"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item_id",
+          "kind",
+          "payload",
+          "resume",
+          "seq",
+          "status"
+        ],
+        "type": "object"
+      },
+      "QueueListResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/queue`.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItemView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "QueueResponse": {
         "additionalProperties": false,
         "description": "`POST /sessions/{id}/queue` (admission is the SDK's inbox record).",
@@ -1951,6 +4488,167 @@
         ],
         "type": "object"
       },
+      "ReplayRead": {
+        "properties": {
+          "data": {
+            "description": "Bytes from `offset` (or from the oldest kept byte when truncated).",
+            "items": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "end_offset": {
+            "description": "Total bytes ever published.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next_offset": {
+            "description": "Absolute offset just past `data`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start_offset": {
+            "description": "Absolute offset of the first byte in `data`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "The requested offset was older than the tail and `data` starts later.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "start_offset",
+          "next_offset",
+          "truncated",
+          "end_offset"
+        ],
+        "type": "object"
+      },
+      "Retention": {
+        "description": "Retention mode. Pinned records ignore expiry timestamps.",
+        "enum": [
+          "pinned",
+          "persistent",
+          "ephemeral",
+          "decaying"
+        ],
+        "type": "string"
+      },
+      "RuntimeView": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/runtime`.",
+        "properties": {
+          "last_seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "permission_mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan_mode": {
+            "type": "boolean"
+          },
+          "prompt_running": {
+            "type": "boolean"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "prompt_running",
+          "plan_mode"
+        ],
+        "type": "object"
+      },
+      "SandboxSection": {
+        "additionalProperties": false,
+        "properties": {
+          "backend": {
+            "description": "Preferred backend pin (`bwrap`); a pin never substitutes another backend.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cgroup_memory_mb": {
+            "description": "Optional cgroup v2 memory limit in MiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cgroup_pids_max": {
+            "description": "Optional cgroup v2 pids limit.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "deny_read_paths": {
+            "description": "Paths that must not be readable inside the sandbox (Landlock only;\nplain `bwrap` refuses the policy).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "default": true,
+            "description": "Enforce an OS sandbox for shell commands when available.",
+            "type": "boolean"
+          },
+          "mode": {
+            "description": "Explicit mode `off` | `auto` | `required` (default from `enabled`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "net_allow": {
+            "default": [],
+            "description": "Network allowlist for sandboxed processes (empty = deny all).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "network_shared": {
+            "description": "Share the host network namespace (default: deny network).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "write_roots": {
+            "description": "Write allowlist inside the workspace (when set, the rest is read-only).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "SdkEvent": {
         "description": "One SDK event: kind + monotonic cursor (`seq`) + payload, derived from a wire record.",
         "properties": {
@@ -1988,6 +4686,70 @@
           "payload"
         ],
         "type": "object"
+      },
+      "SearchHit": {
+        "description": "One search hit. `message_id` is the stable `<session_id>:<seq>` identifier\nused for browse-around requests.",
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/SearchKind"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "session_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "work_dir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "session_id",
+          "agent_id",
+          "seq",
+          "message_id",
+          "kind",
+          "role",
+          "ts",
+          "snippet"
+        ],
+        "type": "object"
+      },
+      "SearchKind": {
+        "description": "What a search hit represents (exposed as the `kind` filter).",
+        "enum": [
+          "user",
+          "assistant",
+          "tool"
+        ],
+        "type": "string"
       },
       "SearchParams": {
         "additionalProperties": false,
@@ -2071,7 +4833,9 @@
             "type": "boolean"
           },
           "hits": {
-            "items": true,
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
             "type": "array"
           },
           "limit": {
@@ -2118,6 +4882,57 @@
           "live_tail"
         ],
         "type": "object"
+      },
+      "SecondaryModelEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "type": "object"
+      },
+      "SecondaryModelSection": {
+        "additionalProperties": false,
+        "properties": {
+          "default_model": {
+            "description": "Default alias used when a subagent does not request a model.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SecondaryModelEntry"
+            },
+            "default": {},
+            "description": "Named model bindings (`provider`/`model`/optional `effort`).",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "Sensitivity": {
+        "description": "Sensitivity classification. Secret memories never reach a provider.",
+        "enum": [
+          "normal",
+          "secret"
+        ],
+        "type": "string"
       },
       "SessionAuth": {
         "additionalProperties": false,
@@ -2376,6 +5191,42 @@
         ],
         "type": "object"
       },
+      "SideAnswer": {
+        "description": "One side-question exchange result.",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "thinking": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/SideToolCall"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "text",
+          "thinking",
+          "tool_calls"
+        ],
+        "type": "object"
+      },
+      "SideToolCall": {
+        "properties": {
+          "args": true,
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "args"
+        ],
+        "type": "object"
+      },
       "SkillActivateBody": {
         "additionalProperties": false,
         "description": "`POST /api/v1/skills/{name}/activate`.",
@@ -2484,6 +5335,86 @@
         ],
         "type": "object"
       },
+      "SubagentSection": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_resume": {
+            "description": "Opt-in automatic resume of failed children (default false).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "max_concurrent_children": {
+            "description": "Maximum concurrent child agents (default 10, floor 1).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_spawn_depth": {
+            "description": "Maximum spawn depth below the top-level agent (default 1).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "orchestrator_enabled": {
+            "description": "Kill switch forcing every child to `leaf` (default true).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "timeout_ms": {
+            "description": "Subagent timeout in milliseconds (`0` disables the timeout). Unset\ndefaults to 2 hours, or none in print mode.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SwarmSection": {
+        "additionalProperties": false,
+        "properties": {
+          "max_concurrency": {
+            "description": "Optional cap on concurrent swarm subagents (unset = old ramp 5 + 1/700ms).",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timeout_ms": {
+            "description": "Per-subagent timeout in milliseconds (`0` disables it). Unset defaults\nto 2 hours, or none in print mode.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TaskKind": {
+        "description": "Task category persisted in task records.",
+        "enum": [
+          "process",
+          "agent",
+          "question"
+        ],
+        "type": "string"
+      },
       "TaskQuery": {
         "additionalProperties": false,
         "description": "`GET /api/v1/sessions/{id}/tasks` query.",
@@ -2503,6 +5434,151 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "TaskRecord": {
+        "description": "One durable background task record.",
+        "properties": {
+          "agent": {
+            "default": "",
+            "type": "string"
+          },
+          "command": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "detached": {
+            "default": false,
+            "type": "boolean"
+          },
+          "ended_at": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit_code": {
+            "default": null,
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind",
+            "default": "process"
+          },
+          "output_path": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_turn": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reported": {
+            "default": false,
+            "description": "Whether the terminal result was already reported (WaitFor/TaskStop or notification).",
+            "type": "boolean"
+          },
+          "session": {
+            "default": "",
+            "type": "string"
+          },
+          "started_at": {
+            "default": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus",
+            "default": "running"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "TaskStatus": {
+        "oneOf": [
+          {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed",
+              "timed_out"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "killed",
+            "description": "Stopped by the user / TaskStop (inline legacy manager).",
+            "type": "string"
+          },
+          {
+            "const": "stopped",
+            "description": "Stopped by the user / TaskStop (task manager).",
+            "type": "string"
+          }
+        ]
+      },
+      "TaskStopResponse": {
+        "additionalProperties": false,
+        "description": "`POST /sessions/{id}/tasks/{task}/stop`.",
+        "properties": {
+          "stopped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "type": "object"
+      },
+      "TasksResponse": {
+        "additionalProperties": false,
+        "description": "`GET /sessions/{id}/tasks`.",
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
         "type": "object"
       },
       "TerminalAttachBody": {
@@ -2532,7 +5608,9 @@
             "description": "`controller` or `observer`.",
             "type": "string"
           },
-          "snapshot": true
+          "snapshot": {
+            "$ref": "#/components/schemas/TerminalSnapshot"
+          }
         },
         "required": [
           "role",
@@ -2602,6 +5680,19 @@
         },
         "required": [
           "deleted"
+        ],
+        "type": "object"
+      },
+      "TerminalDetachedResponse": {
+        "additionalProperties": false,
+        "description": "`POST /api/v1/terminals/{id}/detach`.",
+        "properties": {
+          "detached": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detached"
         ],
         "type": "object"
       },
@@ -2745,6 +5836,45 @@
         ],
         "type": "object"
       },
+      "TerminalRows": {
+        "description": "A bounded read of visible rows.",
+        "properties": {
+          "bytes": {
+            "description": "Total bytes in `rows`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "More rows exist after this read.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "total",
+          "rows",
+          "truncated",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "TerminalRowsQuery": {
         "additionalProperties": false,
         "description": "`GET /api/v1/terminals/{id}/rows?start=&count=`.",
@@ -2767,6 +5897,199 @@
           }
         },
         "type": "object"
+      },
+      "TerminalSnapshot": {
+        "description": "Everything a client needs to render a terminal without the VT parser.",
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checkpoint": {
+            "description": "VT state that re-establishes the screen at `rows`/`cols`.",
+            "type": "string"
+          },
+          "cols": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "command": {
+            "type": "string"
+          },
+          "created_at_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cursor_col": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cursor_row": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eof": {
+            "type": "boolean"
+          },
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "foreground_pgid": {
+            "description": "Foreground process group leader of the TTY, when known.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "replay_end_offset": {
+            "description": "Absolute offset just past the newest byte.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "replay_start_offset": {
+            "description": "Absolute offset of the oldest byte kept in the replay tail.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "replay_truncated": {
+            "description": "The replay tail dropped older bytes (start_offset > 0).",
+            "type": "boolean"
+          },
+          "rows": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TerminalStatus"
+          },
+          "text": {
+            "description": "Plain screen text (visible rows, no escapes).",
+            "type": "string"
+          },
+          "title": {
+            "description": "Effective title: user title, else the VT title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_title": {
+            "description": "Explicit user rename.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vt_title": {
+            "description": "Title announced by the program (OSC 0/2).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "command",
+          "args",
+          "created_at_ms",
+          "rows",
+          "cols",
+          "cursor_row",
+          "cursor_col",
+          "text",
+          "checkpoint",
+          "replay_start_offset",
+          "replay_end_offset",
+          "replay_truncated",
+          "status",
+          "eof"
+        ],
+        "type": "object"
+      },
+      "TerminalStatus": {
+        "description": "Lifecycle status of a terminal.",
+        "oneOf": [
+          {
+            "properties": {
+              "pid": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "state": {
+                "const": "running",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The child exited (the PTY may still deliver buffered output).",
+            "properties": {
+              "code": {
+                "format": "int32",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "state": {
+                "const": "exited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Closed by the service.",
+            "properties": {
+              "state": {
+                "const": "closed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "TerminalTicketBody": {
         "additionalProperties": false,
@@ -2830,7 +6153,9 @@
         "description": "`GET /api/v1/terminals`.",
         "properties": {
           "terminals": {
-            "items": true,
+            "items": {
+              "$ref": "#/components/schemas/TerminalSnapshot"
+            },
             "type": "array"
           }
         },
@@ -2918,6 +6243,71 @@
         },
         "required": [
           "tools"
+        ],
+        "type": "object"
+      },
+      "TranscriptEntry": {
+        "additionalProperties": false,
+        "description": "One rendered transcript row (`GET /messages`).",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "payload": true,
+          "role": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ts": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "kind",
+          "role",
+          "ts",
+          "text",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "TrustLevel": {
+        "description": "Trust ladder: `unverified < trusted < verified < system`.",
+        "enum": [
+          "unverified",
+          "trusted",
+          "verified",
+          "system"
+        ],
+        "type": "string"
+      },
+      "TurnRecord": {
+        "description": "One `history/turns.jsonl` record: `{turn_seq, files:[...]}`.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FileEntry"
+            },
+            "type": "array"
+          },
+          "turn_seq": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn_seq"
         ],
         "type": "object"
       },
@@ -3074,6 +6464,60 @@
         ],
         "type": "object"
       },
+      "WorkspaceSection": {
+        "additionalProperties": false,
+        "properties": {
+          "additional_dirs": {
+            "description": "Additional directories allowed alongside the workspace root.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "WorkspaceView": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/workspaces`.",
+        "properties": {
+          "archived_count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session_count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "work_dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_dir",
+          "session_count",
+          "archived_count"
+        ],
+        "type": "object"
+      },
+      "WorkspacesResponse": {
+        "additionalProperties": false,
+        "description": "`GET /api/v1/workspaces`.",
+        "properties": {
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "workspaces"
+        ],
+        "type": "object"
+      },
       "WriterLease": {
         "description": "Exclusive writer lease for one session, bound to a client id.",
         "properties": {
@@ -3146,6 +6590,392 @@
         "tags": [
           "meta"
         ]
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "operationId": "GET_api_v1_account",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountStatusResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Managed account status",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/account/login/api-key": {
+      "post": {
+        "operationId": "POST_api_v1_account_login_api-key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountStatusResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Managed account API-key login",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/account/login/device": {
+      "post": {
+        "operationId": "POST_api_v1_account_login_device",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountLoginView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Start managed account device login",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/account/login/{id}": {
+      "get": {
+        "operationId": "GET_api_v1_account_login__id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountLoginView"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Poll managed account device login",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/account/logout": {
+      "post": {
+        "operationId": "POST_api_v1_account_logout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountLogoutResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Managed account logout",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
+    "/api/v1/account/usage": {
+      "get": {
+        "operationId": "GET_api_v1_account_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountUsageResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Managed account plan usage",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/account/userinfo": {
+      "get": {
+        "operationId": "GET_api_v1_account_userinfo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AccountUserInfoResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Managed account user profile",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
       }
     },
     "/api/v1/approvals": {
@@ -3573,7 +7403,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectionsResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -4098,7 +7930,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -4488,7 +8322,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/PluginsResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -4545,7 +8381,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/PluginsResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -4610,7 +8448,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/PluginsResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -4680,7 +8520,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/PluginsResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -5908,6 +9750,89 @@
         "x-required-grant": "interactive"
       }
     },
+    "/api/v1/sessions/{id}/btw": {
+      "post": {
+        "operationId": "POST_api_v1_sessions__id__btw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BtwBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SideAnswer"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Read-only side question (/btw)",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
     "/api/v1/sessions/{id}/cancel": {
       "post": {
         "operationId": "POST_api_v1_sessions__id__cancel",
@@ -5972,6 +9897,89 @@
         "x-required-grant": "interactive"
       }
     },
+    "/api/v1/sessions/{id}/compact": {
+      "post": {
+        "operationId": "POST_api_v1_sessions__id__compact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EventResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Run manual context compaction",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
     "/api/v1/sessions/{id}/cron": {
       "get": {
         "operationId": "GET_api_v1_sessions__id__cron",
@@ -5991,7 +9999,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/CronListResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -6061,7 +10071,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/CronJobView"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -6137,7 +10149,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/CronDeletedResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -6638,6 +10652,232 @@
         "x-required-grant": "interactive"
       }
     },
+    "/api/v1/sessions/{id}/goal": {
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Current durable goal",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      },
+      "patch": {
+        "operationId": "PATCH_api_v1_sessions__id__goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalActionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Pause, resume, cancel or block a goal",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      },
+      "post": {
+        "operationId": "POST_api_v1_sessions__id__goal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GoalResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Create or replace a goal",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "interactive"
+      }
+    },
     "/api/v1/sessions/{id}/history": {
       "get": {
         "operationId": "GET_api_v1_sessions__id__history",
@@ -6663,7 +10903,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/HistoryResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -6733,7 +10975,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/HistoryTurnResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -6803,7 +11047,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/HistoryRestoreResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7015,7 +11261,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/MemoryListResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7085,7 +11333,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/MemoryRecordResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7165,7 +11415,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/MemoryMutationResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7251,7 +11503,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/MemoryMutationResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7487,6 +11741,68 @@
       }
     },
     "/api/v1/sessions/{id}/queue": {
+      "get": {
+        "operationId": "GET_api_v1_sessions__id__queue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/QueueListResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Pending durable queue items",
+        "tags": [
+          "sessions"
+        ],
+        "x-required-grant": "read"
+      },
       "post": {
         "operationId": "POST_api_v1_sessions__id__queue",
         "parameters": [
@@ -7649,7 +11965,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/RuntimeView"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7806,7 +12124,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TasksResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -7876,7 +12196,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TaskStopResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -8744,7 +13066,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TerminalSnapshot"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -8871,7 +13195,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TerminalSnapshot"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -9023,7 +13349,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TerminalDetachedResponse"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -9257,7 +13585,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/ReplayRead"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -9411,7 +13741,9 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "data": true,
+                    "data": {
+                      "$ref": "#/components/schemas/TerminalRows"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"
@@ -9710,6 +14042,57 @@
           }
         },
         "summary": "Package, protocol and wire versions",
+        "tags": [
+          "meta"
+        ],
+        "x-required-grant": "read"
+      }
+    },
+    "/api/v1/workspaces": {
+      "get": {
+        "operationId": "GET_api_v1_workspaces",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WorkspacesResponse"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success envelope"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "summary": "Derived workspace directories",
         "tags": [
           "meta"
         ],

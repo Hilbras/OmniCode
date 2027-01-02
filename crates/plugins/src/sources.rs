@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
@@ -16,7 +17,7 @@ pub const INSTALLED_FILE: &str = "installed.json";
 pub const MANAGED_DIR: &str = "managed";
 
 /// One installed plugin record.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct InstalledPlugin {
     pub id: String,
     pub version: Option<String>,

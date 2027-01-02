@@ -1,6 +1,7 @@
 //! Search text extraction: which durable events are indexed, bounded text,
 //! query terms, snippets and time-bound parsing.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -9,7 +10,7 @@ use crate::limits::{
 };
 
 /// What a search hit represents (exposed as the `kind` filter).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SearchKind {
     User,

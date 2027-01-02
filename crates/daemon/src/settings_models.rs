@@ -9,8 +9,8 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConfigResponse {
-    /// Every section as JSON (`[providers.x]` becomes `providers.x`).
-    pub sections: Value,
+    /// Effective redacted config sections (`[providers.x]` becomes `providers.x`).
+    pub sections: omnicode_config::Config,
     /// Top-level sections locked by the managed document.
     pub managed: Vec<String>,
     pub user_path: String,

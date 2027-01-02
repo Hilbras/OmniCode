@@ -2,13 +2,14 @@
 //! report, continuation prompt and reminder text. Pure data + transitions so
 //! the agent tools, the SDK runtime and the TUI all share one definition.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub const MAX_GOAL_OBJECTIVE_LENGTH: usize = 4000;
 
 /// Old `GoalStatus`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GoalStatus {
     Active,
@@ -47,7 +48,7 @@ impl GoalStatus {
 }
 
 /// Who changed the goal (old `GoalActor`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GoalActor {
     User,
@@ -57,7 +58,7 @@ pub enum GoalActor {
 }
 
 /// Hard stop limits (old `GoalBudgetLimits`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalBudgetLimits {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,7 +86,7 @@ pub struct GoalBudgetReport {
 }
 
 /// Durable goal state (old `GoalState`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GoalState {
     pub goal_id: String,

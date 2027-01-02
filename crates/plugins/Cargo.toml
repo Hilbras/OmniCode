@@ -12,6 +12,7 @@ omnicode-config.workspace = true
 omnicode-mcp.workspace = true
 omnicode-hooks.workspace = true
 serde.workspace = true
+schemars.workspace = true
 serde_json.workspace = true
 serde_yaml_ng.workspace = true
 thiserror.workspace = true

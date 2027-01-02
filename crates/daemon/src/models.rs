@@ -16,6 +16,7 @@ pub use crate::fs_models::*;
 pub use crate::mcp_models::*;
 pub use crate::settings_models::*;
 pub use crate::terminal_models::*;
+pub use crate::view_models::*;
 
 /// `GET /healthz`, `GET /api/v1/health`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -52,6 +53,7 @@ pub struct Meta {
     pub grant: String,
     pub credential: String,
     pub started_at_ms: i64,
+    pub capabilities: CapabilitiesView,
 }
 
 /// `GET /api/v2/meta`.
@@ -220,7 +222,7 @@ pub struct ReleaseResponse {
 #[serde(deny_unknown_fields)]
 pub struct MessagesResponse {
     pub session_id: String,
-    pub entries: Vec<Value>,
+    pub entries: Vec<TranscriptEntry>,
     pub next_after: u64,
     pub has_more: bool,
     pub last_seq: u64,

@@ -1937,6 +1937,7 @@ version = "0.1.0"
 dependencies = [
  "blake3",
  "omnicode-kernel",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",
@@ -1964,6 +1965,7 @@ dependencies = [
  "blake3",
  "omnicode-protocol",
  "rusqlite",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",
@@ -2011,6 +2013,7 @@ name = "omnicode-memory"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",
@@ -2024,6 +2027,7 @@ dependencies = [
  "omnicode-config",
  "omnicode-hooks",
  "omnicode-mcp",
+ "schemars",
  "semver",
  "serde",
  "serde_json",
@@ -2070,6 +2074,7 @@ dependencies = [
  "getrandom 0.2.17",
  "libc",
  "portable-pty",
+ "schemars",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -2199,6 +2204,7 @@ version = "0.1.0"
 dependencies = [
  "libc",
  "omnicode-tools",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",

@@ -4,6 +4,7 @@
 //! status, provenance, evidence citations, timestamps, retention, legal hold,
 //! tags and supersession link. Trust-changing algebra lives in [`crate::trust`].
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::scope::ScopeView;
@@ -11,7 +12,7 @@ use crate::trust::TrustLevel;
 use crate::{MemoryError, limits};
 
 /// Who authored a memory. Agent-authored memories always start unverified.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Provenance {
     Agent,
@@ -30,7 +31,7 @@ impl Provenance {
 }
 
 /// Sensitivity classification. Secret memories never reach a provider.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Sensitivity {
     Normal,
@@ -47,7 +48,7 @@ impl Sensitivity {
 }
 
 /// Lifecycle status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryStatus {
     Active,
@@ -68,7 +69,7 @@ impl MemoryStatus {
 }
 
 /// Retention mode. Pinned records ignore expiry timestamps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Retention {
     Pinned,
@@ -90,7 +91,7 @@ impl Retention {
 }
 
 /// One citation backing a memory. `hash` is the content hash at capture time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MemoryEvidence {
     pub path: String,
     pub hash: String,
@@ -98,7 +99,7 @@ pub struct MemoryEvidence {
 }
 
 /// A stored memory record.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MemoryRecord {
     pub id: String,
     pub content: String,

@@ -4,6 +4,7 @@
 
 use omnicode_config::Config;
 use omnicode_providers::{Message, ModelRequest, Provider, StreamEvent};
+use schemars::JsonSchema;
 use serde_json::json;
 
 use crate::errors::SdkResult;
@@ -21,14 +22,14 @@ pub const TOOL_CALL_DISABLED_MESSAGE: &str = "Only the read-only tools Read, Gre
 pub const SIDE_QUESTION_SYSTEM_REMINDER: &str = "This is a side-channel conversation with the user. You should answer user questions directly.\n\nIMPORTANT:\n- You are a separate, lightweight instance.\n- The main agent continues independently; do not reference being interrupted.\n- You may use the read-only tools Read, Grep, and Glob to inspect files when\n  the answer depends on current file contents. All other tools are disabled\n  and will be rejected, even though their definitions are visible in this\n  request (they exist only for technical reasons — prompt cache).\n- Prefer answering from what you already know from the conversation and this\n  side-channel conversation; reach for the read-only tools only when needed.\n- Follow-up turns may happen in this side-channel conversation.\n- If you do not know the answer, say so directly.";
 
 /// One side-question exchange result.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, JsonSchema)]
 pub struct SideAnswer {
     pub text: String,
     pub thinking: String,
     pub tool_calls: Vec<SideToolCall>,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, JsonSchema)]
 pub struct SideToolCall {
     pub name: String,
     pub args: serde_json::Value,

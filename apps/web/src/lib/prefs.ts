@@ -1,9 +1,13 @@
-// Non-secret UI preferences (theme, locale) survive reloads in localStorage.
-// Storage may be unavailable (private mode, tests without DOM), so reads and
-// writes never throw.
+// Non-secret UI preferences (theme, style, locale, layout) survive reloads in
+// localStorage. Storage may be unavailable, so reads/writes never throw.
 
 export const PREF_THEME = 'omnicode.theme';
+export const PREF_STYLE = 'omnicode.style';
 export const PREF_LOCALE = 'omnicode.locale';
+export const PREF_SIDEBAR_WIDTH = 'omnicode.sidebarWidth';
+export const PREF_SIDEBAR_OPEN = 'omnicode.sidebarOpen';
+export const PREF_SHORTCUTS = 'omnicode.shortcuts';
+export const PREF_ONBOARDING = 'omnicode.onboarding.done';
 
 export function readPref(key: string): string | undefined {
   try {

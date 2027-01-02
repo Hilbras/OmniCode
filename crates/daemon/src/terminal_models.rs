@@ -1,8 +1,8 @@
 //! Request/response models of the terminal routes (spec 0054b).
 
+use omnicode_pty::TerminalSnapshot;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// `POST /api/v1/terminals`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -23,7 +23,7 @@ pub struct TerminalCreateBody {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TerminalsResponse {
-    pub terminals: Vec<Value>,
+    pub terminals: Vec<TerminalSnapshot>,
 }
 
 /// `GET /api/v1/terminals/{id}/rows?start=&count=`.
@@ -114,7 +114,7 @@ pub struct TerminalAttachBody {
 pub struct TerminalAttachResponse {
     /// `controller` or `observer`.
     pub role: String,
-    pub snapshot: Value,
+    pub snapshot: TerminalSnapshot,
 }
 
 /// `POST /api/v1/terminals/{id}/promote`.

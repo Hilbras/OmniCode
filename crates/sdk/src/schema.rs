@@ -120,6 +120,9 @@ fn ts_type(val: &Value) -> String {
     if let Some(r) = val.get("$ref").and_then(|v| v.as_str()) {
         return r.rsplit('/').next().unwrap_or("unknown").to_string();
     }
+    if let Some(c) = val.get("const") {
+        return ts_literal(c);
+    }
     if let Some(arr) = val.get("type").and_then(|v| v.as_array()) {
         return arr
             .iter()

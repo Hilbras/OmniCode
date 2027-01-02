@@ -1,132 +1,130 @@
 ---
 title: Web UI
-description: The browser renderer — sessions, streaming chat, approvals, panels and terminals over the local daemon.
+description: The browser renderer — sessions, rich chat, panels, settings, terminals and approvals over the local daemon.
 ---
 
 # Web UI
 
-`apps/web` is the browser renderer. It is a Vue 3 single-page app that talks **only** to the local
-daemon (`omnicode web` / hidden `omnicode daemon`) through the generated HTTP + WebSocket contract —
-it never reads session files or the engine directly, and it holds no credentials beyond the daemon
-token it was booted with.
+`apps/web` is the browser renderer. It is a Vue 3 single-page app that talks
+**only** to the local daemon (`omnicode web` / hidden `omnicode daemon`)
+through the generated HTTP + WebSocket contract — it never reads session files
+or the engine directly, and it holds no credentials beyond the daemon session
+cookie or the dev boot token.
 
 ## Running it
 
 ```bash
-omnicode web            # starts the daemon (if needed) and opens the browser
-omnicode web --no-open  # print the URL instead
+npm run web:build       # build the SPA into apps/web/dist
+omnicode web            # starts the daemon, discovers dist/, opens the app
+omnicode web --no-open  # print the bootstrap URL instead
 ```
 
-The daemon serves a bootstrap page that moves the token out of the URL fragment into a session
-cookie. When you develop the SPA instead of using that page, pass the daemon origin and token in the
-fragment — the app strips them from the address bar and keeps the token in memory only:
-
-```
-http://127.0.0.1:5175/#token=<daemon token>&api=http://127.0.0.1:4040
-```
+When `omnicode web` starts the daemon from this checkout (or with
+`OMNICODE_WEB_DIR=<dir>`), the daemon serves `apps/web/dist` at `/`. Opening
+the printed `#token=…` URL loads the SPA, which exchanges the fragment token
+for an HttpOnly session cookie, strips the fragment and talks same-origin
+thereafter. Without built assets the daemon keeps its fragment-exchange
+bootstrap page.
 
 ```bash
 npm run web:dev        # Vite dev server on :5175
+npm run web:test       # Vitest (happy-dom), 63 tests
+npm run web:typecheck  # vue-tsc via web-local TypeScript 5
+npm run web:lint       # Biome over web sources, tests, scripts and e2e
 npm run web:build      # production build in apps/web/dist
-npm run web:test       # Vitest (happy-dom)
-npm run web:typecheck  # vue-tsc against tsconfig.json (web-local TypeScript 5)
-npm run web:lint       # Biome over the web sources, tests, scripts and e2e
-npm run web:e2e        # Playwright e2e against the scripted daemon (3 specs)
+npm run web:budget     # bundle budget gate (run after build)
+npm run web:e2e        # Playwright e2e (4 specs) against the scripted daemon
 ```
+
+Dev-server boot uses the fragment origin override:
+`http://127.0.0.1:5175/#token=<token>&api=http://127.0.0.1:4040`.
 
 ## What it does
 
 | Area | Behaviour |
 | --- | --- |
-| **Sessions** | Sidebar list with title search, new chat, active highlight, live/offline indicator |
-| **Chat** | Streaming transcript: user/assistant/tool cards, collapsible thinking, escaped markdown, token counter, notices (compaction, budgets, goals) |
-| **Composer** | Enter sends, Shift+Enter adds a newline, inline errors, current `seq` |
-| **Approvals** | Four choices in the TUI's order with **Reject preselected**, keys `1`–`4` / `Enter` / `Esc`, reject-with-feedback |
-| **Questions** | One tab per question plus review/submit, single/multi select, an implicit "Other" free-text answer |
-| **Plan review** | Approve the plan or request changes with required feedback |
-| **Terminal** | xterm.js bound to a daemon PTY over the `/ws` binary frame protocol (input, resize, EOF, exit); loaded lazily as its own chunk |
-| **Files** | Read-only workspace browser and file preview through the policy-checked FS routes; refusals show the policy verdict (`outside`/`hard_denied`/`sensitive`) |
-| **Search** | Transcript search over the kernel index with session scope, kind filters, honest completeness and opening a hit's session |
-| **Usage** | Event cursor, context tokens and the session's live `/runtime` flags |
-| **MCP** | List servers, add a stdio server, enable/disable, remove, test, start OAuth in a new tab |
-| **Skills & plugins** | Catalog with source/trust, plugin enable/disable, loader diagnostics |
-| **Memory** | Status filter, confirm (unverified → trusted), forget with a reason |
-| **Tasks & settings** | Background tasks of the session; persisted theme (light/dark) and language (English/中文), default model and provider rows |
-
-Destructive provider and MCP credential editing stays in the TUI and CLI for now.
+| **Shell** | Resizable/collapsible sidebar (220–480 px, persisted), main view, tabbed right dock, resizable bottom terminal dock, session deep links (`?session=`), responsive tablet layout, toasts, auth/onboarding hosts |
+| **Sessions & workspaces** | Open/Done/Workspaces tabs, workspace grouping derived from `work_dir`, persisted labels/pins, new chat (global/in workspace), rename, pin, archive/restore, delete, fork, undo, JSON export |
+| **Chat** | Event-cursor history replay (up to 5000 events) + live streaming through one pure projector; user/assistant/tool cards; thinking blocks; goal/todo dock; queued items; find-in-transcript; copy/edit/fork actions; jump-to-bottom; virtualized large transcripts |
+| **Markdown & code** | `marked` rendered through a strict DOM allowlist sanitizer (no scripts/iframes/styles/event handlers/unsafe URLs); lazy Shiki highlighting via language allowlist; ANSI-stripped tool output |
+| **Tools** | Specialized cards for Read, Write/Edit/Patch diffs, Bash, Grep/Glob, WebSearch/Fetch, Agent, AskUser, Task/Cron, Skill/Memory/Todo/Goal/Plan/Notify and a safe generic fallback |
+| **Composer** | Enter sends, Shift+Enter newline, input history, slash menu (`/compact`, `/btw`, `/goal`, `/model`, `/plan`, `/permissions`, `/new`, `/fork`, `/undo`, `/help`), `@` file mentions, attachments (paste/drop/picker, 8 MiB cap), model picker, permission mode, plan toggle, context chip; while busy: queue/steer toggle + stop |
+| **Approvals & questions** | Four approval choices with Reject preselected; question tabs/single/multi/Other/review; plan review; all round-trip through the broker |
+| **Nodes** | Workspace files with policy verdicts, read-only preview and editor save (`PUT …/fs/file`), workspace root selector; diff panel; history panel with turn restore; tasks + cron panel; usage/runtime; memory confirm/forget; skills detail/activate; plugins; MCP full admin; `/btw`; goals; admin debug |
+| **Terminal** | Lazy xterm.js bound to daemon PTY over `/ws` binary frames; multi-terminal tabs, controller/observer role toggle, selection quote, reconnect, reduced-motion cursor |
+| **Settings** | Searchable tabs: General/Appearance, Providers (add/edit/remove/check/discover/refresh, write-only keys), Account (device login polling, API-key login, logout, profile, usage), Agent/Advanced/Experiments (redacted config, managed locks, experiment toggles), Skills, MCP, Plugins, Connectors, Shortcuts (capture/validate/reset), Archived, About |
+| **Auth & onboarding** | Server auth dialog on 401 / explicit login via `/auth/exchange`; first-run wizard (language/theme/provider/workspace/first session) |
+| **Panels** | Right-dock tabs with drag reorder, close/close-others/close-right, launcher gated by `/meta` capabilities, resize and persistence through `/gui/state` |
 
 ## How it is wired
 
 ```
 apps/web/src/
-  api/client.ts, api/models.ts   generated contract copies (byte-pinned to specs/daemon)
-  api/daemon.ts                  envelope, DaemonError, identity headers, WS ticket + cursor reconnect
-  i18n/                          en + zh dictionaries, reactive t(key, vars), persisted locale
-  lib/events.ts                  one pure applyEvent(state, event) reducer (replay == live)
-  lib/prefs.ts                   localStorage prefs (theme, locale) with safe fallbacks
-  lib/terminalFrames.ts          /ws terminal binary codec (mirrors the daemon byte for byte)
-  lib/markdown.ts                escaped markdown (model output is never trusted markup)
-  stores/                        Pinia: sessions, chat, config, tasks, ui, interactions, terminals
-  features/                      shell, chat, composer, approvals, questions, plan, panels (incl. files)
+  api/          generated client/models (pinned), daemon.ts (envelope/auth/abort),
+                transport.ts (WS multiplexer/cursors/heartbeat/backoff), routes*.ts
+  design/       tokens in style.css (studio default + oc-2 alternate), ui primitives/icons
+  stores/       ui, sessions, runtime, chat, config, interactions, panels, terminals,
+                tasks, workspaces, btw, toasts
+  features/     shell, chat, composer, tools, panels, panel host/dock, settings,
+                auth, onboarding, interactions
+  lib/          events.ts + eventsHelpers.ts (projector), markdown, highlight, diff,
+                keymap, panels registry, guiState, prefs, boot, terminalFrames
 ```
 
-- **One reducer.** Replay and live frames run through the same `applyEvent`; it is pure
-  (copy-on-write), moves the `seq` cursor forward only, and turns unknown event kinds into a notice
-  instead of dropping them. A test asserts replaying a prefix then the rest equals replaying it all.
-- **Generated contract, never hand-written types.** `api/client.ts` and `api/models.ts` are copies of
-  `specs/daemon/client.ts` and `specs/daemon/client-http.ts`, and a test fails when they drift.
-  Regenerate with `omnicode daemon schema --out specs/daemon` and re-copy both files.
-- **Runtime frame guards.** The generated frame interfaces declare `type: string` (not a literal
-  union), so `ServerFrame` does not narrow in TypeScript; the client exposes `isEventFrame`,
-  `isApprovalRequest`, `isApprovalResolved`, `isQuestionRequest` and `isQuestionResolved` instead.
-- **Reconnect.** The socket subscribes with an `after` cursor and reconnects with capped exponential
-  backoff (1 s → 15 s), resuming from the last applied `seq`; the reducer makes the replay
-  idempotent and the connection indicator follows the socket state.
-- **i18n and preferences.** `t(key, vars)` reads a reactive locale, so switching language in
-  Settings re-renders the shell; dictionaries are kept in key + placeholder parity by a test.
-  Theme (`omnicode.theme`) and locale (`omnicode.locale`) persist in localStorage and are applied
-  before mount; `<html lang>` follows the locale.
-- **Terminal frames.** `[kind][id_len][terminal id][payload]` — `0x01` output (`seq u64`), `0x02`
-  EOF, `0x03` exit (`i32::MIN` = none), `0x04` resized; client `0x10` input, `0x11` resize. Input and
-  resize are controller-only, which the daemon enforces. The xterm panel is lazy-loaded, so xterm
-  ships as its own `TerminalPanel-*.js` chunk (~337 kB / ~85 kB gzip) while the initial shell stays
-  ~133 kB / ~47 kB gzip.
+- **One projector.** Replay and live events share the pure `applyEvent`; unknown
+  kinds become notices instead of being dropped. `stores/chat.ts` loads history
+  via `/sessions/{id}/events` and connects from the last applied `seq`.
+- **One socket.** `api/transport.ts` multiplexes session subscriptions with
+  per-session cursors, heartbeat pings, jittered reconnect (1 s→15 s) and
+  `subscriber_overflow` resync. The client refreshes `/sessions/{id}/runtime`,
+  goal and queue state on session open.
+- **Generated contract.** `api/client.ts`/`api/models.ts` are byte-identical
+  copies of `specs/daemon/{client.ts,client-http.ts}`, pinned by
+  `tests/generated.test.ts`. The generated WS frame union now has literal
+  `type` tags and an `EventPayloadMap`; regenerate with
+  `omnicode daemon schema --out specs/daemon` and re-copy both files.
+- **Persistence.** Non-secret UI state lives in daemon `/gui/state` under
+  `web.*` keys (workspace labels, pins, per-session panel tabs/dock sizes)
+  with a localStorage cache; domain truth stays in the kernel event log.
+- **Auth.** Cookie mode (same-origin daemon) or dev bearer mode (`#api=`).
+  The token never enters localStorage; 401 responses invoke the auth dialog.
+- **Design.** Default `studio` theme is warm neutral with a gold accent (light
+  `#fafaf7`/`#f3f1ea`/`#1c1a16`/`#b87f24`, dark `#0d0b08`/`#15120c`/`#f3efe3`/
+  `#e5b94a`); `data-style="oc2"` keeps the alternate neutral palette. Fonts
+  are self-hosted via `@fontsource-variable` (Schibsted Grotesk, JetBrains
+  Mono); reduced-motion disables caret/cursor/transition animation.
 
-## Design tokens
+## Delivery & security
 
-The palette and semantic tokens mirror the reference renderer: a 12-step grey ramp with alpha
-variants, a per-theme palette (`neutral`, `ink`, `primary`, `accent`, `success`, `warning`, `error`,
-`info`, `diffAdd`, `diffDelete`) and semantic groups (`background-*`, `text-*`, `icon-*`,
-`border-*`, `surface-*`) with hover/selected/disabled/focus states. Type is 13/14/16/20 px at
-weights 440/530/670 (Inter), radii run 2–10 px plus a 12 px dock, and the shell uses the dock layout:
-a padded canvas with rounded dock surfaces and hairline borders. Light and dark themes switch through
-`data-theme` on `<html>` and persist in localStorage; the terminal re-colours on theme change and
-disables its cursor blink under `prefers-reduced-motion`. The shell is responsive down to tablet
-widths (sidebar narrows at 1024 px / 860 px) and a collapsed sidebar keeps a labelled reopen control.
+- The daemon serves built assets with immutable cache headers for hashed
+  files, `no-store` for `index.html`, CSP (`script-src 'self'`, no framing,
+  self/data/blob images), `nosniff`, `no-referrer` and `X-Frame-Options: DENY`.
+  Static path decoding rejects traversal, backslashes and NUL.
+- Bundle budgets (`npm run web:budget`): initial JS ≤250 KiB gz, initial CSS
+  ≤60 KiB gz, max chunk ≤500 KiB gz / 2 MiB raw, no production source maps.
+  Shiki language chunks are optional and lazy-loaded.
+- Markdown/tool/file output is escaped or DOM-sanitized; tests pin XSS vectors,
+  URL protocol filtering and `rel=noopener`.
 
-## Testing
+## Capability matrix / limits
 
-`npm run web:test` runs Vitest with happy-dom (36 tests): reducer determinism and replay-prefix
-equality, the stores, the generated-contract pin, the dialog state machines and their round trips
-through the daemon routes, the terminal frame codec, i18n parity/persistence, theme persistence and
-shell accessibility (collapsed-sidebar control, `aria-pressed`, Chinese labels), the files panel
-(listing, navigation, preview and `forbidden_path` verdicts) and search scoping, plus a shell smoke
-test that mounts the app against a fake client, sends a prompt and asserts the streamed markdown
-answer and a tool card.
+| Surface | Status |
+| --- | --- |
+| Chat, composer, approvals/questions/plan review, tools, files, diff, history, tasks/cron, memory, skills, plugins, MCP, usage, goals, `/btw`, settings, providers, account, onboarding, terminals (controller/observer), panel dock | Available in web |
+| Embedded browser workspace, screenshot/pin/capture host | Gated: requires the Wave 5 browser/computer-use backend or native shell; panel shows an honest notice |
+| Remote control tunnel, hosts/SSH, channels | Hidden/gated until W4 remote-control/channels |
+| Custom titlebar/tray/vibrancy/global OS shortcuts/updater | Native Rust desktop (W4), not the browser renderer |
+| Queue item dismissal | Daemon lists pending queue items and admits them; per-item dismissal is not exposed by the current SDK |
+| Attachments | Uploaded through session uploads and referenced in the prompt suffix; provider-native attachment staging is not yet in the prompt route |
 
-`npm run web:e2e` runs the Playwright suite (`apps/web/e2e/chat.spec.ts`, 3 specs) against a
-scripted HTTP + WebSocket daemon (`e2e/mock-daemon.ts`) serving the generated contract shapes:
-a full streamed chat turn followed by a dropped socket that reconnects from the last applied `seq`,
-theme/locale persistence across a reload, and the files panel previewing a file and showing a policy
-refusal. Locally set `PLAYWRIGHT_CHROMIUM_PATH` to reuse an installed Chromium-family browser;
-otherwise run `npx playwright install chromium` (CI does this).
+## Tests
 
-## Notes and limits
-
-- The token lives in memory only; localStorage holds only the non-secret theme and locale
-  preferences.
-- The transcript list is plain, not virtualized yet (fine for typical sessions).
-- `/providers` and `/models` are not typed in the generated contract yet, so the settings panel keeps
-  a documented local interface until the daemon types those responses.
-- The files panel is a read-only preview (no editor save yet); the daemon already exposes
-  `PUT …/fs/file` for a later editor pass.
+- Vitest (63 tests across 14 files): existing reducer/store/dialog/terminal/
+  i18n/files/ui/shell suites plus transcript extras, markdown sanitizer/diff,
+  keymap, client core (envelope/errors/401/guards/gui-state/panels/toasts) and
+  tool/message/virtual-list components.
+- Playwright (4 specs): streamed chat + cursor reconnect, theme/locale reload
+  persistence, files policy errors, right-dock files open/close via shortcut.
+- `tests/web_assets.rs` (daemon) covers serving/CSP/traversal/fallback;
+  `tests/parity_routes.rs` covers capabilities, workspaces, queue, goals,
+  `/btw` validation, grants and account routes.

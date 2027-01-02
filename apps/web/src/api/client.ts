@@ -56,16 +56,42 @@ export interface SdkEvent {
   ts: number;
 }
 
+export interface TerminalSnapshot {
+  args: string[];
+  checkpoint: string;
+  cols: number;
+  command: string;
+  created_at_ms: number;
+  cursor_col: number;
+  cursor_row: number;
+  cwd?: string | null;
+  eof: boolean;
+  exit_code?: number | null;
+  foreground_pgid?: number | null;
+  id: string;
+  replay_end_offset: number;
+  replay_start_offset: number;
+  replay_truncated: boolean;
+  rows: number;
+  status: TerminalStatus;
+  text: string;
+  title?: string | null;
+  user_title?: string | null;
+  vt_title?: string | null;
+}
+
+export type TerminalStatus = unknown;
+
 export interface ApprovalDecisionFrame {
   decision: ApprovalDecision;
   id: string;
   reason?: string | null;
-  type: string;
+  type: "approval_decision";
 }
 
 export interface ApprovalRequestFrame {
   request: ApprovalView;
-  type: string;
+  type: "approval_request";
 }
 
 export interface ApprovalResolvedFrame {
@@ -75,42 +101,42 @@ export interface ApprovalResolvedFrame {
   reason?: string | null;
   session_id: string;
   timed_out?: boolean | null;
-  type: string;
+  type: "approval_resolved";
 }
 
 export interface ErrorFrame {
   code: string;
   message: string;
   path?: string | null;
-  type: string;
+  type: "error";
 }
 
 export interface EventFrame {
   event: SdkEvent;
   session_id: string;
-  type: string;
+  type: "event";
 }
 
 export interface PingFrame {
   id?: unknown;
-  type: string;
+  type: "ping";
 }
 
 export interface PongFrame {
   id?: unknown;
-  type: string;
+  type: "pong";
 }
 
 export interface QuestionAnswerFrame {
   answers?: unknown;
   dismissed?: boolean | null;
   id: string;
-  type: string;
+  type: "question_answer";
 }
 
 export interface QuestionRequestFrame {
   request: QuestionView;
-  type: string;
+  type: "question_request";
 }
 
 export interface QuestionResolvedFrame {
@@ -121,14 +147,14 @@ export interface QuestionResolvedFrame {
   reason?: string | null;
   session_id: string;
   timed_out?: boolean | null;
-  type: string;
+  type: "question_resolved";
 }
 
 export interface SubscribeFrame {
   after?: number | null;
   kinds?: unknown[] | null;
   session_id: string;
-  type: string;
+  type: "subscribe";
 }
 
 export interface SubscribedFrame {
@@ -136,7 +162,7 @@ export interface SubscribedFrame {
   following: boolean;
   replay_count: number;
   session_id: string;
-  type: string;
+  type: "subscribed";
   watermark: number;
 }
 
@@ -144,34 +170,34 @@ export interface TerminalAttachFrame {
   offset?: number | null;
   terminal_id: string;
   ticket: string;
-  type: string;
+  type: "terminal_attach";
 }
 
 export interface TerminalAttachedFrame {
   role: string;
-  snapshot: unknown;
+  snapshot: TerminalSnapshot;
   terminal_id: string;
-  type: string;
+  type: "terminal_attached";
 }
 
 export interface TerminalDetachFrame {
   terminal_id: string;
-  type: string;
+  type: "terminal_detach";
 }
 
 export interface TerminalDetachedFrame {
   terminal_id: string;
-  type: string;
+  type: "terminal_detached";
 }
 
 export interface UnsubscribeFrame {
   session_id: string;
-  type: string;
+  type: "unsubscribe";
 }
 
 export interface UnsubscribedFrame {
   session_id: string;
-  type: string;
+  type: "unsubscribed";
 }
 
 /** Text frame sent by the client on /ws. */
@@ -179,3 +205,234 @@ export type ClientFrame = PingFrame | SubscribeFrame | UnsubscribeFrame | Approv
 
 /** Text frame received from the daemon on /ws. */
 export type ServerFrame = PongFrame | SubscribedFrame | UnsubscribedFrame | EventFrame | ErrorFrame | ApprovalRequestFrame | ApprovalResolvedFrame | QuestionRequestFrame | QuestionResolvedFrame | TerminalAttachedFrame | TerminalDetachedFrame;
+
+export interface TodoItemPayload {
+  status?: string;
+  title?: string;
+}
+
+export interface ToolCallRef {
+  args?: unknown;
+  id?: string;
+  name?: string;
+}
+
+export interface UsagePayload {
+  cache_read_tokens?: number | null;
+  cache_write_tokens?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+}
+
+export interface ApprovalDecidedPayload {
+  approval_id?: string;
+  decision?: string;
+  fingerprint?: string | null;
+  reason?: string | null;
+}
+
+export interface ApprovalRequestedPayload {
+  action?: string;
+  approval_id?: string;
+  args?: unknown;
+  tool_call_id?: string;
+  tool_name?: string;
+}
+
+export interface AssistantDeltaPayload {
+  text?: string | null;
+  thinking?: string | null;
+}
+
+export interface AssistantMessagePayload {
+  id?: string | null;
+  partial?: boolean;
+  stop?: unknown;
+  text?: string;
+  thinking?: string | null;
+  tool_calls?: ToolCallRef[];
+  usage?: UsagePayload | null;
+}
+
+export interface BudgetReachedPayload {
+  limit?: string | null;
+  reason?: string | null;
+  spent?: unknown;
+}
+
+export interface CompactionAppliedPayload {
+  compacted_count?: number | null;
+  context_summary?: string | null;
+  fallback?: boolean | null;
+  instruction?: string | null;
+  partial?: boolean;
+  summary?: string | null;
+  tokens_after?: number | null;
+  tokens_before?: number | null;
+}
+
+export interface FileChangedPayload {
+  after_hash?: string | null;
+  before_hash?: string | null;
+  op?: string;
+  path?: string;
+  turn_seq?: number;
+}
+
+export interface GoalUpdatedPayload {
+  goal?: unknown;
+  kind?: string | null;
+  reason?: string | null;
+}
+
+export interface GuardStoppedPayload {
+  guard?: string;
+  reason?: string;
+}
+
+export interface HookDecisionPayload {
+  event?: string | null;
+  matched?: number | null;
+  outcomes?: unknown[];
+  target?: string | null;
+}
+
+export interface InboxDeliveredPayload {
+  item_id?: string | null;
+  text?: string | null;
+}
+
+export interface InboxEnqueuedPayload {
+  item?: unknown;
+  item_id?: string | null;
+  text?: string | null;
+}
+
+export interface MemoryUpdatedPayload {
+  action?: string | null;
+  id?: string | null;
+  record?: unknown;
+}
+
+export interface NotePayload {
+  btw?: unknown;
+  cancel_requested?: boolean | null;
+  compact_requested?: boolean | null;
+  error?: string | null;
+  error_class?: string | null;
+  error_detail?: unknown;
+  permission_mode?: string | null;
+  phase?: string | null;
+  plan_entered?: boolean | null;
+  plan_exited?: boolean | null;
+  plan_mode?: boolean | null;
+  retries_exhausted?: boolean | null;
+  steps?: number | null;
+  todo_reminder?: boolean | null;
+  turn_outcome?: string | null;
+  usage?: UsagePayload | null;
+  usage_anchor?: unknown;
+}
+
+export interface PromptSubmittedPayload {
+  hidden?: boolean;
+  origin?: unknown;
+  source?: string;
+  synthetic?: boolean;
+  text?: string;
+}
+
+export interface RetryScheduledPayload {
+  at?: number | null;
+  attempt?: number | null;
+  class?: string | null;
+  delay_ms?: number | null;
+  durable?: boolean | null;
+  step?: number | null;
+}
+
+export interface SessionRenamedPayload {
+  title?: string;
+}
+
+export interface SkillActivatedPayload {
+  body?: string | null;
+  kind?: string | null;
+  name?: string | null;
+  skill_name?: string | null;
+}
+
+export interface TodoItemPayload {
+  status?: string;
+  title?: string;
+}
+
+export interface TodoUpdatedPayload {
+  kind?: string | null;
+  todos?: TodoItemPayload[];
+}
+
+export interface ToolCallPayload {
+  assistant_message_id?: string | null;
+  calls?: ToolCallRef[];
+}
+
+export interface ToolCallRef {
+  args?: unknown;
+  id?: string;
+  name?: string;
+}
+
+export interface ToolResultPayload {
+  assistant_message_id?: string | null;
+  cached?: boolean;
+  call_id?: string;
+  is_error?: boolean;
+  metadata?: unknown;
+  name?: string;
+  output?: string;
+  output_path?: string | null;
+  structured_output?: unknown;
+  truncated?: boolean;
+}
+
+export interface TurnDiffPayload {
+  files?: unknown[];
+  turn_seq?: number;
+}
+
+export interface UsagePayload {
+  cache_read_tokens?: number | null;
+  cache_write_tokens?: number | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+}
+
+/** Known durable event kinds mapped to their payload shape. */
+export interface EventPayloadMap {
+  prompt_submitted: PromptSubmittedPayload;
+  assistant_delta: AssistantDeltaPayload;
+  assistant_message: AssistantMessagePayload;
+  tool_call: ToolCallPayload;
+  tool_result: ToolResultPayload;
+  approval_requested: ApprovalRequestedPayload;
+  approval_decided: ApprovalDecidedPayload;
+  todo_updated: TodoUpdatedPayload;
+  goal_set: GoalUpdatedPayload;
+  goal_updated: GoalUpdatedPayload;
+  compaction_applied: CompactionAppliedPayload;
+  file_changed: FileChangedPayload;
+  turn_diff: TurnDiffPayload;
+  retry_scheduled: RetryScheduledPayload;
+  guard_stopped: GuardStoppedPayload;
+  skill_activated: SkillActivatedPayload;
+  note: NotePayload;
+  memory_updated: MemoryUpdatedPayload;
+  hook_decision: HookDecisionPayload;
+  inbox_enqueued: InboxEnqueuedPayload;
+  inbox_delivered: InboxDeliveredPayload;
+  session_renamed: SessionRenamedPayload;
+  budget_reached: BudgetReachedPayload;
+}
+
+export type KnownEventKind = keyof EventPayloadMap;

@@ -1,6 +1,7 @@
 //! Server → client WebSocket frames: typed structs that serialize straight to
 //! the wire (`contract.rs` parses the other direction).
 
+use omnicode_pty::TerminalSnapshot;
 use omnicode_sdk::approvals::ApprovalDecision;
 use omnicode_sdk::events::SdkEvent;
 use schemars::JsonSchema;
@@ -121,7 +122,7 @@ pub struct TerminalAttachedFrame {
     pub terminal_id: String,
     /// `controller` or `observer`.
     pub role: String,
-    pub snapshot: Value,
+    pub snapshot: TerminalSnapshot,
 }
 
 /// `{"type":"terminal_detached","terminal_id"}`.

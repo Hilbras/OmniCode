@@ -83,7 +83,7 @@ pub fn transcript(state: &DaemonState, session_id: &str, limit: usize) -> Result
         .handle
         .events_after(0, &omnicode_sdk::EventFilter::all())
         .map_err(crate::service::map_sdk_error)?;
-    let mut entries: Vec<Value> = events
+    let mut entries: Vec<crate::view_models::TranscriptEntry> = events
         .iter()
         .filter_map(crate::routes::messages::transcript_entry)
         .collect();

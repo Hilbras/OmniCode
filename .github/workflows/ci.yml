@@ -55,6 +55,7 @@ jobs:
       - run: npm run web:typecheck
       - run: npm run web:lint
       - run: npm run web:build
+      - run: npm run web:budget
       - run: npx playwright install --with-deps chromium
       - run: npm run web:e2e
 

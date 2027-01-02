@@ -1,6 +1,7 @@
 //! Search result types, query filters and scan limits shared by the kernel
 //! search projection, the SDK layer and host tool ports.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::limits::{
@@ -98,7 +99,7 @@ fn nonempty(value: Option<String>) -> Option<String> {
 
 /// One search hit. `message_id` is the stable `<session_id>:<seq>` identifier
 /// used for browse-around requests.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchHit {
     pub session_id: String,
     pub agent_id: String,

@@ -10,6 +10,7 @@ description = "OmniCode kernel — append-only wire log, BLAKE3 chain, CAS, SQLi
 [dependencies]
 omnicode-protocol.workspace = true
 serde.workspace = true
+schemars.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 blake3.workspace = true

@@ -4,6 +4,9 @@ Status: **0026a implemented 2027-01-01**; **0026b implemented 2027-01-01** (appr
 plan-review dialogs and the panel set); **0026c implemented 2027-01-01** (en/zh i18n, files
 panel, persisted theme/locale, a11y + responsive tablet, lazy xterm chunk, Playwright e2e).
 
+> Advanced parity (WEB program, 2027-01-02) continues in `0055-daemon-web-contract.md` and
+> `0026d-web-foundation.md` through `0026i-web-quality.md`.
+
 Behavior reference: `.tmp/plan/archive/15-web-ui.md` (behavior only; nothing was ported).
 
 ## Requirements

@@ -19,8 +19,12 @@ use crate::state::DaemonState;
 
 fn view(home: &std::path::Path) -> Result<ConfigResponse, crate::error::ApiError> {
     let layered = load_config(home)?;
+    let sections = crate::routes::typed::<omnicode_config::Config>(
+        settings::sections(&layered),
+        "config sections",
+    )?;
     Ok(ConfigResponse {
-        sections: settings::sections(&layered),
+        sections,
         managed: layered.managed_sections(),
         user_path: home.join("config.toml").display().to_string(),
         managed_path: layered
