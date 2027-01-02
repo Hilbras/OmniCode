@@ -5,6 +5,50 @@ description: Release history and notable changes.
 
 # Changelog
 
+## Unreleased — Full-project integration verification (CHK-01..10 / spec 0056)
+
+- **Static consistency gate**: `scripts/check-project.mjs` (`npm run check:project`,
+  `--self-test`) verifies workspace members exist and appear in AGENTS/README crate tables,
+  npm scripts referenced by docs exist, docs-site sidebar slugs and relative Markdown links
+  resolve, generated web contract copies are byte-identical to `specs/daemon/client*.ts`, and
+  CI contains every verification gate; wired into the CI Rust Guards step.
+- **Route/auth/method matrix**: `crates/daemon/tests/route_matrix.rs` walks every OpenAPI
+  operation against the live router with a concrete path (`{turn}` numeric, others `x`),
+  asserting non-public routes return `401 unauthorized` unauthenticated, public routes are
+  mounted, read-grant cookies pass read routes and get `403 forbidden_grant` on
+  interactive/admin routes, unknown paths are `404` and wrong methods `405` (rate limit
+  disabled for the burst).
+- **Real provider through the daemon**: `crates/daemon/tests/common/provider.rs` mock SSE
+  provider + `full_turn.rs`: session create → WS subscribe → prompt `wait:true` → real
+  SDK/agent loop → provider → kernel → live WS events → `/messages`, `/events`, `/export`,
+  `/runtime`; late-subscriber replay and second-turn provider history.
+- **Real tool approval/deny + history**: `tool_flow.rs` (manual mode, file restore enabled):
+  mock provider Read + Write on a pre-existing workspace file; approval request over WS; HTTP
+  allow rewrites the file; `approval_decided`/`tool_call`/`tool_result` events; history
+  turn/diff and drift-checked restore returns pre-turn bytes via `/fs/file`; denied Write
+  creates no file and the denial reaches the provider before the final reply.
+- **CLI daemon process**: `apps/cli/tests/daemon_live.rs` spawns `omnicode web --no-open`
+  with temp home/workspace/SPA assets and a mock provider, verifying served SPA CSP/cache
+  headers, `capabilities.web_ui`, HttpOnly cookie exchange, cookie-only session + real prompt
+  turn, `/messages`, and graceful `/api/v1/shutdown` exit 0.
+- **Live browser full-stack e2e**: `apps/web/e2e/live-daemon.ts`, `live.spec.ts`,
+  `playwright.live.config.ts`, `npm run web:e2e:live` (default `web:e2e` ignores it):
+  built SPA served by the real daemon; `#token=` exchanged for cookie and stripped; CSP; real
+  provider reply rendered + reload replay; manual-mode Write approval dialog calls the broker,
+  writes the workspace file and shows it in Files. CI adds a `Live daemon + SPA e2e` job
+  building `omnicode` + web dist and running Playwright Chromium.
+- **Contract usage**: `apps/web/tests/contract_usage.test.ts` verifies every API path template
+  in web route modules maps to an OpenAPI path and that parity/surface DTOs exist.
+- **Orchestration/docs**: `scripts/check-all.mjs` (`npm run verify` fast stages:
+  project/guards/prompt-surface/web typecheck+lint+test+build+budget/docs/e2e; `npm run
+  verify:full` adds SDK+daemon schema drift, rustfmt, clippy, workspace tests and live e2e;
+  `--list`/`--skip-rust`/`--skip-e2e`); new `docs/project/verification.md` + site sidebar +
+  README/contribute/web guide/AGENTS links.
+- Tests: new Rust tests route_matrix 2, full_turn 1, tool_flow 1, daemon_live 1 (total 1540
+  across 375 binaries); Vitest 65 across 15 files; Playwright 6 specs (4 mock + 2 live).
+- Verified: full workspace tests, fmt, clippy `-D warnings`, schema drift, guards,
+  check-project/self-test, `npm run verify`, live e2e, docs site (38 pages).
+
 ## Unreleased — Advanced web renderer parity (WEB-01..23 / specs 0055 + 0026d–i)
 
 - **Daemon SPA hosting (`crates/daemon/src/web.rs`, 0055)**: validates `apps/web/dist`

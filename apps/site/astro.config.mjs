@@ -80,6 +80,7 @@ export default defineConfig({
           items: [
             { label: 'Roadmap', slug: 'project/roadmap' },
             { label: 'Contributing', slug: 'project/contributing' },
+            { label: 'Verification', slug: 'project/verification' },
             { label: 'Changelog', slug: 'project/changelog' },
           ],
         },

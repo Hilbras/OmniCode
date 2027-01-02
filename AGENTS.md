@@ -52,6 +52,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check
 cargo audit
+node scripts/check-project.mjs
 node scripts/guard-file-size.mjs
 node scripts/guard-legacy-naming.mjs
 node scripts/guard-layering.mjs
@@ -64,6 +65,9 @@ npm run web:lint
 npm run web:build
 npm run web:budget
 npm run web:e2e
+npm run web:e2e:live
+npm run verify
+npm run verify:full
 npm run site:build
 ```
 

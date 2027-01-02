@@ -8,6 +8,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['live.spec.ts'],
   timeout: 30_000,
   fullyParallel: false,
   workers: 1,

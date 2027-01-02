@@ -20,9 +20,13 @@
     "site:build": "npm run build --workspace @omnicode/site",
     "web:test": "npm run test --workspace @omnicode/web",
     "web:typecheck": "npm run typecheck --workspace @omnicode/web",
-    "web:lint": "biome check apps/web/src apps/web/tests apps/web/scripts apps/web/e2e apps/web/playwright.config.ts",
+    "web:lint": "biome check apps/web/src apps/web/tests apps/web/scripts apps/web/e2e apps/web/playwright.config.ts apps/web/playwright.live.config.ts",
     "web:e2e": "npm run e2e --workspace @omnicode/web",
-    "web:budget": "node apps/web/scripts/check-bundle.mjs"
+    "web:budget": "node apps/web/scripts/check-bundle.mjs",
+    "web:e2e:live": "npm run e2e:live --workspace @omnicode/web",
+    "check:project": "node scripts/check-project.mjs",
+    "verify": "node scripts/check-all.mjs",
+    "verify:full": "node scripts/check-all.mjs --full"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

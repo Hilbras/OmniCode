@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod http;
+
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::Path;
@@ -149,6 +151,30 @@ base_url = "{provider_url}"
 auth = "bearer"
 api_key_env = "OMNICODE_TEST_KEY"
 models = ["test-model", "other-model"]
+allow_private_network = true
+"#
+    );
+    std::fs::write(home.join("config.toml"), cfg).expect("write config");
+}
+
+/// Config for a local mock provider with `auth = "none"` (daemon live tests).
+pub fn write_local_config(home: &Path, provider_url: &str, mode: &str) {
+    std::fs::create_dir_all(home).expect("home dir");
+    let cfg = format!(
+        r#"
+[model]
+provider = "local"
+model = "local/test-model"
+effort = "medium"
+
+[permissions]
+mode = "{mode}"
+
+[providers.local]
+base_url = "{provider_url}/v1"
+auth = "none"
+wire = "openai-chat"
+models = ["test-model"]
 allow_private_network = true
 "#
     );

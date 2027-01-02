@@ -28,12 +28,13 @@ bootstrap page.
 
 ```bash
 npm run web:dev        # Vite dev server on :5175
-npm run web:test       # Vitest (happy-dom), 63 tests
+npm run web:test       # Vitest (happy-dom), 65 tests
 npm run web:typecheck  # vue-tsc via web-local TypeScript 5
 npm run web:lint       # Biome over web sources, tests, scripts and e2e
 npm run web:build      # production build in apps/web/dist
 npm run web:budget     # bundle budget gate (run after build)
 npm run web:e2e        # Playwright e2e (4 specs) against the scripted daemon
+npm run web:e2e:live   # live full-stack e2e (2 specs): real daemon + provider
 ```
 
 Dev-server boot uses the fragment origin override:
@@ -119,12 +120,21 @@ apps/web/src/
 
 ## Tests
 
-- Vitest (63 tests across 14 files): existing reducer/store/dialog/terminal/
+- Vitest (65 tests across 15 files): existing reducer/store/dialog/terminal/
   i18n/files/ui/shell suites plus transcript extras, markdown sanitizer/diff,
-  keymap, client core (envelope/errors/401/guards/gui-state/panels/toasts) and
-  tool/message/virtual-list components.
-- Playwright (4 specs): streamed chat + cursor reconnect, theme/locale reload
-  persistence, files policy errors, right-dock files open/close via shortcut.
+  keymap, client core (envelope/errors/401/guards/gui-state/panels/toasts),
+  tool/message/virtual-list components and contract-usage path/DTO coverage.
+- Playwright mock-daemon (4 specs): streamed chat + cursor reconnect,
+  theme/locale reload persistence, files policy errors, right-dock files
+  open/close via shortcut.
+- Playwright live full-stack (2 specs, `npm run web:e2e:live`): the built SPA
+  served by the real `omnicode` daemon with a mock SSE provider — cookie
+  bootstrap/CSP, real provider reply + reload replay, and a real Write
+  approval dialog that writes the workspace file shown in Files. Requires
+  `apps/web/dist` and a built `omnicode` binary (`OMNICODE_BIN` or
+  `CARGO_TARGET_DIR`); see [Verification](../project/verification.md).
 - `tests/web_assets.rs` (daemon) covers serving/CSP/traversal/fallback;
   `tests/parity_routes.rs` covers capabilities, workspaces, queue, goals,
-  `/btw` validation, grants and account routes.
+  `/btw` validation, grants and account routes; `tests/full_turn.rs` and
+  `tests/tool_flow.rs` cover real provider turns, approvals and history;
+  `apps/cli/tests/daemon_live.rs` covers the real CLI daemon process.

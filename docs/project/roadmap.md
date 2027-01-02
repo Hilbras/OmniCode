@@ -32,8 +32,8 @@ only); this page summarizes the public state.
 - **Durable inbox** — 1 task complete (admission idempotency/conflicts, steer/queue/control delivery modes, rebuildable projection, durable steer mapping).
 - **Execution coordinator, claims & recovery** — 1 task complete (per-session join/wake/interrupt, write-ahead claims, bounded startup recovery with orphan reconciliation and durable continuation, session log follow with sync marker).
 
-Current test suite: **1598 tests** — 1535 Rust across 371 test binaries plus 63 web (Vitest);
-Playwright e2e adds 4 browser specs against the scripted daemon.
+Current test suite: **1605 tests** — 1540 Rust across 375 test binaries plus 65 web (Vitest);
+Playwright e2e adds 6 browser specs (4 against the scripted daemon + 2 live full-stack daemon/SPA).
 
 ## Wave 1 — runtime (complete)
 
@@ -103,6 +103,20 @@ Playwright e2e adds 4 browser specs against the scripted daemon.
   `/btw`, goals, debug and gated browser panels; searchable settings with providers CRUD,
   account, shortcuts, config, connectors, archived and about; en/zh expanded; bundle budget
   gate (`web:budget`, wired into CI); 63 Vitest + 4 Playwright e2e specs.
+- Full-project verification (CHK-01..10, `specs/0056-integration-verification.md`) — complete:
+  `scripts/check-project.mjs` (+ `--self-test`) checks workspace members ↔ AGENTS/README crate
+  tables, package scripts, docs sidebar slugs/relative links, generated contract copies and CI
+  gates; `crates/daemon/tests/route_matrix.rs` exercises every OpenAPI operation against the
+  live router for mounting, 401/403 grant separation, 404 and 405; `full_turn.rs` drives a real
+  mock SSE provider through daemon HTTP/WS, kernel persistence, export, late replay and
+  multi-turn history; `tool_flow.rs` covers manual-mode Read+Write approval allow/deny, history
+  diff and restore, and FS verification; `apps/cli/tests/daemon_live.rs` spawns `omnicode web`
+  with a built SPA and mock provider to verify CSP/cookie exchange/prompt/graceful shutdown;
+  `apps/web/e2e/live.spec.ts` runs the built SPA against the real daemon for cookie bootstrap,
+  real reply streaming + reload replay and the Write approval dialog + Files panel;
+  `contract_usage.test.ts` checks web API path templates against OpenAPI; `scripts/check-all.mjs`
+  (`npm run verify` / `verify:full`) orchestrates stages, CI adds the `Live daemon + SPA e2e`
+  job, and `docs/project/verification.md` documents the matrix and limits.
 - CLI: 0027a subcommands done (`provider` list/add/add-manual/add-builtin/catalog/edit/remove/auth,
   `auth status|login|logout`, `mcp edit`, top-level `fork`/`export`/`import`/`apply`/`import-apply`,
   `web --log-level`, future-wave stubs with clear unavailable messages); 0027b root flags and prompt

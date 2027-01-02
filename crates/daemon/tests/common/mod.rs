@@ -3,7 +3,9 @@
 #![allow(dead_code)]
 
 pub mod cassette;
+pub mod provider;
 pub mod sim;
+pub mod turn;
 pub mod ws;
 
 use std::path::{Path, PathBuf};

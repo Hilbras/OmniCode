@@ -28,14 +28,20 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 
+node scripts/check-project.mjs
 node scripts/guard-file-size.mjs
 node scripts/guard-legacy-naming.mjs
 node scripts/guard-layering.mjs
 node scripts/prompt_surface.mjs --check
 cargo run -q -p omnicode -- sdk schema --check
+cargo run -q -p omnicode -- daemon schema --check
+
+# Or run the staged runner (npm run verify:full adds Rust + live e2e)
+npm run verify
 ```
 
-Optional tools (`cargo nextest`, `cargo deny`, `cargo audit`) are used when installed.
+Optional tools (`cargo nextest`, `cargo deny`, `cargo audit`) are used when installed. See the
+[Verification guide](verification.md) for the full matrix, live-daemon e2e prerequisites and CI jobs.
 
 ## Adding a feature
 

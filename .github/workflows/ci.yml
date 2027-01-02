@@ -32,6 +32,7 @@ jobs:
         run: cargo test --workspace
       - name: Guards
         run: |
+          node scripts/check-project.mjs
           node scripts/guard-file-size.mjs
           node scripts/guard-legacy-naming.mjs
           node scripts/guard-layering.mjs
@@ -58,6 +59,25 @@ jobs:
       - run: npm run web:budget
       - run: npx playwright install --with-deps chromium
       - run: npm run web:e2e
+
+  integration:
+    name: Live daemon + SPA e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: cargo build -p omnicode
+      - run: npm run web:build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run web:e2e:live
 
   docs:
     name: Docs site
